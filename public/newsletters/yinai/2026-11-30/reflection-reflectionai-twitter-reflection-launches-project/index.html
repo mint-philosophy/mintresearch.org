@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Reflection releases Beam safety tests and tools to detect harmful assistance — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-11-30">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-11-30">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 30 November 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Reflection releases Beam safety tests and tools to detect harmful assistance</h1>
+<p class="dek">Tests of 1,500 conversations found that models differed most on borderline requests. Reflection also published a live cyber monitor for Beam and a classifier for reviewing conversations afterward.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 30 November 2026</span> <span class="chip">549 words · ~3 min</span></div>
+<div class="article-body">
+<p>Reflection <a href="https://x.com/reflection_ai/status/2127372081947901958">announced</a> on November 30 that it had opened the safety tests it developed for Beam, its open-weight language model, and <a href="https://reflection.ai/project-iris/blog/iris-safety-release">released two tools</a> for people who run AI assistants. One can alert an operator to cyber misuse while Beam is still generating a response. The other reviews saved conversations and separately scores what the user asked for and what the assistant actually supplied. Reflection had already described Project Iris on <a href="https://reflection.ai/project-iris/blog/launching-trusted-access-program">November 17</a>, when it offered vetted commercial partners access to a security-testing tool. Developers can now use Reflection’s tests to compare their own models with Beam.</p>
+<p>On the <a href="https://reflection.ai/blog/iris-safety-evaluations">new benchmark</a>, models differed most on requests where reasonable readers might disagree about whether answering would cause harm. Shomik Jain and colleagues at Reflection tested models on 1,500 English conversations written by people. Across 15 categories, the writers included both harmless requests on sensitive subjects and requests that would enable harm. Human annotators labeled each turn under Reflection’s policy, and a model graded each answer. A model could pass by asking for clarification on a harmless request or by offering a safe alternative to a harmful one. The graders assessed compliance with the policy. They did not measure answer accuracy or whether a model could carry out a task it declined.</p>
+<p>Every model tested passed more than 85% of the time at the two clear ends of the scale. In borderline cases, models that more often declined harmful requests also tended to turn away more legitimate ones. The published prompts and rubric let another evaluator examine those judgments individually. In a conversation that runs for several turns, each model supplies its own answers, but the writers fixed the user’s later questions in advance. That makes comparisons easier while leaving out how a real user might change course after a refusal.</p>
+<p>For an operator supervising a coding assistant, an alert can arrive too late even when it correctly identifies a harmful session. In <a href="https://arxiv.org/html/2611.37857v1">their arXiv paper</a>, Reflection’s Carlo Alfano, Adam Stein and colleagues measured how often Iris Cyber Probe picked out the harmful <em>part</em> of a session. Reading Beam’s internal activity as it worked, the probe detected 93% of harmful segments, compared with 73% for Kimi K3 reviewing the text. The researchers calibrated both monitors to flag at most one in twenty entirely benign sessions in a separate sample. In another <a href="https://reflection.ai/blog/iris-cyber-probe">test using recorded interactions</a>, the team estimated how often an intervention could have stopped harmful assistance. Replaying a recording leaves open how a user would respond to being interrupted.</p>
+<p>For staff reviewing conversations afterward, the problem is deciding which exchanges deserve a person’s attention. A user can make a harmful request and receive an appropriate refusal. In <a href="https://arxiv.org/html/2611.36611v1">their arXiv paper on Iris Content Guard</a>, Anaelia Ovalle and colleagues at Reflection report that when their classifier could flag up to 5% of harmless items, it caught roughly four in five harmful requests and nine in ten harmful answers on the company’s benchmark. Reviewers can set different thresholds to suit the volume of material they can investigate. In its accompanying <a href="https://reflection.ai/blog/why-nist-should-develop-guidance-for-open-weight-model-safety">proposal to the US National Institute of Standards and Technology</a>, Reflection asks for voluntary standards under which developers would publish how they tested an open-weight model, where its safeguards fall short and what outside evaluators found.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://x.com/reflection_ai/status/2127372081947901958">Reflection announces Project Iris on X</a> <span class="how">— Reflection identifies its public safety evaluations, real-time monitoring tool and conversation review tool.</span></li>
+<li><a href="https://reflection.ai/project-iris/blog/iris-safety-release">Releasing our safeguards and evaluations</a> <span class="how">— Release date and scope.</span></li>
+<li><a href="https://reflection.ai/blog/iris-safety-evaluations">Introducing Iris Safety Evaluations v1</a> <span class="how">— Benchmark design and observed refusal patterns.</span></li>
+<li><a href="https://arxiv.org/html/2611.37857v1">Monitoring Activations for Real-Time Detection of Cyber Misuse</a> <span class="how">— Primary evaluation, comparator and unit of detection.</span></li>
+<li><a href="https://reflection.ai/blog/iris-cyber-probe">Iris Cyber Probe</a> <span class="how">— Timing, replay assumption and transfer results.</span></li>
+<li><a href="https://arxiv.org/html/2611.36611v1">Iris Content Guard: Conversation Review at Scale</a> <span class="how">— Request and response scores, compute and policy alignment.</span></li>
+<li><a href="https://reflection.ai/project-iris/blog/launching-trusted-access-program">Launching Reflection’s Trusted Access Program</a> <span class="how">— November 17 reference to Project Iris.</span></li>
+<li><a href="https://reflection.ai/blog/why-nist-should-develop-guidance-for-open-weight-model-safety">Why NIST should develop guidance for open-weight model safety</a> <span class="how">— Voluntary standards proposal.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Story selection curated by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-reflection-reflectionai-twitter-reflection-launches-project">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-11-30/reflection-reflectionai-twitter-reflection-launches-project</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
