@@ -65,6 +65,14 @@
   function reduced() { return !!(mq && mq.matches); }
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
 
+  /* sounds: the bird's real call, or a made-up puff, crack or pop (bird-sounds.js); on by default here */
+  if (window.MintBirdSounds) window.MintBirdSounds.defaultOn = true;
+  function snd(kind, o, again) {
+    var s = window.MintBirdSounds; if (!s || !S) return;
+    if (!s.ready()) { if (!again && s.isOn(true) && s.unlock()) setTimeout(function () { snd(kind, o, true); }, 90); return; }
+    o = o || {}; if (S.box) o.pan = (S.box.x / Math.max(1, stage.clientWidth) * 2 - 1) * 0.6;
+    if (kind === 'call') s.call(S.sp, o); else s[kind](o);
+  }
   var man = null, S = null;   /* the manifest, and the state of the bird on the branch */
   var stage, birdEl, img, fx;
 
@@ -191,11 +199,13 @@
     if (S.sp === 'chickadee') say(dees(2 + Math.floor(S.stats.song / 3)), big); else say(S.info.song, big);
     notes(Math.ceil(S.stats.song / 3));
     if (S.stats.song >= 9) shake();
+    snd('call', { vol: Math.min(0.95, 0.25 + 0.065 * S.stats.song) });
     var p = { wren: 'sing', cardinal: 'sing', chickadee: 'call', cockatoo: 'screech', ganggang: 'call' }[S.sp];
     if (p) pose(p, 1600);
   }
   function chaos() {
     if (S.puff >= DOTE_AT) return;
+    snd('pop', { freq: 300 + Math.random() * 600, vol: 0.18 });
     var r = Math.random();
     if (r < 0.2) { S.face = -S.face; say(pick(['?', '!', 'hm.'])); }
     else if (r < 0.4 && !reduced()) S.spin = 1;
@@ -214,13 +224,15 @@
   function trick() {
     var sp = S.sp, coin = Math.random() < 0.5;
     if (sp === 'wren') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('worm', 3000); say('worm acquired'); } }
-    else if (sp === 'cardinal') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('seed', 2600); setTimeout(function () { say('*crack*'); bits('husk', 6); }, 1900); } }
+    else if (sp === 'cardinal') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('seed', 2600); setTimeout(function () { say('*crack*'); bits('husk', 6); snd('crack', { vol: 0.4 }); }, 1900); } }
     else if (sp === 'nuthatch') { if (coin) { pose('headdown', 3200); say('yank yank'); } else { pose('seed', 2800); say('saving this for later'); } }
     else if (sp === 'downy') drum();
     else if (sp === 'chickadee') { pose('call', 1800); say(dees(2 + Math.floor(rnd(0, 3)))); }
     else if (sp === 'finch') { if (coin) { pose('grass', 4200); say('nest renovations'); } else { pose('preen', 2400); say('tiaah'); } }
     else if (sp === 'cockatoo') { if (coin) { pose('screech', 1800); say('SCREEEEECH!', true); shake(); } else { pose('dance', 3600); S.danceT = performance.now(); notes(5); } }
-    else if (sp === 'ganggang') { if (coin) { pose('gumnut', 3800); setTimeout(function () { bits('gumnut', 4); }, 2600); say('gumnut o’clock'); } else { pose('call', 1800); say(S.info.song); } }
+    else if (sp === 'ganggang') { if (coin) { pose('gumnut', 3800); setTimeout(function () { bits('gumnut', 4); snd('crack', { vol: 0.35, clicks: 4 }); }, 2600); say('gumnut o’clock'); } else { pose('call', 1800); say(S.info.song); } }
+    var eating = (sp === 'cardinal' || sp === 'nuthatch' || sp === 'wren') && !coin || sp === 'ganggang' && coin;
+    if (!eating) snd('call', { vol: sp === 'cockatoo' ? 0.5 : 0.6 });
   }
   function drum() {
     var n = 0; say('rat-a-tat-tat!');
@@ -238,10 +250,10 @@
     hideHint();
     clearTimeout(S.timers.deflate);
     S.timers.deflate = setTimeout(deflate, 6000);
-    if (S.puff < PUFF_CAP) { S.puff++; kick(); }
+    if (S.puff < PUFF_CAP) { S.puff++; kick(); snd('puff', { level: S.puff, vol: 0.32 }); }
     else { S.boing = performance.now(); if (S.sp === 'cockatoo' || Math.random() < 0.3) say(S.sp === 'cockatoo' ? 'SQUAWK!' : pick(['maximum plump', 'no more room', 'I am complete']), S.sp === 'cockatoo'); }
-    if (S.sp === 'chickadee' && S.puff < PUFF_CAP) say(dees(1 + S.puff));
-    if (S.puff >= DOTE_AT) { if (!S.dote) { S.dote = true; hearts(6); } else hearts(2); }
+    if (S.sp === 'chickadee' && S.puff < PUFF_CAP) { say(dees(1 + S.puff)); snd('call', { rate: 1 + 0.04 * S.puff, max: 1.1, vol: 0.45 }); }
+    if (S.puff >= DOTE_AT) { if (!S.dote) { S.dote = true; hearts(6); if (S.sp !== 'chickadee') snd('call', { vol: 0.5 }); } else hearts(2); }
     if (S.pose === 'peck' || S.pose) S.pose = null;
     if (Math.random() < 0.02 + 0.015 * S.stats.romance) egg();
     plumpMeter();
@@ -384,7 +396,7 @@
       var k = t * t, bb = head(); x1 = bb.x + S.face * bb.w * 0.45; y1 = bb.top + bb.h * 0.35;
       if (!reduced()) { el.style.left = (x0 + (x1 - x0) * t - size * 0.8) + 'px'; el.style.top = (-20 + (y1 + 20) * k) + 'px'; el.style.transform = 'rotate(' + 300 * t + 'deg)'; }
       if (t > 0.85) { S.lean = 14; }
-      if (t >= 1) { S.lean = 0; if (Math.random() < 0.5 || S.stats.appetite >= 9) say(S.stats.appetite >= 10 ? pick(['NOM', 'more', 'MORE']) : pick(['nom', 'mm', 'crunch'])); if (S.stats.fluff < 10 && S.stats.appetite >= 10 && Math.random() < 0.2) { setStat('fluff', S.stats.fluff + 1, true); toast('All that snacking added a point of FLUFF.'); } }
+      if (t >= 1) { S.lean = 0; snd('crack', { vol: 0.22, clicks: 2 }); if (Math.random() < 0.5 || S.stats.appetite >= 9) say(S.stats.appetite >= 10 ? pick(['NOM', 'more', 'MORE']) : pick(['nom', 'mm', 'crunch'])); if (S.stats.fluff < 10 && S.stats.appetite >= 10 && Math.random() < 0.2) { setStat('fluff', S.stats.fluff + 1, true); toast('All that snacking added a point of FLUFF.'); } }
     });
     void g;
   }
@@ -399,7 +411,7 @@
     say(pick(['oh!', 'an egg!', 'well then']));
     anim(el, 2600, function (t) {
       var ms = t * 2600, sp = t > 0.72 ? hch : e, hh = t > 0.72 ? eh * 1.35 : eh;
-      if (el.getAttribute('src') !== sp.src) el.src = sp.src;
+      if (el.getAttribute('src') !== sp.src) { el.src = sp.src; if (sp === hch) snd('crack', { vol: 0.5 }); }
       el.style.height = hh + 'px'; el.style.width = hh * sp.r + 'px';
       el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (g.perch - hh + 4) + 'px';
       el.style.transformOrigin = '50% 100%';
@@ -421,7 +433,7 @@
     }
     function later() { clearTimeout(left); left = setTimeout(leave, 10000); }
     el.addEventListener('click', function (ev) {
-      ev.stopPropagation(); if (gone) return; later();
+      ev.stopPropagation(); if (gone) return; later(); snd('pop', { freq: 700 + 40 * c.puff });
       c.sp = preen || walk; im.src = c.sp.src;
       if (c.puff < 10) { c.puff++; c.scale = 1 + 0.1 * c.puff; }
       if (c.puff >= 5) { var b = S.box; S.box = { x: c.x, top: c.y - c.h * c.scale, w: c.h * c.sp.r, h: c.h }; hearts(c.puff === 5 ? 5 : 2); S.box = b; }
@@ -462,15 +474,32 @@
     }).catch(function () { $('hint').textContent = 'The birds could not be fetched. Try reloading.'; });
     birdEl.addEventListener('click', function (e) { e.preventDefault(); if (S) plump(); });
     $('btnPlump').addEventListener('click', function () { if (S) plump(); });
-    $('btnDeflate').addEventListener('click', function () { if (!S) return; clearTimeout(S.timers.deflate); S.puff = 0; S.dote = false; kick(); plumpMeter(); say('pfffft'); });
+    $('btnDeflate').addEventListener('click', function () { if (!S) return; clearTimeout(S.timers.deflate); S.puff = 0; S.dote = false; kick(); plumpMeter(); say('pfffft'); snd('pop', { freq: 260, vol: 0.3 }); });
     $('btnTrick').addEventListener('click', function () { if (!S) return; hideHint(); S.puff = 0; S.dote = false; kick(); plumpMeter(); trick(); });
     $('btnEgg').addEventListener('click', function () { if (!S) return; hideHint(); if (S.stats.romance === 0) { toast('Married to the work. Raise ROMANCE first.'); return; } egg(); });
-    $('btnCheat').addEventListener('click', function () { if (!S) return; S.points += 5; updateSheet(); save(); toast(pick(CHEATS)); });
+    $('btnCheat').addEventListener('click', function () { if (!S) return; S.points += 5; updateSheet(); save(); toast(pick(CHEATS)); snd('pop', { freq: 900 }); });
     $('btnReset').addEventListener('click', function () {
       if (!S) return;
       STATS.forEach(function (st, i) { S.stats[st.k] = S.info.stats[i]; });
       S.points = 0; updateSheet(); save(); startTimers(); kick(); toast('Back to factory settings.');
     });
+    var sb = $('btnSound'), SB = window.MintBirdSounds;
+    function drawSound() { var on = !!SB && SB.isOn(true); sb.setAttribute('aria-pressed', on ? 'true' : 'false'); sb.textContent = on ? 'Sound: on' : 'Sound: off'; }
+    if (SB) {
+      drawSound(); SB.onChange(drawSound);
+      sb.addEventListener('click', function () { var on = !SB.isOn(true); SB.set(on); drawSound(); if (on) setTimeout(function () { snd('call', { vol: 0.6 }); }, 120); });
+      fetch(SB.credits).then(function (r) { return r.json(); }).then(function (c) {
+        var box = $('credits'); if (!box) return;
+        var lead = document.createElement('span'); lead.textContent = 'Bird calls are real recordings from iNaturalist: '; box.appendChild(lead);
+        ORDER.forEach(function (sp, i) {
+          if (!c[sp]) return;
+          var a = document.createElement('a'); a.href = c[sp].source; a.rel = 'noopener'; a.target = '_blank';
+          a.textContent = BIRDS[sp].name + ' (' + c[sp].what + ') by ' + c[sp].by + ', ' + c[sp].licence;
+          box.appendChild(a); if (i < ORDER.length - 1) box.appendChild(document.createTextNode('; '));
+        });
+        box.appendChild(document.createTextNode('. Puffs, cracks and pops are made up.'));
+      }).catch(function () { /* no credits, no list */ });
+    } else sb.hidden = true;
     document.addEventListener('visibilitychange', function () { if (!document.hidden && S) startTimers(); });
     window.addEventListener('pagehide', save);
   }
