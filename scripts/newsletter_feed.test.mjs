@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publishedDates, issueItem } from './build_newsletter_feed.mjs';
+import { publishedDates, publishedStorySlugs, issueItem } from './build_newsletter_feed.mjs';
+
+test('birds visit reports on the published issue, including its inline expansions', () => {
+  const html = '<details id="story-hello"></details><a href="hello/">Same report</a><a href="./more/#source">Another report</a>' +
+    '<a href="#story-hidden">Fragment</a><a href="https://example.org/newsletters/yinai/2026-09-03/other/">External</a>' +
+    '<a href="../2026-09-02/older/">Other issue</a><a href="preview/unlisted/">Preview</a>';
+  assert.deepEqual(publishedStorySlugs(html, '2026-09-03'), ['hello', 'more']);
+});
 
 test('only archive links select issues, in reverse date order without duplicates', () => {
   assert.deepEqual(publishedDates('<a href="/newsletters/yinai/2026-09-01/">One</a><a href="/newsletters/yinai/2026-09-03/">Three</a><a href="/newsletters/yinai/2026-09-03/">Again</a><a href="/newsletters/yinai/2026-09-04/report/">Report</a>'), ['2026-09-03', '2026-09-01']);

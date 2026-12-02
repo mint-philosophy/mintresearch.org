@@ -48,6 +48,32 @@ export function issueItem(html, date) {
   return `<item><title>${xml(text(title))}</title><link>${url}</link><guid isPermaLink="true">${url}</guid><pubDate>${published}</pubDate><description>${xml(content)}</description></item>`;
 }
 
+// The standalone newsletter templates have no site layout. An archived issue identifies
+// its public story pages with a story expansion or a local link to the report.
+export function publishedStorySlugs(html, date) {
+  const base = new URL(`/newsletters/yinai/${date}/`, origin);
+  const slugs = new Set();
+  for (const node of findAll(parse(html), n => n.tagName === 'details' || n.tagName === 'a')) {
+    if (node.tagName === 'details') {
+      const slug = attr(node, 'id')?.match(/^story-([a-z0-9-]+)$/)?.[1];
+      if (slug) slugs.add(slug);
+    } else {
+      const href = attr(node, 'href');
+      if (!href || href.startsWith('#') || !URL.canParse(href, base)) continue;
+      const url = new URL(href, base);
+      if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) continue;
+      const slug = url.pathname.slice(base.pathname.length).match(/^([a-z0-9-]+)\/(?:index\.html)?$/)?.[1];
+      if (slug) slugs.add(slug);
+    }
+  }
+  return [...slugs];
+}
+
+function withBirds(html) {
+  if (html.includes('/assets/mint-banner.js') || html.includes('data-no-flock')) return html;
+  return html.replace('</head>', '<script src="/assets/mint-banner.js" defer></script>\n</head>');
+}
+
 export async function buildNewsletterFeed(directory) {
   const newsletterFile = path.join(directory, 'newsletter/index.html');
   let newsletter = await readFile(newsletterFile, 'utf8');
@@ -59,7 +85,16 @@ export async function buildNewsletterFeed(directory) {
     const file = path.join(directory, `newsletters/yinai/${date}/index.html`);
     const html = await readFile(file, 'utf8');
     items.push(issueItem(html, date));
-    if (!html.includes(discovery)) await writeFile(file, html.replace('</head>', discovery + '</head>'));
+    const issue = withBirds(html.includes(discovery) ? html : html.replace('</head>', discovery + '</head>'));
+    if (issue !== html) await writeFile(file, issue);
+    for (const slug of publishedStorySlugs(html, date)) {
+      const storyFile = path.join(path.dirname(file), slug, 'index.html');
+      let story;
+      try { story = await readFile(storyFile, 'utf8'); }
+      catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+      const updated = withBirds(story);
+      if (updated !== story) await writeFile(storyFile, updated);
+    }
   }
   const feed = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Yesterday in AI</title><link>${origin}/newsletter/</link><description>Daily news and research relevant to AI alignment, governance and adaptation.</description><language>en</language><atom:link href="${origin}${feedPath}" rel="self" type="application/rss+xml"/>${items.join('\n')}</channel></rss>\n`;
   await writeFile(path.join(directory, feedPath.slice(1)), feed);

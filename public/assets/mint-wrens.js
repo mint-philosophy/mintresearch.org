@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '4.0.0' };
+  window.MintWrens = { version: '4.1.0' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -16,7 +16,7 @@
   var SIZE = 46;          /* a perched wren's height in pixels */
   var FLY_AREA = 2500;    /* a flying wren's drawn area, so tall and wide frames read the same size */
   var BEAT = 62;          /* ms per wingbeat frame */
-  var PUFF_CAP = Infinity, DOTE_AT = 6, CHICK_CAP = 10, CHICK_DOTE = 5;
+  var PUFF_CAP = Infinity, PUFF_STEP = 0.035, PUFF_POSE_AT = 6, DOTE_AT = 15, CHICK_CAP = 28, CHICK_DOTE = 12;
   var EGG_CHANCE = 0.04;  /* per puffing click; add ?egg to the address to see it every time */
   var HEART = 'M0 4C-7-2-11-7-6-11C-3-13 0-11 0-8C0-11 3-13 6-11C11-7 7-2 0 4Z';
   var STILL = /[?&]still\b/.test(location.search);
@@ -37,6 +37,7 @@
   Object.keys(EXTRA).forEach(function (n) { fx[n] = sprite(n, EXTRA[n]); });
   fx.eating.tip = [0.999, 0.354];
   var BIRDS = new URL('birds/', ROOT.replace(/wrens\/$/, '')).href;
+  var voices = {};
 
   /* The original flock. Regional species join it once their pose dimensions have loaded. */
   var SPECIES = {
@@ -104,14 +105,15 @@
   function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function spring(t) { return 1 - Math.cos(t * Math.PI * 2.5) * Math.exp(-5 * t); }
   function hyp(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-  function puffSize(p) { return 0.92 + 0.13 * p; }
+  function puffSize(p) { return 1 + PUFF_STEP * p; }
+  function restingPose(b) { return b.dote ? b.kit.doting : b.puff >= PUFF_POSE_AT ? b.kit.puffed : b.own; }
   function load(sp) {
     return new Promise(function (ok) {
       var im = new Image(); im.onload = function () { ok(true); }; im.onerror = function () { ok(false); }; im.src = sp.src;
     });
   }
-  function loadArrival(c) {
-    var frames = reduced || STILL ? [c.own] : Array.from(new Set([c.own].concat(c.kit.wings.side, c.kit.wings.belly || [])));
+  function loadArrival(c, perched) {
+    var frames = perched || reduced || STILL ? [c.own] : Array.from(new Set([c.own].concat(c.kit.wings.side, c.kit.wings.belly || [])));
     return Promise.all(frames.map(load)).then(function (ok) { return ok.every(Boolean); });
   }
 
@@ -172,7 +174,7 @@
   ].join('\n');
 
   /* ---- perches: the top edges of headings, pictures, cards and buttons in the page's flow ---------- */
-  var PERCH_SEL = 'h1,h2,h3,h4,p,ul,ol,img,picture,button,summary,details,table,pre,blockquote,figure,form,hr,iframe,video,canvas,section,article,' +
+  var PERCH_SEL = 'h1,h2,h3,h4,p,ul,ol,img,picture,button,summary,details,table,pre,blockquote,figure,form,hr,iframe,video,canvas,section,article,main header,' +
     '[class*="card"],[class*="project"],[class*="tile"],[class*="panel"],[class*="box"]';
   var SKIP_SEL = '.mint-wrens,.wren-chick,.sidebar,.mobile-overlay,.statusline,#minty-wrap,#minty-chat,#minty-hud,[aria-hidden="true"],[hidden]';
   function pinned(el) {
@@ -194,7 +196,7 @@
     return r;
   }
 
-  function Flock(cast, small, limit, quiet, immediate) {
+  function Flock(cast, small, limit, immediate) {
     var self = this;
     this.svg = document.createElementNS(NS, 'svg');
     this.svg.setAttribute('class', 'mint-wrens');
@@ -205,7 +207,6 @@
     document.body.appendChild(this.svg);
     this.small = small || 1;
     this.limit = limit;
-    this.quiet = quiet;
     this.pending = new Set();
     this.birds = [];
     this.pace = rnd(0.75, 1.35);   /* some visits the birds are busier than others */
@@ -213,13 +214,13 @@
     this.findPerches();
     this.feeder = makeFeeder(this);
     var wait = Math.random() < 0.65 ? rnd(250, 2300) : rnd(3500, 13500);
-    cast.forEach(function (c) {
+    cast.forEach(function (c, index) {
       self.pending.add(c.kit.sp);
-      if (immediate) self.arrive(c, true);
+      if (immediate || index === 0) self.arrive(c, true);
       else setTimeout(function () { self.arrive(c, false); }, wait);
       wait += rnd(1100, 7200);
     });
-    if (!quiet) { this.schedule('shuffle'); this.schedule('event'); this.schedule('arrival'); }
+    this.schedule('shuffle'); this.schedule('event'); this.schedule('arrival');
     /* the page moves under them: keep perched wrens on their perches as the layout shifts */
     var t = 0, relayout = function () { clearTimeout(t); t = setTimeout(function () { self.relayout(); }, 250); };
     window.addEventListener('resize', relayout);
@@ -235,7 +236,7 @@
   Flock.prototype.arrive = function (c, immediate, attempt) {
     var self = this, sp = c.kit.sp;
     this.pending.add(sp);
-    loadArrival(c).then(function (ok) {
+    loadArrival(c, immediate).then(function (ok) {
       self.pending.delete(sp);
       if (!ok || !self.alive() || self.birds.length >= self.limit || (!immediate && document.hidden)) return;
       function openPerch() {
@@ -883,10 +884,10 @@
       self.birds.forEach(function (b) {
         if (!b.puff || b.flyingNow || reduced) { if (b.wob || b.dx || (b.breath && b.breath !== 1)) { b.wob = b.dx = 0; b.breath = 1; self.place(b); } return; }
         any = true;
-        var k = Math.min(1, b.puff / 3);
+        var k = Math.min(1, b.puff / 9);
         b.wob = k * 5 * Math.sin(now / 520 + b.i * 1.7);
-        b.dx = k * 5 * Math.sin(now / 1300 + b.i) + 1.5 * Math.sin(now / 260 + b.i);
-        b.breath = 1 + 0.03 * Math.sin(now / 380 + b.i);
+        b.dx = k * (5 * Math.sin(now / 1300 + b.i) + 1.5 * Math.sin(now / 260 + b.i));
+        b.breath = 1 + k * 0.03 * Math.sin(now / 380 + b.i);
         self.place(b);
       });
       if (any) requestAnimationFrame(f); else self.fidgeting = false;
@@ -952,7 +953,7 @@
     b.flutter = true;
     requestAnimationFrame(function f(now) {
       if (!self.alive()) return;
-      if (!b.held) { b.flutter = false; b.lift = 0; self.perched(b, b.puff ? (b.dote ? b.kit.doting : b.kit.puffed) : b.own); self.place(b); return; }
+      if (!b.held) { b.flutter = false; b.lift = 0; self.perched(b, restingPose(b)); self.place(b); return; }
       if (!t0) t0 = now;
       self.flying(b, wings[Math.floor((now - t0) / BEAT) % wings.length]);
       b.lift = -2 * Math.sin(((now - t0) / (BEAT * 4)) * Math.PI * 2);
@@ -974,7 +975,7 @@
     b.held = false; b.g.classList.remove('held');
     var p = { el: null, x: b.x, y: b.y, bird: null };
     this.perches.push(p); this.settle(b, p);
-    if (!b.flutter) { this.perched(b, b.puff ? (b.dote ? b.kit.doting : b.kit.puffed) : b.own); }
+    if (!b.flutter) { this.perched(b, restingPose(b)); }
     b.lift = 0; this.place(b);
     var after = function () { b.busy = !!b.puff; self.flowSoon(); };
     if (reduced) after(); else this.landHop(b, after);
@@ -986,7 +987,7 @@
     if (b.busy && !b.puff) return;
     /* a bird with a grudge, or a hungry one, won't always be plumped */
     if (!b.puff && !this.tame && ((b.mem && b.mem.bond < -3 && Math.random() < 0.5) || (this.angry(b) && Math.random() < 0.5))) {
-      this.say(b, this.angry(b) ? pick(['the feeder is EMPTY', 'feed us first', 'hmph', 'no seed, no plump']) : pick(['we are not friends', 'hmph', 'no']));
+      this.speak(b, 'cross');
       this.turn(b); return;
     }
     if (b.mem) memPut(b.kit.sp, function (r) { r.plumps++; r.bond = Math.min(10, r.bond + 0.05); });
@@ -997,10 +998,11 @@
     this.noWorm(b);
     if (b.puff < PUFF_CAP) {
       b.puff++;
-      this.perched(b, b.dote ? b.kit.doting : b.kit.puffed);
+      this.perched(b, restingPose(b));
       this.resize(b, puffSize(b.puff));
       this.fidget();
       this.sound(b, 'puff', { level: b.puff, vol: 0.28 });
+      if (b.puff === 1 && b.kit.sp !== 'chickadee') this.speak(b, 'plump');
       if (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search)) this.layEgg(b);
     } else {
       this.resize(b, b.scale + 0.06, true);
@@ -1008,7 +1010,7 @@
     }
     /* a chickadee's alarm call gets one more "dee" for every puff */
     if (b.kit.sp === 'chickadee') { this.say(b, dees(Math.min(24, 1 + b.puff))); this.sound(b, 'call', { rate: 1 + 0.04 * b.puff, max: 1.1, vol: 0.4 }); }
-    var doteAt = (b.rainbow ? 12 : TRUST[b.kit.sp] || DOTE_AT) - (b.mem && b.mem.bond > 5 ? 2 : b.mem && b.mem.bond > 2 ? 1 : 0);
+    var doteAt = (b.rainbow ? 21 : TRUST[b.kit.sp] || DOTE_AT) - (b.mem && b.mem.bond > 5 ? 2 : b.mem && b.mem.bond > 2 ? 1 : 0);
     b.maxPuff = Math.max(b.maxPuff || 0, b.puff);
     if (b.dote && b.kit.sp === 'sparrow') this.grade(b);
     if (b.puff >= doteAt) { if (!b.dote) this.dote(b); else if (b.puff % 3 === 0) this.hearts(b, 2); }
@@ -1032,7 +1034,8 @@
     var self = this;
     if (!this.alive()) return;
     if (b.puff > 0) b.puff = Math.max(0, b.puff - Math.max(1, Math.ceil(b.puff / 8)));   /* big birds let the air out faster */
-    if (b.dote && b.puff < DOTE_AT) { b.dote = false; this.perched(b, b.kit.puffed); }
+    if (b.dote && b.puff < DOTE_AT) b.dote = false;
+    this.perched(b, restingPose(b));
     if (!b.puff) {
       this.resize(b, 1); this.perched(b, b.own); b.busy = false; b.told = 0; b.caughtNow = false; this.wormLater(b);
       /* plumped a long way: once it is back to size, it does its secret trick */
@@ -1070,6 +1073,7 @@
     var self = this;
     if (hatching || document.querySelector('.wren-chick')) return;
     hatching = true;
+    this.speak(b, 'egg');
     var egg = document.createElementNS(NS, 'image'), eh = Math.max(12, Math.round(b.sz * 0.33)), side = b.face > 0 ? -1 : 1, ex = b.x + side * b.sz * 0.44, ey = b.y;
     function show(sp, h) { egg.setAttribute('href', sp.src); egg.setAttribute('width', (h * sp.r).toFixed(1)); egg.setAttribute('height', h); egg.setAttribute('x', (-h * sp.r / 2).toFixed(1)); egg.setAttribute('y', -h); }
     var holder = document.createElementNS(NS, 'g'); holder.appendChild(egg);
@@ -1148,7 +1152,7 @@
     this.sprite(this.kit['chick-preening']); this.draw();
     if (this.puff < CHICK_CAP) {
       this.puff++;
-      var from = this.scale, to = 1 + 0.1 * this.puff, t0 = 0;
+      var from = this.scale, to = puffSize(this.puff), t0 = 0;
       (function frame(now) {
         if (!t0) t0 = now;
         var t = Math.min(1, (now - t0) / (reduced ? 220 : 520));
@@ -1157,7 +1161,7 @@
       })(performance.now());
     }
     if (this.puff >= CHICK_DOTE) this.hearts(this.puff === CHICK_DOTE ? 5 : 2);
-    this.preenT = setTimeout(function () { self.sprite(self.puff >= 2 ? self.kit['chick-puffed'] : self.kit['chick-walking']); self.draw(); }, 750);
+    this.preenT = setTimeout(function () { self.sprite(self.puff >= PUFF_POSE_AT ? self.kit['chick-puffed'] : self.kit['chick-walking']); self.draw(); }, 750);
   };
   Chick.prototype.hearts = function (n) {
     var self = this;
@@ -1286,6 +1290,7 @@
     if (b.worm) { b.wormLen = 0; clearTimeout(b.wormT); b.worm.remove(); b.worm = null; }
     b.kit = kit; b.info = SPECIES[kit.sp]; b.sz = Math.round(b.info.h * this.small * b.jit); b.own = own; b.cur = null; b.eat = null;
     b.caughtNow = false; b.secretPending = false; b.told = 0; b.maxPuff = 0; b.lastAction = null;
+    b.lastQuip = null;
     this.colour(b, next.rainbow);
     b.belly = kit.wings.belly ? b.bellyPref : 0;
     b.hit.setAttribute('r', (b.sz * 0.52).toFixed(1)); b.hit.setAttribute('cy', (-b.sz * 0.48).toFixed(1));
@@ -1313,7 +1318,7 @@
     if (!b.sleeping) return;
     b.sleeping = false; b.trick = false; clearTimeout(b.sleepT);
     if (!b.puff) { this.resize(b, 1); this.perched(b, b.own); this.place(b); }
-    if (!quiet) this.say(b, pick(['!', 'huh?', 'I was resting my eyes', 'not asleep']));
+    if (!quiet) this.speak(b, 'hello');
   };
   /* everyone does their thing at once */
   Flock.prototype.chorus = function () {
@@ -1330,7 +1335,7 @@
   /* Visitors land long enough to be caught. At capacity, wait for a resident to leave
      before a new bird takes its place; leave a bird being played with alone. */
   Flock.prototype.visitor = function () {
-    if (this.quiet || document.hidden) return false;
+    if (document.hidden) return false;
     if (this.birds.length + this.pending.size >= this.limit) {
       if (this.birds.some(function (b) { return b.away; })) return false;
       var resident = pick(this.idle());
@@ -1350,12 +1355,21 @@
   /* an egg out of the blue, from a bird that is not even puffed up */
   Flock.prototype.surprise = function () {
     var idle = this.idle(); if (!idle.length || hatching || document.querySelector('.wren-chick')) return false;
-    var b = pick(idle); this.say(b, pick(['oh!', 'surprise!', 'hm?', 'that\u2019s new'])); this.layEgg(b);
+    this.layEgg(pick(idle));
     return true;
   };
 
   /* ---- each species' own trick (1 Dec 2026) --------------------------------------------------------- */
   /* a word or two in a small bubble over the bird's head, which rises a little and fades */
+  Flock.prototype.speak = function (b, kind) {
+    var voice = voices[b.rainbow ? 'rainbow' : b.kit.sp];
+    if (!voice) return;
+    if (kind === 'trick') {
+      kind = b.lastQuip === 'trick' ? 'aside' : 'trick';
+      b.lastQuip = kind;
+    }
+    if (voice[kind]) this.say(b, voice[kind]);
+  };
   Flock.prototype.say = function (b, words, big) {
     var self = this, g = document.createElementNS(NS, 'g'), r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'text');
     if (b.sayEl) b.sayEl.remove();
@@ -1363,15 +1377,33 @@
     g.setAttribute('class', 'bird-say' + (big ? ' big' : '')); t.textContent = words;
     g.appendChild(r); g.appendChild(t); this.layer.appendChild(g);
     var w = 0; try { w = t.getComputedTextLength(); } catch (e) { w = words.length * 7; }
-    var fs = big ? 15 : 11.5, pad = 6, hh = fs + 8;
+    var view = this.view(), fs = big ? 15 : 11.5, pad = 6, hh = fs + 8;
+    var maxWidth = Math.max(80, view.hi - view.lo - 24);
+    if (w > maxWidth) {
+      var limit = Math.max(8, Math.floor(words.length * maxWidth / w) - 1), rest = words, lines = [];
+      while (rest.length > limit) {
+        var at = Math.max(rest.lastIndexOf(' ', limit), rest.lastIndexOf('-', limit));
+        if (at < 1) at = limit - 1;
+        lines.push(rest.slice(0, at + 1)); rest = rest.slice(at + 1);
+      }
+      lines.push(rest); t.textContent = ''; w = 0;
+      lines.forEach(function (line, index) {
+        var span = document.createElementNS(NS, 'tspan');
+        span.setAttribute('x', '0'); span.setAttribute('dy', index ? fs + 3 : 0);
+        span.textContent = line; t.appendChild(span);
+        w = Math.max(w, span.getComputedTextLength());
+      });
+      hh += (lines.length - 1) * (fs + 3); t.setAttribute('text-anchor', 'middle');
+    }
     r.setAttribute('x', (-w / 2 - pad).toFixed(1)); r.setAttribute('y', (-hh).toFixed(1)); r.setAttribute('width', (w + pad * 2).toFixed(1)); r.setAttribute('height', hh); r.setAttribute('rx', hh / 2);
-    t.setAttribute('x', (-w / 2).toFixed(1)); t.setAttribute('y', (-hh / 2 + fs * 0.36).toFixed(1));
-    var t0 = 0, dur = big ? 2200 : 1900, x0 = b.x;
+    t.setAttribute('x', t.childElementCount ? '0' : (-w / 2).toFixed(1)); t.setAttribute('y', (-hh + fs + 2).toFixed(1));
+    var t0 = 0, dur = Math.max(big ? 2200 : 1900, Math.min(4200, 1200 + words.length * 60));
     (function frame(now) {
-      if (!self.alive()) return;
+      if (!g.isConnected || !self.alive()) return;
       if (!t0) t0 = now;
       var t = Math.min(1, (now - t0) / dur), top = b.y - b.sz * b.scale - 6 - (reduced ? 0 : 14 * t);
-      var vw = document.documentElement.clientWidth - self.origin().x, x = Math.max(w / 2 + 10, Math.min(vw - w / 2 - 10, x0));
+      var origin = self.origin(), x = Math.max(view.lo - origin.x + w / 2 + 10, Math.min(view.hi - origin.x - w / 2 - 10, b.x));
+      top = Math.max(view.top - origin.y + hh + 4, top);
       g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + top.toFixed(1) + ')');
       g.style.opacity = (t < 0.1 ? t / 0.1 : t > 0.75 ? (1 - t) / 0.25 : 1).toFixed(2);
       if (t < 1) requestAnimationFrame(frame); else g.remove();
@@ -1458,6 +1490,7 @@
       b.lastAction = pose;
       this.hold(b, pose, rnd(2000, 4400));
       if (pose === 'display' && b.info.regional.song) this.say(b, b.info.regional.song);
+      else this.speak(b, pose === 'forage' ? 'food' : 'trick');
       if (pose !== 'forage' && Math.random() < 0.45) this.sound(b, 'call', { vol: 0.5 });
       return true;
     }
@@ -1580,7 +1613,7 @@
     var hit = pick(hits); b.busy = true;
     this.toWord(b, hit, function () {
       var s = mark(hit, 'bird-grip'); b.marks = s ? [s] : []; b.busy = false; b.trick = true;
-      if (Math.random() < 0.35) self.say(b, pick(['mine', 'good word', 'comfy', 'this one']));
+      if (Math.random() < 0.35) self.speak(b, 'trick');
       b.wordT = setTimeout(function () { self.letGo(b); b.trick = false; self.offWord(b); }, rnd(5000, 10000));
     });
     return true;
@@ -1600,18 +1633,18 @@
       t.setAttribute('class', 'bird-carried'); t.setAttribute('y', (-b.sz * 0.55).toFixed(1));
       t.style.fontSize = Math.max(11, Math.min(18, parseFloat(cs.fontSize) || 14)) + 'px'; t.style.fill = cs.color; t.style.fontWeight = cs.fontWeight;
       b.carry = t; b.g.appendChild(t); self.place(b);
-      self.say(b, pick(['mine!', 'yoink', '“' + s.textContent + '”!', 'finders keepers']));
+      self.say(b, '“' + s.textContent + '”!');
       /* a safety net: the word always comes back */
       b.wordT = setTimeout(function () { self.letGo(b); b.busy = false; b.pinned = false; }, 30000);
       setTimeout(function () {
         var p = self.freePerch(b) || { x: b.x + rnd(-200, 200), y: b.y - rnd(40, 120) };
         b.noFlow = false;
         self.go(b, p.el !== undefined ? { x: p.x, y: p.y, perch: p } : p, function () {
-          if (Math.random() < 0.5) self.say(b, pick(['look what I found', 'want it back?', 'no']));
+          if (Math.random() < 0.5) self.speak(b, 'trick');
           setTimeout(function () {
             var o = self.origin(), r = s.isConnected ? s.getBoundingClientRect() : home;
             self.go(b, { x: r.left + r.width / 2 - o.x, y: r.top - o.y + 3 }, function () {
-              self.letGo(b); self.say(b, pick(['fine.', 'put it back', 'you can have it']));
+              self.letGo(b);
               b.busy = false; self.offWord(b);
             });
           }, rnd(2500, 5000));
@@ -1710,15 +1743,14 @@
     b.mem = memPut(b.kit.sp, function (r) { r.away = r.last ? now - r.last : 0; r.met++; r.last = now; });
     b.g.setAttribute('aria-label', b.mem.name + ', a ' + b.info.name + '. Press it and see what it does.');
   };
-  /* a bird that knows you says hello when you come back after a while */
+  /* A first meeting gets an introduction. Familiar birds greet the reader again after an absence. */
   Flock.prototype.greet = function (bird) {
     var self = this;
     (bird ? [bird] : this.birds).forEach(function (b, i) {
-      var r = b.mem; if (!r || r.met < 2 || r.away < 30 * 60 * 1000 || !self.seen(b) || b.busy) return;
+      var r = b.mem; if (!r || (r.met > 1 && r.away < 30 * 60 * 1000) || !self.seen(b) || b.busy) return;
       setTimeout(function () {
-        if (r.bond > 4) { self.say(b, pick(['you’re back!', 'hello, friend', 'I missed you'])); self.hearts(b, 3); }
-        else if (r.bond < -3) self.say(b, pick(['oh. you.', 'hmph', 'you again']));
-        else if (Math.random() < 0.5) self.say(b, pick(['oh, hi', 'I remember you', 'hello again']));
+        self.speak(b, r.bond < -3 ? 'cross' : 'hello');
+        if (r.bond > 4) self.hearts(b, 3);
       }, i * 900);
     });
     if (!this.emptyNotice && !this.feeder && this.birds.some(function (b) { return self.angry(b); })) {
@@ -1757,7 +1789,7 @@
     var self = this, cross = this.idle().filter(function (b) { return self.angry(b); });
     if (!cross.length) return false;
     var b = pick(cross);
-    this.say(b, pick(['the feeder is empty', 'EMPTY', 'we are hungry', 'some of us have needs', 'I’d like to speak to the manager']));
+    this.speak(b, 'cross');
     if (b.kit.sp === 'cockatoo') this.sound(b, 'call', { vol: 0.5 });
     this.turn(b);
     return true;
@@ -1775,7 +1807,7 @@
     b.busy = true; this.leave(b); b.pinned = true;
     this.go(b, { x: spot.x, y: spot.y, face: spot.face }, function () {
       if (!any) {
-        self.say(b, pick(['it’s EMPTY', 'nothing?!', 'unbelievable']));
+        self.speak(b, 'cross');
         memPut(b.kit.sp, function (r) { r.bond = Math.max(-10, r.bond - 0.3); });
       } else {
         var n = 0;
@@ -1788,7 +1820,7 @@
           var st = feedLoad(); st[any] = Math.max(0, st[any] - 3); st.visits = (st.visits || 0) + 1; feedSave(st); self.feedNow = st; F.draw();
           var liked = likes.indexOf(any) >= 0;
           memPut(b.kit.sp, function (r) { r.fed++; r.bond = Math.min(10, r.bond + (liked ? 0.3 : 0.05)); });
-          self.say(b, liked ? pick(['nom', 'yum', FOOD[any][0].toLowerCase() + '!', 'perfect']) : pick(['meh, ' + FOOD[any][0].toLowerCase(), 'not my favourite', 'it’ll do']));
+          if (liked) self.speak(b, 'food');
           finish();
         })();
         return;
@@ -1839,13 +1871,13 @@
       foodsBox.appendChild(btn);
     });
     function add(k) {
-      var s = feedLoad(), wasCross = flock.birds.some(function (b) { return flock.angry(b); });
+      var s = feedLoad();
       s[k] = k === 'suet' ? 100 : Math.min(100, s[k] + 25); s.fills = (s.fills || 0) + 1; feedSave(s); flock.feedNow = s; draw();
       if (window.MintBirdSounds) window.MintBirdSounds.crack({ vol: 0.25, clicks: 5 });
       var fans = flock.birds.filter(function (b) { return !b.away && flock.seen(b) && (LIKES[b.kit.sp] || []).indexOf(k) >= 0; });
       fans.slice(0, 3).forEach(function (b, i) {
         memPut(b.kit.sp, function (r) { r.bond = Math.min(10, r.bond + 0.2); });
-        setTimeout(function () { flock.say(b, wasCross ? pick(['FINALLY', 'about time', 'thank you!']) : pick([FOOD[k][0].toLowerCase() + '!', 'ooh', 'yes please'])); flock.hearts(b, 2); }, i * 500);
+        setTimeout(function () { flock.speak(b, 'food'); flock.hearts(b, 2); }, i * 500);
       });
       setTimeout(function () { var idle = flock.idle(); if (idle.length) flock.feed(pick(idle)); }, 1200);
     }
@@ -1944,7 +1976,7 @@
   var RARITY = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8,
     goose: 8, stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4,
     barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1 };
-  var TRUST = { cockatoo: 9, ganggang: 8, finch: 7 };
+  var TRUST = { cockatoo: 18, ganggang: 17, finch: 16 };
   /* each page has birds that like it best; they turn up there far more often (Seth, 2 Dec: "hidden all around the site") */
   var HABITAT = { '/cv/': ['condor', 'peregrine', 'pygmyowl'], '/guide/': ['creeper', 'gnatcatcher', 'downy'], '/newsletter/': ['bluejay', 'stellersjay', 'chickadee'],
     '/governing-with-agents/': ['goose', 'barrengoose'], '/ai-culture/': ['fairywren', 'rosella', 'cockatoo'], '/corpus-map/': ['canyonwren', 'nuthatch'],
@@ -2013,9 +2045,12 @@
       });
     });
     document.body.appendChild(slip);
-    var t0 = performance.now(), dur = 8500, cries = ['SQUAWK', '!#@%', 'scratch', 'peck', 'oi', 'how DARE you', 'my perch', 'feathers!'];
+    var t0 = performance.now(), dur = 8500, speaker = pick([a, b]);
     this.sound(a, 'call', { vol: 0.5 }); setTimeout(function () { self.sound(b, 'call', { vol: 0.5 }); }, 400);
-    var cry = setInterval(function () { self.say(pick([a, b]), pick(cries), Math.random() < 0.3); self.bits(pick([a, b]), 'chip', 3); }, 900);
+    var cry = setInterval(function () {
+      self.speak(speaker, 'retort'); self.bits(speaker, 'chip', 3);
+      speaker = speaker === a ? b : a;
+    }, 3200);
     (function frame(now) {
       if (!self.alive()) return;
       var t = (now - t0) / dur, k = Math.sin(now / 45);
@@ -2045,13 +2080,13 @@
     b.puff = 30; b.busy = true; b.dote = false;
     this.perched(b, b.kit.puffed); this.resize(b, puffSize(30)); this.fidget(); this.dote(b);
     clearTimeout(b.deflate); b.deflate = setTimeout(function () { self.deflate(b); }, 9000);
-    this.say(b, pick(['VICTORY', 'champion', 'undefeated', 'who’s next']), true);
+    this.speak(b, 'boast');
   };
   /* the loser: deflated, sulking on a gloomy word if there is one in view */
   Flock.prototype.sulk = function (b) {
     var self = this, hits = this.findText(this.viewText(), GLOOM, b).slice(0, 6);
     b.puff = 0; b.dote = false; this.perched(b, b.own); this.resize(b, 0.78);
-    this.say(b, pick(['…', 'I slipped', 'rematch', 'it was rigged']));
+    this.speak(b, 'retort');
     var done = function () { setTimeout(function () { self.letGo(b); b.trick = false; b.busy = false; self.resize(b, 1); self.offWord(b); }, rnd(9000, 15000)); };
     if (!hits.length) { b.busy = false; var p = this.freePerch(b); if (p) this.hopTo(b, p, function () { self.resize(b, 0.78); done(); }); else done(); return; }
     var hit = pick(hits); b.busy = true;
@@ -2066,7 +2101,7 @@
   Flock.prototype.cheer = function (b) {
     var F = this.fighting; if (!F || !F.bet || b === F.a || b === F.b) return;
     F.cheer[F.bet]++;
-    if (Math.random() < 0.4) this.say(b, pick(['go on!', 'get ’em!', 'come on!', 'yeah!']));
+    if (Math.random() < 0.4) this.sound(b, 'call', { vol: 0.35 });
   };
 
   /* ---- catching (2 Dec 2026, second version): Seth dropped the secret tap rhythms. A bird joins your
@@ -2080,12 +2115,13 @@
     if (p >= 15) b.secretPending = true;
     if (p >= need && !b.caughtNow) { b.caughtNow = true; this.caught(b, key, need); return; }
     if (b.caughtNow) return;
-    if (p >= need * 0.8 && (b.told || 0) < 2) { b.told = 2; this.say(b, pick(['almost…', 'nearly yours', 'keep going!'])); }
-    else if (p >= need * 0.5 && (b.told || 0) < 1) { b.told = 1; this.say(b, pick(['halfway…', 'getting there', 'hmm, I like you'])); }
+    if (p >= need * 0.8 && (b.told || 0) < 2) { b.told = 2; this.speak(b, 'trust'); }
+    else if (p >= need * 0.5 && (b.told || 0) < 1) { b.told = 1; this.hearts(b, 2); this.toast((b.mem ? b.mem.name : 'This bird') + ' is halfway to joining your Aviary.'); }
   };
   Flock.prototype.caught = function (b, key, need) {
     var isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird', what = b.rainbow ? 'rainbow plumptious wren' : b.info.name;
     dexPut(key, function (r) { r.count++; r.name = name; r.plumps = need; if (key === 'sparrow') r.grade = gradeOf(b.maxPuff || b.puff || 0); });
+    clueSpecies.delete(key);
     this.hearts(b, 8); this.sound(b, 'call', { vol: 0.6 });
     for (var i = 0; i < 6; i++) this.bits(b, 'note', 1);
     this.toast(isNew ? name + ' the ' + what + ' has joined your Aviary, after ' + need + ' plumps.' : name + ' the ' + what + ' already lives in your Aviary.');
@@ -2145,6 +2181,7 @@
       var pose = pick(b.info.actions.filter(function (id) { return id !== b.lastAction; })) || 'display';
       b.lastAction = pose;
       this.hold(b, pose, 5200);
+      this.speak(b, 'trick');
       this.hearts(b, 4);
       this.sound(b, 'call', { vol: 0.55 });
       return;
@@ -2182,10 +2219,58 @@
     if (sp !== 'stellersjay' && sp !== 'bluejay') this.sound(b, 'call', { vol: 0.55 });
   };
 
+  /* Draw the region before the bird. Keeping the tickets for this tab lets a reader
+     encounter both countries while moving between pages. Rarity still applies within each region. */
+  var regionCounts = { MD: 7, West: 7, AU: 6, shared: 1 }, tickets;
+  function regionOf(id) {
+    var row = SPECIES[id].regional;
+    if (row) return row.region === 'AU' || row.region === 'MD' ? row.region : 'West';
+    if (AUSSIE[id] || id === 'egoldfinch') return 'AU';
+    if (['sparrow', 'goose', 'chicken'].includes(id)) return 'shared';
+    if (['condor', 'pygmyowl', 'stellersjay', 'canyonwren'].includes(id)) return 'West';
+    return 'MD';
+  }
+  function country(region) { return region === 'MD' || region === 'West' ? 'US' : region; }
+  function chooseRegion(available, occupied) {
+    if (!tickets) {
+      try { tickets = JSON.parse(sessionStorage.getItem('mint-bird-regions')); } catch (e) { /* in memory */ }
+      if (!Array.isArray(tickets) || tickets.length > 21 || !tickets.every(function (r) { return Object.hasOwn(regionCounts, r); })) tickets = [];
+    }
+    if (!tickets.length) Object.keys(regionCounts).forEach(function (r) {
+      for (var i = 0; i < regionCounts[r]; i++) tickets.push(r);
+    });
+    var choices = tickets.filter(function (r) { return available.has(r); });
+    if (!choices.length) return pick(Array.from(available));
+    var countries = new Set(Array.from(occupied, function (id) { return country(regionOf(id)); }));
+    countries.delete('shared');
+    if (countries.size === 1 && (occupied.size >= 2 || Math.random() < 0.65)) {
+      var other = choices.filter(function (r) { return r !== 'shared' && !countries.has(country(r)); });
+      if (other.length) choices = other;
+    }
+    var region = pick(choices);
+    tickets.splice(tickets.indexOf(region), 1);
+    try { sessionStorage.setItem('mint-bird-regions', JSON.stringify(tickets)); } catch (e) { /* in memory */ }
+    return region;
+  }
+  var clueSpecies = new Set();
+  function readClues(kits) {
+    clueSpecies.clear();
+    var tokens;
+    try { tokens = JSON.parse(localStorage.getItem('mint-bird-clues')); } catch (e) { return; }
+    if (!Array.isArray(tokens) || !tokens.length) return;
+    var caught = dexAll();
+    Object.keys(kits).forEach(function (id) {
+      var token = 2166136261;
+      for (var i = 0; i < id.length; i++) token = Math.imul(token ^ id.charCodeAt(i), 16777619);
+      if (tokens.includes(token >>> 0) && !(caught[id] && caught[id].count)) clueSpecies.add(id);
+    });
+  }
   function drawSpecies(kits, excluded) {
     var names = Object.keys(kits).filter(function (id) { return !excluded.has(id); });
     if (!names.length) return null;
-    var weights = names.map(function (id) { return (RARITY[id] || 6) * habitatWeight(id); });
+    var region = chooseRegion(new Set(names.map(regionOf)), excluded);
+    names = names.filter(function (id) { return regionOf(id) === region; });
+    var weights = names.map(function (id) { return (RARITY[id] || 6) * habitatWeight(id) * (clueSpecies.has(id) ? 2.5 : 1); });
     var roll = Math.random() * weights.reduce(function (sum, weight) { return sum + weight; }, 0);
     for (var i = 0; i < names.length - 1; i++) { roll -= weights[i]; if (roll < 0) break; }
     return kits[names[i]];
@@ -2262,14 +2347,14 @@
     if (params.has('rainbow') && requested.indexOf('wren') < 0) requested.unshift('wren');
     var immediate = requested.length > 0 || STILL;
     var limit = Math.max(phone ? 3 : 5, Math.min(6, requested.length));
-    var quiet = !immediate && Math.random() < 0.08;
     var count = immediate ? Math.max(phone ? 3 : 4, Math.min(6, requested.length)) :
-      quiet ? 0 : pick(phone ? [0, 0, 1, 1, 1, 2, 2, 3] : [0, 0, 1, 1, 2, 2, 3, 4, 5]);
+      pick(phone ? [1, 1, 1, 1, 2, 2, 3] : [1, 1, 1, 2, 2, 3, 4, 5]);
     if (!document.querySelector('style[data-mint-birds]')) {
       var style = document.createElement('style');
       style.textContent = CSS; style.setAttribute('data-mint-birds', '');
       document.head.appendChild(style);
     }
+    birdData('voices.json', {}).then(function (lines) { voices = lines; });
     Promise.all([birdData('manifest.json', {}), birdData('regional.json', []), birdData('regional-manifest.json', {})]).then(function (data) {
       var man = data[0], catalog = data[1], regionalArt = data[2];
       Object.keys((man.wren && man.wren.small) || {}).forEach(function (pose) {
@@ -2278,9 +2363,11 @@
       var kits = { wren: wrenKit() };
       Object.keys(SPECIES).forEach(function (n) { if (n !== 'wren' && man[n] && man[n].small) { var k = birdKit(n, man[n].small); if (k) kits[n] = k; } });
       catalog.forEach(function (row) { var k = regionalKit(row, regionalArt); if (k) kits[k.sp] = k; });
+      readClues(kits);
+      window.addEventListener('storage', function (e) { if (e.key === 'mint-bird-clues' || e.key === DEX_KEY || e.key === null) readClues(kits); });
       window.MintWrens.kits = kits;
       var cast = chooseCast(kits, count, requested);
-      var flock = window.MintWrens.flock = new Flock(cast, phone ? 0.9 : 1, limit, quiet, immediate);
+      var flock = window.MintWrens.flock = new Flock(cast, phone ? 0.9 : 1, limit, immediate);
       soundButton(flock);
       var typed = '';
       document.addEventListener('keydown', function (e) {
@@ -2294,9 +2381,6 @@
       });
     });
   }
-  function whenIdle() {
-    var go = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(start, { timeout: 3000 }); };
-    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
-  }
-  whenIdle();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 })();
