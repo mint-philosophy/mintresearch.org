@@ -1,0 +1,480 @@
+/* Plumping Simulator (1 Dec 2026, for Seth and Ash). One bird at a time, close up, on a branch.
+   Tap or click it (or press Enter on it, or the Plump button) and it puffs up a step, springing like the
+   birds elsewhere on the site; past six steps it turns to dote on you and sends hearts; left alone it
+   slowly deflates. Seven stats, set with the slider or the - and + buttons, change what it does:
+     FLUFF     how round it is to begin with          SONG      how often and how loudly it sings
+     SWAGGER   chin up, bobbing, strutting, a crown   APPETITE  snacks fall and get eaten
+     ROMANCE   hearts, and the chance of an egg        CHAOS     spins, flips, upside-down, rerolled stats
+     BUOYANCY  hops, then hovers on beating wings
+   Raising a stat spends a point and lowering one gives it back, as in a role-playing game; "Cheat"
+   adds five. Each species keeps its own stats in this browser (localStorage). Eggs hatch into a chick
+   that walks up to you. With Reduce Motion the bird changes without bouncing, spinning or shaking.
+   Pictures and their shapes come from /assets/birds/ (manifest.json; made by website_bird_webp.py). */
+(function () {
+  'use strict';
+  var ROOT = '/assets/birds/';
+  var PUFF_CAP = 14, DOTE_AT = 6, BEAT = 70;
+  var HEART = '<svg viewBox="-12 -14 24 20" width="100%" height="100%"><path d="M0 4C-7-2-11-7-6-11C-3-13 0-11 0-8C0-11 3-13 6-11C11-7 7-2 0 4Z" fill="#f27c95" stroke="#3a2a2a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  var CROWN = '<svg viewBox="0 0 40 26" width="100%" height="100%"><path d="M3 23 L5 7 L13 15 L20 3 L27 15 L35 7 L37 23 Z" fill="#f5c542" stroke="#3a2a2a" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="17" r="2.6" fill="#e2547a" stroke="#3a2a2a" stroke-width="1.2"/></svg>';
+  var SNACKS = {
+    seed: '<svg viewBox="0 0 20 12" width="100%" height="100%"><ellipse cx="10" cy="6" rx="9" ry="5" fill="#3b3b3b" stroke="#2a2020"/><path d="M3 6 H17 M5 3.6 H15 M5 8.4 H15" stroke="#d9d2c2" stroke-width="1"/></svg>',
+    worm: '<svg viewBox="0 0 24 12" width="100%" height="100%"><path d="M2 8 C6 2 9 12 13 6 S20 3 22 7" fill="none" stroke="#e7849a" stroke-width="4" stroke-linecap="round"/></svg>',
+    gumnut: '<svg viewBox="0 0 16 18" width="100%" height="100%"><path d="M8 1 V5" stroke="#5b3a1f" stroke-width="2"/><path d="M2 8 Q8 2 14 8 Q14 17 8 17 Q2 17 2 8 Z" fill="#8a5a2b" stroke="#3a2a2a" stroke-width="1.3"/><ellipse cx="8" cy="8" rx="4" ry="1.6" fill="#5b3a1f"/></svg>',
+    chip: '<svg viewBox="0 0 22 16" width="100%" height="100%"><path d="M2 5 Q6 1 11 4 Q16 1 20 5 Q21 11 16 14 Q11 11 6 14 Q1 11 2 5 Z" fill="#f2c45a" stroke="#3a2a2a" stroke-width="1.2"/></svg>',
+    bug: '<svg viewBox="0 0 18 14" width="100%" height="100%"><path d="M3 4 L1 1 M3 10 L1 13 M9 3 L9 0 M15 4 L17 1 M15 10 L17 13" stroke="#3a2a2a" stroke-width="1.2"/><ellipse cx="9" cy="7" rx="7" ry="5" fill="#4a7a3a" stroke="#2a2020"/></svg>'
+  };
+
+  /* the eight birds. size: how big each looks beside the others. stats: fluff, song, swagger,
+     appetite, romance, chaos, buoyancy. */
+  var BIRDS = {
+    wren: { name: 'Carolina wren', cls: 'Minstrel', size: 1, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [6, 9, 5, 6, 5, 3, 1],
+      fact: 'State bird of South Carolina. Sings “tea-kettle, tea-kettle” at a volume that makes no sense for something this size, all year round.' },
+    cardinal: { name: 'northern cardinal', cls: 'Bard', size: 1.12, song: 'cheer! cheer! cheer!', snack: 'seed', stats: [4, 7, 9, 5, 6, 2, 1],
+      fact: 'State bird of seven US states. Males sometimes pick fights with their own reflections in windows, and lose.' },
+    nuthatch: { name: 'white-breasted nuthatch', cls: 'Rogue', size: 1, song: 'yank yank yank', snack: 'seed', stats: [3, 4, 4, 6, 3, 7, 1],
+      fact: 'Walks down tree trunks head first. Wedges seeds into bark and hacks them open, which is where the name “nut hack” came from.' },
+    downy: { name: 'downy woodpecker', cls: 'Artificer', size: 1.05, song: 'pik! pik!', snack: 'bug', stats: [3, 6, 4, 8, 3, 4, 1],
+      fact: 'The smallest woodpecker in North America. Drums on trees, and on gutters, to tell everyone where it is.' },
+    chickadee: { name: 'chickadee', cls: 'Alarm Wizard', size: 0.95, song: 'chick-a-dee-dee', snack: 'seed', stats: [6, 8, 3, 5, 5, 4, 2],
+      fact: 'The more “dees” on the end of its call, the bigger the threat it has spotted. Plump it and count.' },
+    finch: { name: 'double-barred finch', cls: 'Homesteader', size: 0.85, song: 'tiaah', snack: 'seed', stats: [7, 2, 3, 4, 9, 2, 2],
+      fact: 'Also called the owl finch, for its face. Pairs sit pressed together on a branch and preen each other.' },
+    cockatoo: { name: 'sulphur-crested cockatoo', cls: 'Chaos Sorcerer', size: 1.4, song: 'SCREEEEECH!', snack: 'chip', stats: [4, 10, 7, 6, 5, 10, 2],
+      fact: 'Lives for decades. In Sydney they have learned to open wheelie bins, and the trick spreads from suburb to suburb by copying.' },
+    ganggang: { name: 'gang-gang cockatoo', cls: 'Druid', size: 1.25, song: 'creeeak… pop!', snack: 'gumnut', stats: [5, 3, 6, 9, 5, 5, 1],
+      fact: 'Faunal emblem of the ACT. Its call sounds like a creaky door, or a cork being pulled from a bottle. Eats gumnuts with great concentration.' }
+  };
+  var ORDER = ['wren', 'cardinal', 'nuthatch', 'downy', 'chickadee', 'finch', 'cockatoo', 'ganggang'];
+  var STATS = [
+    { k: 'fluff', name: 'FLUFF', hint: 'roundness', lines: ['Aerodynamic. Suspiciously so.', 'Tidy. Has somewhere to be.', 'Comfortably upholstered.', 'Mostly air, by volume.', 'Has its own weather system.'] },
+    { k: 'song', name: 'SONG', hint: 'volume', lines: ['Has taken a vow of silence.', 'Hums, mostly to itself.', 'Sings on the hour.', 'The neighbours have opinions.', 'Audible from the Inner Harbor.'] },
+    { k: 'swagger', name: 'SWAGGER', hint: 'self-regard', lines: ['Apologises to branches.', 'Modest. Polite. Forgettable.', 'Walks like it owns part of the branch.', 'Struts. Has been told about the strutting.', 'Crowned. By whom is unclear.'] },
+    { k: 'appetite', name: 'APPETITE', hint: 'snacks', lines: ['Photosynthesises, apparently.', 'Pecks at a salad.', 'Never says no to a snack.', 'Snacks arrive. Snacks vanish.', 'Has eaten the menu.'] },
+    { k: 'romance', name: 'ROMANCE', hint: 'hearts, eggs', lines: ['Married to the work.', 'Open to a nuzzle.', 'Sends the occasional heart.', 'Hopelessly smitten with you.', 'Writing you a sonnet. Eggs likely.'] },
+    { k: 'chaos', name: 'CHAOS', hint: 'entropy', lines: ['Lawful. Files its receipts.', 'Mild mischief.', 'Unpredictable before breakfast.', 'Do not leave it alone with the bins.', 'An agent of pure entropy.'] },
+    { k: 'buoyancy', name: 'BUOYANCY', hint: 'lift', lines: ['Firmly grounded.', 'Light on its feet.', 'Hovers when excited.', 'Needs a string.', 'Technically now a balloon.'] }
+  ];
+  var PLUMP_WORDS = ['Sleek', 'Snug', 'Cosy', 'Round', 'Very round', 'Rounder', 'Spherical', 'Spherical', 'Legally a sphere', 'Legally a sphere', 'A small moon', 'A small moon', 'Visible from space', 'Visible from space', 'Beyond science'];
+  var CHEATS = ['Five points added. The birds’ union has been notified.', 'Five points added. A wren saw that.', 'Cheat logged with the ethics board.', 'Five more points. Nobody has to know.'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(l) { return l[Math.floor(Math.random() * l.length)]; }
+  function spring(t) { return 1 - Math.cos(t * Math.PI * 2.5) * Math.exp(-5 * t); }
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reduced() { return !!(mq && mq.matches); }
+  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+
+  var man = null, S = null;   /* the manifest, and the state of the bird on the branch */
+  var stage, birdEl, img, fx;
+
+  function src(sp, pose, big) { return ROOT + sp + '/' + (big ? 'big/' : '') + pose + '.webp'; }
+  function sprite(pose) {
+    var r = man[S.sp].big[pose];
+    return r ? { pose: pose, r: r, src: src(S.sp, pose, true) } : null;
+  }
+  function preload(sp) {
+    Object.keys(man[sp].big).forEach(function (p) { if (!/^(egg|chick)/.test(p)) { var i = new Image(); i.src = src(sp, p, true); } });
+  }
+
+  /* ---- choosing a bird ---------------------------------------------------------------------------- */
+  function buildPicker() {
+    var box = $('picker');
+    ORDER.forEach(function (sp) {
+      if (!man[sp]) return;
+      var b = document.createElement('button'), im = document.createElement('img'), label = document.createElement('span');
+      b.type = 'button'; b.className = 'plump-pick'; b.setAttribute('role', 'radio'); b.dataset.sp = sp;
+      im.alt = ''; im.loading = 'lazy'; im.src = man[sp].small && man[sp].small.idle ? src(sp, 'idle') : src(sp, 'idle', true);
+      label.textContent = BIRDS[sp].name;
+      b.appendChild(im); b.appendChild(label);
+      b.addEventListener('click', function () { choose(sp, true); });
+      box.appendChild(b);
+    });
+    box.addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+      e.preventDefault();
+      var list = ORDER.filter(function (s) { return man[s]; }), i = (list.indexOf(S.sp) + d + list.length) % list.length;
+      choose(list[i], true); box.querySelector('[data-sp="' + list[i] + '"]').focus();
+    });
+  }
+  function choose(sp, user) {
+    if (S && S.sp === sp) return;
+    if (S) { save(); clearTimers(); }
+    var saved = store('plump:' + sp), info = BIRDS[sp];
+    S = { sp: sp, info: info, stats: {}, points: 0, puff: 0, dote: false, scale: 1, k0: 1, k1: 1, kt: 0, face: 1, x: 0.42, tilt: 0, lift: 0, pose: null, poseUntil: 0,
+      spin: 0, upside: 0, dx: 0, strutDir: 1, eggs: 0, timers: {}, lean: 0, flap: false, capped: false };
+    STATS.forEach(function (st, i) { S.stats[st.k] = saved && saved.stats && saved.stats[st.k] != null ? saved.stats[st.k] : info.stats[i]; });
+    S.points = saved && saved.points != null ? saved.points : 0;
+    S.eggs = saved && saved.eggs || 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.plump-pick'), function (b) {
+      var on = b.dataset.sp === sp; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      if (on && user && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+    });
+    $('sheetName').textContent = info.name;
+    $('sheetFact').textContent = info.fact;
+    birdEl.setAttribute('aria-label', 'The ' + info.name + '. Press to plump it up.');
+    Array.prototype.forEach.call(fx.querySelectorAll('.plump-chick,.plump-snack,.plump-egg'), function (e) { e.remove(); });
+    preload(sp);
+    buildStats(); updateSheet(); startTimers();
+    if (user && history.replaceState) history.replaceState(null, '', '?bird=' + sp);
+  }
+  function save() { if (S) store('plump:' + S.sp, { stats: S.stats, points: S.points, eggs: S.eggs }); }
+
+  /* ---- the character sheet ------------------------------------------------------------------------ */
+  function buildStats() {
+    var box = $('stats'); box.textContent = '';
+    STATS.forEach(function (st) {
+      var row = document.createElement('div'); row.className = 'stat';
+      row.innerHTML = '<span class="stat-name"></span><span class="stat-ctl"><button type="button" data-d="-1"></button><span class="stat-val"></span><button type="button" data-d="1">+</button></span>' +
+        '<input type="range" min="0" max="10" step="1"><p class="stat-flavour"></p>';
+      row.querySelector('.stat-name').textContent = st.name;
+      var hint = document.createElement('small'); hint.textContent = st.hint; row.querySelector('.stat-name').appendChild(hint);
+      var minus = row.querySelector('[data-d="-1"]'), plus = row.querySelector('[data-d="1"]'), range = row.querySelector('input');
+      minus.textContent = '−';
+      minus.setAttribute('aria-label', 'Lower ' + st.name.toLowerCase()); plus.setAttribute('aria-label', 'Raise ' + st.name.toLowerCase());
+      range.setAttribute('aria-label', st.name.toLowerCase());
+      minus.addEventListener('click', function () { setStat(st.k, S.stats[st.k] - 1); });
+      plus.addEventListener('click', function () { setStat(st.k, S.stats[st.k] + 1); });
+      range.addEventListener('input', function () { setStat(st.k, +range.value); });
+      row.dataset.k = st.k;
+      box.appendChild(row);
+    });
+  }
+  function setStat(k, v, free) {
+    v = Math.max(0, Math.min(10, Math.round(v)));
+    var cur = S.stats[k];
+    if (!free && v > cur) v = Math.min(v, cur + S.points);
+    if (v === cur) {
+      if (!free && S.points === 0) { var r = document.querySelector('.stat[data-k="' + k + '"] input'); if (r) r.value = cur; if (v < 10) toast('No points left. Lower another stat, or cheat.'); }
+      return;
+    }
+    if (!free) S.points -= v - cur;
+    S.stats[k] = v;
+    if (k === 'fluff') kick();
+    updateSheet(); save(); startTimers();
+  }
+  function tier(v) { return v === 0 ? 0 : v <= 3 ? 1 : v <= 6 ? 2 : v <= 9 ? 3 : 4; }
+  function updateSheet() {
+    var st = S.stats, total = 0;
+    STATS.forEach(function (s) {
+      var row = document.querySelector('.stat[data-k="' + s.k + '"]'), v = st[s.k]; total += v;
+      row.querySelector('.stat-val').textContent = v;
+      row.querySelector('input').value = v;
+      row.querySelector('[data-d="-1"]').disabled = v <= 0;
+      row.querySelector('[data-d="1"]').disabled = v >= 10 || S.points <= 0;
+      row.querySelector('.stat-flavour').textContent = s.lines[tier(v)];
+    });
+    var align = st.chaos <= 3 ? 'Lawful' : st.chaos >= 7 ? 'Chaotic' : 'Neutral';
+    var mood = st.romance >= 7 ? 'Smitten' : st.appetite >= 8 ? 'Peckish' : st.romance <= 2 ? 'Aloof' : st.swagger >= 8 ? 'Fabulous' : 'Good';
+    $('sheetTitle').textContent = 'Level ' + (1 + Math.floor(total / 6)) + ' ' + align + ' ' + mood + ' ' + S.info.cls;
+    $('points').textContent = S.points;
+    $('eggCount').textContent = S.eggs ? 'Eggs laid on this browser: ' + S.eggs + '. ' + (S.eggs > 9 ? 'This is a lot of eggs.' : S.eggs > 3 ? 'Nobody asked how.' : 'Congratulations.') : '';
+  }
+
+  /* ---- what the stats do, on timers --------------------------------------------------------------- */
+  function clearTimers() { Object.keys(S.timers).forEach(function (k) { clearTimeout(S.timers[k]); }); S.timers = {}; }
+  function every(name, secs, fn) {
+    clearTimeout(S.timers[name]);
+    if (!secs) return;
+    S.timers[name] = setTimeout(function () { if (!document.hidden) fn(); every(name, secs * rnd(0.7, 1.3), fn); }, secs * 1000 * rnd(0.5, 1));
+  }
+  function startTimers() {
+    var st = S.stats;
+    every('song', st.song ? 26 - 2.2 * st.song : 0, sing);
+    every('snack', st.appetite ? 20 - 1.7 * st.appetite : 0, snack);
+    every('love', st.romance ? 18 - 1.6 * st.romance : 0, function () { hearts(st.romance >= 8 ? 3 : 1); if (st.romance >= 9 && Math.random() < 0.3) say('♥ you'); });
+    every('chaos', st.chaos ? 24 - 2 * st.chaos : 0, chaos);
+    every('idle', 9, function () { if (!S.pose && !S.puff && Math.random() < 0.5) trick(); });
+  }
+  function sing() {
+    var big = S.stats.song >= 9 || S.sp === 'cockatoo';
+    if (S.sp === 'chickadee') say(dees(2 + Math.floor(S.stats.song / 3)), big); else say(S.info.song, big);
+    notes(Math.ceil(S.stats.song / 3));
+    if (S.stats.song >= 9) shake();
+    var p = { wren: 'sing', cardinal: 'sing', chickadee: 'call', cockatoo: 'screech', ganggang: 'call' }[S.sp];
+    if (p) pose(p, 1600);
+  }
+  function chaos() {
+    if (S.puff >= DOTE_AT) return;
+    var r = Math.random();
+    if (r < 0.2) { S.face = -S.face; say(pick(['?', '!', 'hm.'])); }
+    else if (r < 0.4 && !reduced()) S.spin = 1;
+    else if (r < 0.55) { S.upside = performance.now() + 1600; say('wheee'); }
+    else if (r < 0.7) { S.x = S.x < 0.5 ? rnd(0.62, 0.74) : rnd(0.2, 0.32); S.face = S.x > 0.5 ? -1 : 1; if (!reduced()) S.hopT = performance.now(); }
+    else if (r < 0.85) { stage.style.filter = 'hue-rotate(' + Math.round(rnd(60, 300)) + 'deg)'; setTimeout(function () { stage.style.filter = ''; }, 1400); toast('Reality flickered.'); }
+    else {
+      var s = pick(STATS), d = S.stats[s.k] >= 10 ? -1 : S.stats[s.k] <= 0 ? 1 : pick([-1, 1]);
+      setStat(s.k, S.stats[s.k] + d, true); toast('Chaos ' + (d > 0 ? 'raised' : 'lowered') + ' ' + s.name + '. No points were spent.');
+    }
+  }
+  function dees(n) { return 'chick-a-dee' + new Array(Math.max(1, n)).join('-dee'); }
+
+  /* ---- tricks: each species' own ------------------------------------------------------------------ */
+  function pose(name, ms) { if (!sprite(name)) return false; S.pose = name; S.poseUntil = performance.now() + ms; return true; }
+  function trick() {
+    var sp = S.sp, coin = Math.random() < 0.5;
+    if (sp === 'wren') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('worm', 3000); say('worm acquired'); } }
+    else if (sp === 'cardinal') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('seed', 2600); setTimeout(function () { say('*crack*'); bits('husk', 6); }, 1900); } }
+    else if (sp === 'nuthatch') { if (coin) { pose('headdown', 3200); say('yank yank'); } else { pose('seed', 2800); say('saving this for later'); } }
+    else if (sp === 'downy') drum();
+    else if (sp === 'chickadee') { pose('call', 1800); say(dees(2 + Math.floor(rnd(0, 3)))); }
+    else if (sp === 'finch') { if (coin) { pose('grass', 4200); say('nest renovations'); } else { pose('preen', 2400); say('tiaah'); } }
+    else if (sp === 'cockatoo') { if (coin) { pose('screech', 1800); say('SCREEEEECH!', true); shake(); } else { pose('dance', 3600); S.danceT = performance.now(); notes(5); } }
+    else if (sp === 'ganggang') { if (coin) { pose('gumnut', 3800); setTimeout(function () { bits('gumnut', 4); }, 2600); say('gumnut o’clock'); } else { pose('call', 1800); say(S.info.song); } }
+  }
+  function drum() {
+    var n = 0; say('rat-a-tat-tat!');
+    (function hit() {
+      if (S.puff) { S.pose = null; return; }
+      S.pose = n % 2 ? 'idle' : 'peck'; S.poseUntil = performance.now() + 400; S.lean = n % 2 ? 0 : 7;
+      if (n % 4 === 0) bits('chip', 2);
+      if (++n < (reduced() ? 4 : 16)) setTimeout(hit, reduced() ? 380 : 80); else { S.pose = null; S.lean = 0; }
+    })();
+  }
+
+  /* ---- plumping ----------------------------------------------------------------------------------- */
+  function kick() { S.k0 = S.scale; S.kt = performance.now(); }
+  function plump() {
+    hideHint();
+    clearTimeout(S.timers.deflate);
+    S.timers.deflate = setTimeout(deflate, 6000);
+    if (S.puff < PUFF_CAP) { S.puff++; kick(); }
+    else { S.boing = performance.now(); if (S.sp === 'cockatoo' || Math.random() < 0.3) say(S.sp === 'cockatoo' ? 'SQUAWK!' : pick(['maximum plump', 'no more room', 'I am complete']), S.sp === 'cockatoo'); }
+    if (S.sp === 'chickadee' && S.puff < PUFF_CAP) say(dees(1 + S.puff));
+    if (S.puff >= DOTE_AT) { if (!S.dote) { S.dote = true; hearts(6); } else hearts(2); }
+    if (S.pose === 'peck' || S.pose) S.pose = null;
+    if (Math.random() < 0.02 + 0.015 * S.stats.romance) egg();
+    plumpMeter();
+  }
+  function deflate() {
+    if (S.puff > 0) S.puff--;
+    if (S.dote && S.puff < DOTE_AT) S.dote = false;
+    kick(); plumpMeter();
+    if (S.puff) S.timers.deflate = setTimeout(deflate, 900);
+  }
+  function plumpMeter() {
+    $('plumpBar').style.width = (S.puff / PUFF_CAP * 100).toFixed(0) + '%';
+    $('plumpWord').textContent = PLUMP_WORDS[S.puff];
+  }
+  function hideHint() { $('hint').classList.add('gone'); }
+
+  /* ---- drawing, every frame ----------------------------------------------------------------------- */
+  function geometry() {
+    var W = stage.clientWidth, H = stage.clientHeight, perch = H - 70;
+    var base = Math.min(H * 0.34, 165) * S.info.size * (W < 420 ? 0.85 : 1);
+    return { W: W, H: H, perch: perch, base: base };
+  }
+  function target() { return (0.8 + 0.06 * S.stats.fluff) * (1 + 0.13 * S.puff); }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!S || !man) return;
+    var g = geometry(), st = S.stats, rm = reduced();
+    /* size: a springy approach to where the fluff and puff say it should be */
+    var t = Math.min(1, (now - S.kt) / (rm ? 220 : 560)), goal = target();
+    S.scale = S.k0 + (goal - S.k0) * (rm ? t : spring(t));
+    var boing = S.boing ? Math.max(0, 1 - (now - S.boing) / 380) : 0;
+    var h = g.base * S.scale * (1 + 0.06 * Math.sin(boing * Math.PI));
+    var maxH = g.perch - 14;
+    if (h > maxH) { h = maxH; if (!S.capped) { S.capped = true; toast('Plumpness has exceeded the simulator.'); } } else if (h < maxH * 0.9) S.capped = false;
+    /* which picture */
+    if (S.pose && now > S.poseUntil) S.pose = null;
+    var hover = 0, flying = false;
+    if (st.buoyancy >= 4 && !S.pose) { flying = true; hover = (st.buoyancy - 3) / 7 * Math.max(0, g.perch - h - 24); }
+    var sp = null;
+    if (flying && S.puff < 2) { var n = Math.floor(now / (BEAT * (0.7 + 0.3 * S.info.size))) % 4; sp = sprite(['fly-up', 'fly-mid', 'fly-down', 'fly-mid'][n]); }
+    if (!sp && S.pose) sp = sprite(S.pose);
+    if (!sp) sp = sprite(S.dote ? 'doting' : (S.puff || st.fluff >= 9) ? 'puffed' : 'idle');
+    if (img.getAttribute('src') !== sp.src) img.setAttribute('src', sp.src);
+    var isFly = /^fly-/.test(sp.pose);
+    if (isFly) { var area = h * h * 1.1; h = Math.sqrt(area / sp.r); }
+    var w = h * sp.r;
+    /* where: strutting along the branch, hopping, hovering */
+    var lift = 0, tilt = -0.9 * st.swagger * S.face * (rm ? 0 : 1), bob = 0;
+    if (!rm) {
+      bob = st.swagger * 0.45 * Math.abs(Math.sin(now / 320));
+      if (st.swagger >= 7 && !S.pose && S.puff < 3 && !flying) {
+        S.x += S.strutDir * 0.0011 * (st.swagger - 5);
+        if (S.x > 0.72) { S.strutDir = -1; } if (S.x < 0.24) { S.strutDir = 1; }
+        S.face = S.strutDir; tilt += 5 * Math.sin(now / 160) * S.face;
+      }
+      if (st.buoyancy > 0 && st.buoyancy < 4) lift = -st.buoyancy * 5 * Math.max(0, Math.sin(now / 280));
+      if (flying) lift = -hover - 6 * Math.sin(now / 420);
+      if (S.puff) { tilt += Math.min(1, S.puff / 3) * 5 * Math.sin(now / 520); S.dx = Math.min(1, S.puff / 3) * 5 * Math.sin(now / 1300); } else S.dx = 0;
+      if (S.danceT && now - S.danceT < 3500) { var e = now - S.danceT; lift -= 8 * Math.abs(Math.sin(e / 300 * Math.PI)); tilt += 10 * Math.sin(e / 300 * Math.PI); S.face = Math.floor(e / 1200) % 2 ? -1 : 1; }
+      if (S.hopT && now - S.hopT < 500) lift -= 40 * Math.sin((now - S.hopT) / 500 * Math.PI);
+    }
+    var rot = tilt + S.lean * S.face;
+    if (S.pose === 'headdown') rot += 18 * S.face;
+    if (S.spin) { if (!S.spinT) S.spinT = now; var k = (now - S.spinT) / 700; if (k >= 1) { S.spin = 0; S.spinT = 0; } else rot += 360 * k; }
+    var flip = S.upside > now ? -1 : 1;
+    var x = Math.max(w / 2 + 6, Math.min(g.W - w / 2 - 6, S.x * g.W + S.dx));
+    var top = g.perch - h + lift - bob + 3 + (isFly ? h * 0.2 : 0);
+    S.box = { x: x, top: top, w: w, h: h };
+    birdEl.style.width = w.toFixed(1) + 'px'; birdEl.style.height = h.toFixed(1) + 'px';
+    birdEl.style.transform = 'translate(' + (x - w / 2).toFixed(1) + 'px,' + top.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(' + S.face + ',' + flip + ')';
+    birdEl.style.transformOrigin = flip < 0 ? '50% 50%' : '50% 100%';
+    /* the crown */
+    var crown = $('crown');
+    if (st.swagger >= 10) {
+      if (!crown) { crown = document.createElement('div'); crown.id = 'crown'; crown.innerHTML = CROWN; fx.appendChild(crown); }
+      var cw = Math.max(26, w * 0.32);
+      crown.style.width = cw + 'px'; crown.style.height = cw * 0.65 + 'px';
+      crown.style.transform = 'translate(' + (x + S.face * w * 0.12 - cw / 2).toFixed(1) + 'px,' + (top - cw * 0.45).toFixed(1) + 'px) rotate(' + (rot * 0.8 - 8 * S.face).toFixed(1) + 'deg)';
+    } else if (crown) crown.remove();
+  }
+
+  /* ---- effects: words, notes, hearts, bits, snacks, eggs ------------------------------------------ */
+  function anim(el, dur, step) {
+    fx.appendChild(el);
+    var t0 = 0;
+    (function f(now) { if (!t0) t0 = now; var t = Math.min(1, (now - t0) / dur); step(t); if (t < 1 && el.isConnected) requestAnimationFrame(f); else el.remove(); })(performance.now());
+  }
+  function head() { var b = S.box || { x: stage.clientWidth / 2, top: stage.clientHeight / 2, w: 80, h: 80 }; return b; }
+  function say(words, big) {
+    Array.prototype.forEach.call(fx.querySelectorAll('.plump-say'), function (e) { e.remove(); });
+    var el = document.createElement('div'); el.className = 'plump-say' + (big ? ' big' : ''); el.textContent = words;
+    var b = head(), x0 = b.x;
+    anim(el, big ? 2300 : 1900, function (t) {
+      var w = el.offsetWidth, W = stage.clientWidth, x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x0));
+      el.style.left = x + 'px'; el.style.top = Math.max(6, head().top - 40 - (reduced() ? 0 : 14 * t)) + 'px';
+      el.style.opacity = t < 0.1 ? t / 0.1 : t > 0.75 ? (1 - t) / 0.25 : 1;
+    });
+  }
+  function toast(words) {
+    Array.prototype.forEach.call(fx.querySelectorAll('.plump-toast'), function (e) { e.remove(); });
+    var el = document.createElement('div'); el.className = 'plump-toast'; el.textContent = words; el.setAttribute('role', 'status');
+    anim(el, 3200, function (t) { el.style.opacity = t < 0.08 ? t / 0.08 : t > 0.8 ? (1 - t) / 0.2 : 1; });
+  }
+  function notes(n) {
+    for (var i = 0; i < n; i++) setTimeout(function () {
+      var el = document.createElement('div'), b = head(), x0 = b.x + S.face * b.w * 0.25, y0 = b.top + b.h * 0.2, dx = rnd(-20, 30) * S.face;
+      el.className = 'plump-note'; el.textContent = pick(['♪', '♫']);
+      anim(el, 1700, function (t) { el.style.left = (x0 + dx * t + 8 * Math.sin(t * 7)) + 'px'; el.style.top = (y0 - 70 * t) + 'px'; el.style.opacity = t > 0.6 ? (1 - t) / 0.4 : 1; });
+    }, i * 300);
+  }
+  function hearts(n) {
+    for (var i = 0; i < n; i++) setTimeout(function () {
+      var el = document.createElement('div'), b = head(), size = rnd(20, 34), x0 = b.x + rnd(-b.w * 0.3, b.w * 0.3), y0 = b.top, sway = rnd(10, 18) * pick([-1, 1]), rm = reduced();
+      el.innerHTML = HEART; el.style.width = size + 'px'; el.style.height = size + 'px';
+      anim(el, 1900, function (t) {
+        el.style.left = (x0 - size / 2 + (rm ? 0 : sway * Math.sin(t * Math.PI * 2))) + 'px'; el.style.top = (y0 - size - (rm ? 10 : 90) * t) + 'px';
+        el.style.opacity = t < 0.15 ? t / 0.15 : t > 0.6 ? (1 - t) / 0.4 : 1;
+      });
+    }, i * 160);
+  }
+  var BITS = { chip: ['#d9b27c', 5, 3], husk: ['#3b3b3b', 4, 3], gumnut: ['#8a5a2b', 6, 5], feather: ['#fbf8f1', 9, 4] };
+  function bits(kind, n) {
+    if (reduced()) return;
+    var c = BITS[kind];
+    for (var i = 0; i < n; i++) setTimeout(function () {
+      var el = document.createElement('div'), b = head(), x0 = b.x + S.face * b.w * 0.42, y0 = b.top + b.h * 0.3, vx = S.face * rnd(10, 60), spin = rnd(-500, 500);
+      el.style.cssText = 'width:' + c[1] + 'px;height:' + c[2] + 'px;border-radius:50%;background:' + c[0] + ';border:1px solid #3a2a2a';
+      anim(el, 1000, function (t) { el.style.left = (x0 + vx * t) + 'px'; el.style.top = (y0 - 20 * t + 150 * t * t) + 'px'; el.style.transform = 'rotate(' + spin * t + 'deg)'; el.style.opacity = t > 0.7 ? (1 - t) / 0.3 : 1; });
+    }, i * 60);
+  }
+  function shake() { if (reduced()) return; stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+  /* a snack falls in; the bird leans over and eats it */
+  function snack() {
+    if (S.puff >= DOTE_AT) return;
+    var el = document.createElement('div'), g = geometry(), b = head(), kind = S.info.snack, size = Math.max(14, b.h * 0.14);
+    el.className = 'plump-snack'; el.innerHTML = SNACKS[kind]; el.style.width = size * 1.6 + 'px'; el.style.height = size + 'px';
+    var x1 = b.x + S.face * b.w * 0.45, y1 = b.top + b.h * 0.35, x0 = x1 + rnd(-40, 40);
+    if (reduced()) { el.style.left = x1 + 'px'; el.style.top = y1 + 'px'; }
+    anim(el, reduced() ? 900 : 1300, function (t) {
+      var k = t * t, bb = head(); x1 = bb.x + S.face * bb.w * 0.45; y1 = bb.top + bb.h * 0.35;
+      if (!reduced()) { el.style.left = (x0 + (x1 - x0) * t - size * 0.8) + 'px'; el.style.top = (-20 + (y1 + 20) * k) + 'px'; el.style.transform = 'rotate(' + 300 * t + 'deg)'; }
+      if (t > 0.85) { S.lean = 14; }
+      if (t >= 1) { S.lean = 0; if (Math.random() < 0.5 || S.stats.appetite >= 9) say(S.stats.appetite >= 10 ? pick(['NOM', 'more', 'MORE']) : pick(['nom', 'mm', 'crunch'])); if (S.stats.fluff < 10 && S.stats.appetite >= 10 && Math.random() < 0.2) { setStat('fluff', S.stats.fluff + 1, true); toast('All that snacking added a point of FLUFF.'); } }
+    });
+    void g;
+  }
+  /* an egg on the branch, which wobbles and hatches; the chick walks up to you */
+  function egg() {
+    if (fx.querySelector('.plump-egg,.plump-chick')) return;
+    var e = sprite('egg'), hch = sprite('egg-hatching');
+    if (!e || !hch) return;
+    S.eggs++; save(); updateSheet();
+    var g = geometry(), b = head(), eh = Math.max(22, b.h * 0.28), ex = Math.max(30, Math.min(g.W - 30, b.x - S.face * b.w * 0.55));
+    var el = document.createElement('img'); el.className = 'plump-egg'; el.alt = ''; el.src = e.src;
+    say(pick(['oh!', 'an egg!', 'well then']));
+    anim(el, 2600, function (t) {
+      var ms = t * 2600, sp = t > 0.72 ? hch : e, hh = t > 0.72 ? eh * 1.35 : eh;
+      if (el.getAttribute('src') !== sp.src) el.src = sp.src;
+      el.style.height = hh + 'px'; el.style.width = hh * sp.r + 'px';
+      el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (g.perch - hh + 4) + 'px';
+      el.style.transformOrigin = '50% 100%';
+      el.style.transform = reduced() ? '' : 'rotate(' + (ms > 700 ? 14 * Math.sin((ms - 700) / 85) * Math.max(0, 1 - (ms - 700) / 1700) : 0) + 'deg)';
+      if (t >= 1) chick(ex, g.perch, eh);
+    });
+  }
+  function chick(sx, sy, h0) {
+    var walk = sprite('chick-walking'), preen = sprite('chick-preening'), puffd = sprite('chick-puffed');
+    if (!walk) return;
+    var el = document.createElement('button'), im = document.createElement('img'), c = { x: sx, y: sy, h: h0, scale: 1, puff: 0, sp: walk };
+    el.type = 'button'; el.className = 'plump-chick'; el.setAttribute('aria-label', 'A ' + S.info.name + ' chick. Press it to make it preen.');
+    im.alt = ''; im.src = walk.src; el.appendChild(im); fx.appendChild(el);
+    var g = geometry(), x1 = g.W * (S.x < 0.5 ? 0.72 : 0.28), y1 = g.H - 8, h1 = Math.min(g.H * 0.42, 190), t0 = performance.now(), left = 0, gone = false;
+    function draw(now, rot, bob, flip) {
+      var h = c.h * c.scale, w = h * c.sp.r;
+      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = (c.x - w / 2) + 'px'; el.style.top = (c.y - h + (bob || 0)) + 'px';
+      el.style.transform = 'rotate(' + (rot || 0) + 'deg) scaleX(' + (flip || 1) + ')';
+    }
+    function later() { clearTimeout(left); left = setTimeout(leave, 10000); }
+    el.addEventListener('click', function (ev) {
+      ev.stopPropagation(); if (gone) return; later();
+      c.sp = preen || walk; im.src = c.sp.src;
+      if (c.puff < 10) { c.puff++; c.scale = 1 + 0.1 * c.puff; }
+      if (c.puff >= 5) { var b = S.box; S.box = { x: c.x, top: c.y - c.h * c.scale, w: c.h * c.sp.r, h: c.h }; hearts(c.puff === 5 ? 5 : 2); S.box = b; }
+      setTimeout(function () { if (gone) return; c.sp = c.puff >= 2 && puffd ? puffd : walk; im.src = c.sp.src; draw(); }, 700);
+      draw();
+    });
+    (function f(now) {
+      if (!el.isConnected || gone) return;
+      var e = now - t0, t = Math.min(1, e / 4200), k = t * t * (3 - 2 * t);
+      c.x = sx + (x1 - sx) * k; c.y = sy + (y1 - sy) * k; c.h = h0 * Math.pow(h1 / h0, t);
+      if (reduced()) { c.x = x1; c.y = y1; c.h = h1; draw(); later(); return; }
+      draw(now, t < 1 ? 7 * Math.sin(e / 280 * Math.PI) : 0, t < 1 ? -Math.abs(Math.sin(e / 280 * Math.PI)) * c.h * 0.04 : 0, t < 1 && Math.floor(e / 280) % 2 ? -1 : 1);
+      if (t < 1) requestAnimationFrame(f); else later();
+    })(performance.now());
+    function leave() {
+      gone = true; c.sp = walk; im.src = walk.src; c.scale = 1;
+      var W = stage.clientWidth, tx = c.x < W / 2 ? -c.h : W + c.h, fx0 = c.x, start = performance.now();
+      (function f(now) {
+        var e = now - start, t = Math.min(1, e / 2400);
+        c.x = fx0 + (tx - fx0) * t * t * (3 - 2 * t);
+        draw(now, reduced() ? 0 : 6 * Math.sin(e / 260 * Math.PI), 0, Math.floor(e / 260) % 2 ? -1 : 1);
+        if (t < 1) requestAnimationFrame(f); else el.remove();
+      })(performance.now());
+    }
+  }
+
+  /* ---- start -------------------------------------------------------------------------------------- */
+  function init() {
+    stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx');
+    fetch(ROOT + 'manifest.json').then(function (r) { return r.json(); }).then(function (m) {
+      man = {};
+      ORDER.forEach(function (sp) { if (m[sp] && m[sp].big && m[sp].big.idle && m[sp].big.puffed && m[sp].big.doting) man[sp] = m[sp]; });
+      buildPicker();
+      var asked = (location.search.match(/[?&]bird=([a-z]+)/) || [])[1];
+      choose(man[asked] ? asked : pick(Object.keys(man)), false);
+      plumpMeter();
+      requestAnimationFrame(frame);
+    }).catch(function () { $('hint').textContent = 'The birds could not be fetched. Try reloading.'; });
+    birdEl.addEventListener('click', function (e) { e.preventDefault(); if (S) plump(); });
+    $('btnPlump').addEventListener('click', function () { if (S) plump(); });
+    $('btnDeflate').addEventListener('click', function () { if (!S) return; clearTimeout(S.timers.deflate); S.puff = 0; S.dote = false; kick(); plumpMeter(); say('pfffft'); });
+    $('btnTrick').addEventListener('click', function () { if (!S) return; hideHint(); S.puff = 0; S.dote = false; kick(); plumpMeter(); trick(); });
+    $('btnEgg').addEventListener('click', function () { if (!S) return; hideHint(); if (S.stats.romance === 0) { toast('Married to the work. Raise ROMANCE first.'); return; } egg(); });
+    $('btnCheat').addEventListener('click', function () { if (!S) return; S.points += 5; updateSheet(); save(); toast(pick(CHEATS)); });
+    $('btnReset').addEventListener('click', function () {
+      if (!S) return;
+      STATS.forEach(function (st, i) { S.stats[st.k] = S.info.stats[i]; });
+      S.points = 0; updateSheet(); save(); startTimers(); kick(); toast('Back to factory settings.');
+    });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && S) startTimers(); });
+    window.addEventListener('pagehide', save);
+  }
+  /* for checking it by hand from the console */
+  window.MintPlump = { state: function () { return S; }, trick: function () { trick(); }, egg: function () { egg(); }, chaos: function () { chaos(); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
