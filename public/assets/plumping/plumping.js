@@ -1,4 +1,4 @@
-/* Plumping Simulator (1 Dec 2026, for Seth and Ash). One bird at a time, close up, on a branch.
+/* The Aviary (called the Plumping Simulator until 2 Dec 2026; for Seth and Ash). One bird at a time, close up, on a branch.
    Tap or click it (or press Enter on it, or the Plump button) and it puffs up a step, springing like the
    birds elsewhere on the site; past six steps it turns to dote on you and sends hearts; left alone it
    slowly deflates. Seven stats, set with the slider or the - and + buttons, change what it does:
@@ -48,9 +48,36 @@
     fact: 'Followed people almost everywhere on Earth. The commonest bird here, and the only one graded, from A (plumptious) to D (not plump), by how far you plumped it when you caught it.' };
   BIRDS.rainbow = { name: 'rainbow plumptious wren', cls: 'Mythic Minstrel', size: 1.05, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [10, 10, 10, 10, 10, 10, 10], art: 'wren',
     fact: 'One wren in ten million. Its colours ripple through the whole rainbow at once. Nobody knows where it goes when it leaves.' };
-  var ORDER = ['sparrow', 'wren', 'cardinal', 'chickadee', 'downy', 'nuthatch', 'finch', 'cockatoo', 'ganggang', 'rainbow'];
+  /* the second wave (2 Dec 2026) */
+  var MORE = {
+    pygmyowl: ['northern pygmy owl', 'Assassin', 0.78, 'too-too-too', 'bug', [7, 4, 8, 6, 2, 6, 2], 'Smaller than a starling, but hunts by day and takes birds its own size. The two black spots on the back of its head are false eyes, so attackers think it is watching them.'],
+    condor: ['California condor', 'Elder', 1.65, 'hsss', 'chip', [3, 1, 9, 9, 3, 2, 4], 'Wingspan nearly three metres. Only 27 were left in 1987, all taken into captivity; there are now over 500. It has no voice box, so it hisses and grunts.'],
+    peregrine: ['peregrine falcon', 'Ranger', 1.15, 'kak-kak-kak', 'bug', [2, 6, 9, 6, 3, 4, 3], 'The fastest animal on Earth: over 380 km/h in a dive. Nests on cliffs and on skyscrapers.'],
+    bluebird: ['eastern bluebird', 'Cleric', 0.95, 'tur-a-wee', 'bug', [6, 7, 4, 5, 9, 2, 2], 'Thoreau wrote that the bluebird carries the sky on its back.'],
+    stellersjay: ['Steller\u2019s jay', 'Trickster', 1.1, 'SHACK SHACK', 'seed', [4, 8, 8, 8, 3, 8, 1], 'A mimic: it does hawks, squirrels, cats and the odd dog. The black-crested jay of western forests.'],
+    bluejay: ['blue jay', 'Bard of Lies', 1.1, 'JAY! JAY!', 'seed', [5, 9, 8, 8, 4, 7, 1], 'Imitates a red-tailed hawk so well that other birds scatter. Buries acorns by the thousand, and is credited with spreading oak forests.'],
+    fairywren: ['superb fairy-wren', 'Charmer', 0.8, 'trrrrrrill', 'bug', [7, 7, 7, 5, 10, 4, 3], 'Males turn brilliant blue to court, and carry pink and purple petals to show off. Pairs are faithful to each other socially and famously unfaithful otherwise.'],
+    rosella: ['western rosella', 'Jester', 1.05, 'chink chink', 'seed', [5, 4, 6, 7, 6, 6, 2], 'Found only in the south-west of Western Australia, and the smallest rosella.'],
+    canyonwren: ['canyon wren', 'Troubadour', 0.95, 'tee-tee-tew-tew-tew', 'bug', [4, 10, 5, 5, 5, 3, 2], 'Its song tumbles down the scale like water falling down a canyon. Its flat body lets it squeeze into cracks in rock.'],
+    gnatcatcher: ['blue-grey gnatcatcher', 'Monk', 0.75, 'zpee', 'bug', [3, 4, 5, 9, 5, 5, 3], 'Barely heavier than a coin. Builds a tiny cup nest bound with spider silk and covered in lichen.'],
+    goose: ['white goose', 'Barbarian', 1.55, 'HONK', 'seed', [8, 9, 10, 8, 3, 10, 1], 'Domesticated over three thousand years ago. Geese famously raised the alarm at Rome, and once guarded a whisky warehouse in Scotland.'],
+    barrengoose: ['Cape Barren goose', 'Warden', 1.45, 'grunt', 'seed', [8, 3, 7, 9, 4, 5, 1], 'Among the rarest geese in the world in the 1950s; now recovered on islands off southern Australia. It grazes, and rarely goes into water.'],
+    creeper: ['brown creeper', 'Climber', 0.8, 'seee', 'bug', [3, 3, 2, 6, 4, 2, 2], 'Spirals up a tree trunk, then flies to the foot of the next tree and starts again. Its streaks make it nearly invisible on bark.'],
+    chicken: ['hen', 'Matriarch', 1.25, 'bok bok', 'seed', [9, 6, 7, 10, 6, 6, 0], 'There are more chickens than any other bird, about 25 billion at any time. Descended from the red junglefowl.'],
+    mourningdove: ['mourning dove', 'Poet', 1, 'coo-OO-oo-oo', 'seed', [7, 6, 2, 6, 9, 1, 2], 'Its wings whistle when it takes off. The soft call is often mistaken for an owl\u2019s.'],
+    agoldfinch: ['American goldfinch', 'Sunbeam', 0.8, 'po-ta-to-chip', 'seed', [5, 8, 6, 7, 7, 3, 4], 'Nests late in summer, when there is thistle down to line the nest. Its flight call sounds like \u201cpo-ta-to-chip\u201d.'],
+    egoldfinch: ['European goldfinch', 'Illuminator', 0.8, 'tinkle tinkle', 'seed', [5, 8, 7, 6, 7, 3, 3], 'Kept for centuries for its song, and painted into Renaissance art. A group of them is called a charm.']
+  };
+  Object.keys(MORE).forEach(function (k) { var m = MORE[k]; BIRDS[k] = { name: m[0], cls: m[1], size: m[2], song: m[3], snack: m[4], stats: m[5], fact: m[6] }; });
+  var ORDER = ['sparrow', 'chickadee', 'cardinal', 'wren', 'mourningdove', 'bluejay', 'downy', 'agoldfinch', 'chicken', 'nuthatch', 'bluebird', 'goose', 'stellersjay',
+    'egoldfinch', 'finch', 'gnatcatcher', 'creeper', 'canyonwren', 'rosella', 'fairywren', 'peregrine', 'cockatoo', 'barrengoose', 'ganggang', 'pygmyowl', 'condor', 'rainbow'];
   /* how common each bird is around the site (matches mint-wrens.js), and what catching one means */
-  var RARITY = { sparrow: 'Common', chickadee: 'Common', cardinal: 'Common', wren: 'Common', downy: 'Fairly common', nuthatch: 'Fairly common', finch: 'Uncommon', cockatoo: 'Rare', ganggang: 'Rare', rainbow: 'Legendary' };
+  var RARE_N = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8, goose: 8,
+    stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4, barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1, rainbow: 0 };
+  var RARITY = {}; Object.keys(RARE_N).forEach(function (k) { var n = RARE_N[k]; RARITY[k] = n >= 20 ? 'Very common' : n >= 10 ? 'Common' : n >= 6 ? 'Fairly common' : n >= 4 ? 'Uncommon' : n >= 3 ? 'Rare' : n >= 2 ? 'Very rare' : n >= 1 ? 'Exceedingly rare' : 'Legendary'; });
+  function rhythms() { try { return JSON.parse(localStorage.getItem('mint-bird-rhythms') || '{}') || {}; } catch (e) { return {}; } }
+  function tapsFor(k) { var n = RARE_N[k]; return 1 + (k === 'rainbow' ? 7 : n >= 20 ? 3 : n >= 10 ? 4 : n >= 5 ? 5 : 6); }
+  function morse(p) { return p ? p.split('').map(function (c) { return c === 'S' ? '\u00b7' : '\u2014'; }).join(' ') : ''; }
   var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
   function dex() {
     if (/[?&]dex=all\b/.test(location.search)) { var all = {}; ORDER.forEach(function (k) { all[k] = { count: 1, grade: k === 'sparrow' ? 'A' : undefined }; }); return all; }
@@ -102,6 +129,8 @@
   function buildPicker() {
     var box = $('picker');
     var caught = dex();
+    var have = ORDER.filter(function (k) { return caught[k] && man[k]; }).length, total = ORDER.filter(function (k) { return man[k] && k !== 'rainbow'; }).length;
+    var cnt = $('caughtCount'); if (cnt) cnt.textContent = 'Caught ' + have + ' of ' + total + (caught.rainbow ? ', and the rainbow wren' : '') + '.';
     ORDER.forEach(function (sp) {
       if (!man[sp]) return;
       var got = !!caught[sp];
@@ -110,11 +139,11 @@
       b.type = 'button'; b.className = 'plump-pick' + (got ? '' : ' locked') + (sp === 'rainbow' ? ' rainbow' : ''); b.setAttribute('role', 'radio'); b.dataset.sp = sp;
       im.alt = ''; im.loading = 'lazy'; im.src = man[sp].small && man[sp].small.idle ? src(sp, 'idle') : src(sp, 'idle', true);
       label.textContent = got ? BIRDS[sp].name + (sp === 'sparrow' && caught.sparrow.grade ? ' (' + caught.sparrow.grade + ')' : '') : '???';
-      rar.textContent = RARITY[sp] || '';
+      rar.textContent = got ? (RARITY[sp] || '') : (RARITY[sp] || '') + ' \u00b7 ' + tapsFor(sp) + ' taps';
       b.appendChild(im); b.appendChild(label); b.appendChild(rar);
       if (!got) b.setAttribute('aria-label', 'Not caught yet. ' + (RARITY[sp] || '') + '.');
       b.addEventListener('click', function () {
-        if (!got) { toast('Not caught yet. Find this ' + (RARITY[sp] || '').toLowerCase() + ' bird on another page of the site and plump it until it trusts you.'); return; }
+        if (!got) { toast('Not caught yet. Find this ' + (RARITY[sp] || '').toLowerCase() + ' bird around the site and tap its secret rhythm: ' + tapsFor(sp) + ' taps, quick and slow.'); return; }
         choose(sp, true);
       });
       box.appendChild(b);
@@ -143,7 +172,8 @@
     var mm = memory(art(sp));
     $('sheetName').textContent = (mm && mm.name && sp !== 'rainbow' ? mm.name + ', ' : '') + info.name;
     birdEl.classList.toggle('rainbow', sp === 'rainbow');
-    $('sheetFact').textContent = info.fact;
+    var rh = (dex()[sp] || {}).rhythm || rhythms()[sp];
+    $('sheetFact').textContent = info.fact + (rh ? ' Its rhythm: ' + morse(rh) + '.' : '');
     birdEl.setAttribute('aria-label', 'The ' + info.name + '. Press to plump it up.');
     Array.prototype.forEach.call(fx.querySelectorAll('.plump-chick,.plump-snack,.plump-egg'), function (e) { e.remove(); });
     preload(sp);
@@ -255,6 +285,7 @@
     else if (sp === 'chickadee') { pose('call', 1800); say(dees(2 + Math.floor(rnd(0, 3)))); }
     else if (sp === 'finch') { if (coin) { pose('grass', 4200); say('nest renovations'); } else { pose('preen', 2400); say('tiaah'); } }
     else if (sp === 'cockatoo') { if (coin) { pose('screech', 1800); say('SCREEEEECH!', true); shake(); } else { pose('dance', 3600); S.danceT = performance.now(); notes(5); } }
+    else if (MORE[sp]) { var ps = Object.keys(man[S.sp].big).filter(function (k) { return !/^(fly-|egg|chick|puffed|doting|idle)/.test(k); }); if (ps.length) pose(pick(ps), 2600); say(S.info.song, /[A-Z]{3}/.test(S.info.song)); }
     else if (sp === 'sparrow') { if (coin) { pose('crumb', 3000); say('crumb acquired'); } else { pose('call', 1800); say(S.info.song); } }
     else if (sp === 'ganggang') { if (coin) { pose('gumnut', 3800); setTimeout(function () { bits('gumnut', 4); snd('crack', { vol: 0.35, clicks: 4 }); }, 2600); say('gumnut o’clock'); } else { pose('call', 1800); say(S.info.song); } }
     var eating = (sp === 'cardinal' || sp === 'nuthatch' || sp === 'wren') && !coin || sp === 'ganggang' && coin;
@@ -490,7 +521,7 @@
   function empty() {
     $('stage').classList.add('empty');
     $('hint').classList.remove('gone');
-    $('hint').textContent = 'No birds yet. Catch one on any other page: plump it until it trusts you.';
+    $('hint').textContent = 'No birds yet. Catch one on any other page by tapping its secret rhythm, quick taps and slow. It will look up when you are close.';
     ['btnPlump', 'btnTrick', 'btnEgg', 'btnDeflate'].forEach(function (id) { $(id).disabled = true; });
     $('bird').hidden = true; $('sheet').hidden = true;
   }

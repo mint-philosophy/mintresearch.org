@@ -131,8 +131,8 @@ export const siteNav: PageNav[] = [
     sections: [],
   },
   {
-    path: "/plumping-simulator/",
-    label: "Plumping Simulator",
+    path: "/aviary/",
+    label: "Aviary",
     icon: "▶",
     sections: [],
   },

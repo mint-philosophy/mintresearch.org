@@ -1,9 +1,9 @@
 /* MINT bird sounds (2 Dec 2026). Real calls of the eight species (recordings from iNaturalist, credited
-   in sounds/credits.json and on /plumping-simulator/), plus small made-up noises: a puff of feathers, an
+   in sounds/credits.json and on /aviary/), plus small made-up noises: a puff of feathers, an
    eggshell crack, a pop. Everything plays through one Web Audio context, which browsers only allow to
    start after a tap, click or key press, so the first such gesture on the page unlocks it.
    Whether sound is on is one choice for the whole site, kept in localStorage ("mint-bird-sound"):
-   off by default on ordinary pages, on by default in the Plumping Simulator. Loaded by mint-wrens.js
+   off by default on ordinary pages, on by default in the Aviary. Loaded by mint-wrens.js
    when the birds arrive, and by the simulator page. Calls are fetched the first time they are needed. */
 (function () {
   'use strict';

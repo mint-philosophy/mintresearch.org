@@ -118,7 +118,7 @@
     },
     { id: 'corpus-map', type: 'page', href: '/corpus-map/', label: 'Corpus Map', sections: [] },
     { id: 'data-dash', type: 'page', href: '/data-dash/', label: 'Data Dash', sections: [] },
-    { id: 'plumping-simulator', type: 'page', href: '/plumping-simulator/', label: 'Plumping Simulator', sections: [] }
+    { id: 'aviary', type: 'page', href: '/aviary/', label: 'Aviary', sections: [] }
   ];
 
   function deepFreeze(value) {
