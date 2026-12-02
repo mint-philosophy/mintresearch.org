@@ -44,7 +44,20 @@
     ganggang: { name: 'gang-gang cockatoo', cls: 'Druid', size: 1.25, song: 'creeeak… pop!', snack: 'gumnut', stats: [5, 3, 6, 9, 5, 5, 1],
       fact: 'Faunal emblem of the ACT. Its call sounds like a creaky door, or a cork being pulled from a bottle. Eats gumnuts with great concentration.' }
   };
-  var ORDER = ['wren', 'cardinal', 'nuthatch', 'downy', 'chickadee', 'finch', 'cockatoo', 'ganggang'];
+  BIRDS.sparrow = { name: 'house sparrow', cls: 'Commoner', size: 0.92, song: 'cheep cheep cheep', snack: 'seed', stats: [5, 5, 6, 8, 6, 5, 1],
+    fact: 'Followed people almost everywhere on Earth. The commonest bird here, and the only one graded, from A (plumptious) to D (not plump), by how far you plumped it when you caught it.' };
+  BIRDS.rainbow = { name: 'rainbow plumptious wren', cls: 'Mythic Minstrel', size: 1.05, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [10, 10, 10, 10, 10, 10, 10], art: 'wren',
+    fact: 'One wren in ten million. Its colours ripple through the whole rainbow at once. Nobody knows where it goes when it leaves.' };
+  var ORDER = ['sparrow', 'wren', 'cardinal', 'chickadee', 'downy', 'nuthatch', 'finch', 'cockatoo', 'ganggang', 'rainbow'];
+  /* how common each bird is around the site (matches mint-wrens.js), and what catching one means */
+  var RARITY = { sparrow: 'Common', chickadee: 'Common', cardinal: 'Common', wren: 'Common', downy: 'Fairly common', nuthatch: 'Fairly common', finch: 'Uncommon', cockatoo: 'Rare', ganggang: 'Rare', rainbow: 'Legendary' };
+  var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
+  function dex() {
+    if (/[?&]dex=all\b/.test(location.search)) { var all = {}; ORDER.forEach(function (k) { all[k] = { count: 1, grade: k === 'sparrow' ? 'A' : undefined }; }); return all; }
+    try { return JSON.parse(localStorage.getItem('mint-bird-dex') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function memory(sp) { try { return (JSON.parse(localStorage.getItem('mint-bird-memory') || '{}') || {})[sp] || null; } catch (e) { return null; } }
+  function art(sp) { return (BIRDS[sp] && BIRDS[sp].art) || sp; }
   var STATS = [
     { k: 'fluff', name: 'FLUFF', hint: 'roundness', lines: ['Aerodynamic. Suspiciously so.', 'Tidy. Has somewhere to be.', 'Comfortably upholstered.', 'Mostly air, by volume.', 'Has its own weather system.'] },
     { k: 'song', name: 'SONG', hint: 'volume', lines: ['Has taken a vow of silence.', 'Hums, mostly to itself.', 'Sings on the hour.', 'The neighbours have opinions.', 'Audible from the Inner Harbor.'] },
@@ -71,12 +84,12 @@
     var s = window.MintBirdSounds; if (!s || !S) return;
     if (!s.ready()) { if (!again && s.isOn(true) && s.unlock()) setTimeout(function () { snd(kind, o, true); }, 90); return; }
     o = o || {}; if (S.box) o.pan = (S.box.x / Math.max(1, stage.clientWidth) * 2 - 1) * 0.6;
-    if (kind === 'call') s.call(S.sp, o); else s[kind](o);
+    if (kind === 'call') s.call(art(S.sp), o); else s[kind](o);
   }
   var man = null, S = null;   /* the manifest, and the state of the bird on the branch */
   var stage, birdEl, img, fx;
 
-  function src(sp, pose, big) { return ROOT + sp + '/' + (big ? 'big/' : '') + pose + '.webp'; }
+  function src(sp, pose, big) { return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp'; }
   function sprite(pose) {
     var r = man[S.sp].big[pose];
     return r ? { pose: pose, r: r, src: src(S.sp, pose, true) } : null;
@@ -88,20 +101,29 @@
   /* ---- choosing a bird ---------------------------------------------------------------------------- */
   function buildPicker() {
     var box = $('picker');
+    var caught = dex();
     ORDER.forEach(function (sp) {
       if (!man[sp]) return;
-      var b = document.createElement('button'), im = document.createElement('img'), label = document.createElement('span');
-      b.type = 'button'; b.className = 'plump-pick'; b.setAttribute('role', 'radio'); b.dataset.sp = sp;
+      var got = !!caught[sp];
+      if (sp === 'rainbow' && !got) return;   /* the rainbow wren isn't even listed until you find it */
+      var b = document.createElement('button'), im = document.createElement('img'), label = document.createElement('span'), rar = document.createElement('small');
+      b.type = 'button'; b.className = 'plump-pick' + (got ? '' : ' locked') + (sp === 'rainbow' ? ' rainbow' : ''); b.setAttribute('role', 'radio'); b.dataset.sp = sp;
       im.alt = ''; im.loading = 'lazy'; im.src = man[sp].small && man[sp].small.idle ? src(sp, 'idle') : src(sp, 'idle', true);
-      label.textContent = BIRDS[sp].name;
-      b.appendChild(im); b.appendChild(label);
-      b.addEventListener('click', function () { choose(sp, true); });
+      label.textContent = got ? BIRDS[sp].name + (sp === 'sparrow' && caught.sparrow.grade ? ' (' + caught.sparrow.grade + ')' : '') : '???';
+      rar.textContent = RARITY[sp] || '';
+      b.appendChild(im); b.appendChild(label); b.appendChild(rar);
+      if (!got) b.setAttribute('aria-label', 'Not caught yet. ' + (RARITY[sp] || '') + '.');
+      b.addEventListener('click', function () {
+        if (!got) { toast('Not caught yet. Find this ' + (RARITY[sp] || '').toLowerCase() + ' bird on another page of the site and plump it until it trusts you.'); return; }
+        choose(sp, true);
+      });
       box.appendChild(b);
     });
     box.addEventListener('keydown', function (e) {
       var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
       e.preventDefault();
-      var list = ORDER.filter(function (s) { return man[s]; }), i = (list.indexOf(S.sp) + d + list.length) % list.length;
+      var c = dex(), list = ORDER.filter(function (s) { return man[s] && c[s]; }); if (!list.length || !S) return;
+      var i = (list.indexOf(S.sp) + d + list.length) % list.length;
       choose(list[i], true); box.querySelector('[data-sp="' + list[i] + '"]').focus();
     });
   }
@@ -118,7 +140,9 @@
       var on = b.dataset.sp === sp; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
       if (on && user && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
     });
-    $('sheetName').textContent = info.name;
+    var mm = memory(art(sp));
+    $('sheetName').textContent = (mm && mm.name && sp !== 'rainbow' ? mm.name + ', ' : '') + info.name;
+    birdEl.classList.toggle('rainbow', sp === 'rainbow');
     $('sheetFact').textContent = info.fact;
     birdEl.setAttribute('aria-label', 'The ' + info.name + '. Press to plump it up.');
     Array.prototype.forEach.call(fx.querySelectorAll('.plump-chick,.plump-snack,.plump-egg'), function (e) { e.remove(); });
@@ -174,7 +198,8 @@
     });
     var align = st.chaos <= 3 ? 'Lawful' : st.chaos >= 7 ? 'Chaotic' : 'Neutral';
     var mood = st.romance >= 7 ? 'Smitten' : st.appetite >= 8 ? 'Peckish' : st.romance <= 2 ? 'Aloof' : st.swagger >= 8 ? 'Fabulous' : 'Good';
-    $('sheetTitle').textContent = 'Level ' + (1 + Math.floor(total / 6)) + ' ' + align + ' ' + mood + ' ' + S.info.cls;
+    var gr = S.sp === 'sparrow' && (dex().sparrow || {}).grade;
+    $('sheetTitle').textContent = (gr ? 'Grade ' + gr + ' (' + GRADE_WORD[gr] + ') \u00b7 ' : '') + 'Level ' + (1 + Math.floor(total / 6)) + ' ' + align + ' ' + mood + ' ' + S.info.cls;
     $('points').textContent = S.points;
     $('eggCount').textContent = S.eggs ? 'Eggs laid on this browser: ' + S.eggs + '. ' + (S.eggs > 9 ? 'This is a lot of eggs.' : S.eggs > 3 ? 'Nobody asked how.' : 'Congratulations.') : '';
   }
@@ -200,7 +225,7 @@
     notes(Math.ceil(S.stats.song / 3));
     if (S.stats.song >= 9) shake();
     snd('call', { vol: Math.min(0.95, 0.25 + 0.065 * S.stats.song) });
-    var p = { wren: 'sing', cardinal: 'sing', chickadee: 'call', cockatoo: 'screech', ganggang: 'call' }[S.sp];
+    var p = { wren: 'sing', cardinal: 'sing', chickadee: 'call', cockatoo: 'screech', ganggang: 'call', sparrow: 'call' }[art(S.sp)];
     if (p) pose(p, 1600);
   }
   function chaos() {
@@ -222,7 +247,7 @@
   /* ---- tricks: each species' own ------------------------------------------------------------------ */
   function pose(name, ms) { if (!sprite(name)) return false; S.pose = name; S.poseUntil = performance.now() + ms; return true; }
   function trick() {
-    var sp = S.sp, coin = Math.random() < 0.5;
+    var sp = art(S.sp), coin = Math.random() < 0.5;
     if (sp === 'wren') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('worm', 3000); say('worm acquired'); } }
     else if (sp === 'cardinal') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('seed', 2600); setTimeout(function () { say('*crack*'); bits('husk', 6); snd('crack', { vol: 0.4 }); }, 1900); } }
     else if (sp === 'nuthatch') { if (coin) { pose('headdown', 3200); say('yank yank'); } else { pose('seed', 2800); say('saving this for later'); } }
@@ -230,6 +255,7 @@
     else if (sp === 'chickadee') { pose('call', 1800); say(dees(2 + Math.floor(rnd(0, 3)))); }
     else if (sp === 'finch') { if (coin) { pose('grass', 4200); say('nest renovations'); } else { pose('preen', 2400); say('tiaah'); } }
     else if (sp === 'cockatoo') { if (coin) { pose('screech', 1800); say('SCREEEEECH!', true); shake(); } else { pose('dance', 3600); S.danceT = performance.now(); notes(5); } }
+    else if (sp === 'sparrow') { if (coin) { pose('crumb', 3000); say('crumb acquired'); } else { pose('call', 1800); say(S.info.song); } }
     else if (sp === 'ganggang') { if (coin) { pose('gumnut', 3800); setTimeout(function () { bits('gumnut', 4); snd('crack', { vol: 0.35, clicks: 4 }); }, 2600); say('gumnut o’clock'); } else { pose('call', 1800); say(S.info.song); } }
     var eating = (sp === 'cardinal' || sp === 'nuthatch' || sp === 'wren') && !coin || sp === 'ganggang' && coin;
     if (!eating) snd('call', { vol: sp === 'cockatoo' ? 0.5 : 0.6 });
@@ -296,7 +322,7 @@
     if (flying && S.puff < 2) { var n = Math.floor(now / (BEAT * (0.7 + 0.3 * S.info.size))) % 4; sp = sprite(['fly-up', 'fly-mid', 'fly-down', 'fly-mid'][n]); }
     if (!sp && S.pose) sp = sprite(S.pose);
     if (!sp) sp = sprite(S.dote ? 'doting' : (S.puff || st.fluff >= 9) ? 'puffed' : 'idle');
-    if (img.getAttribute('src') !== sp.src) img.setAttribute('src', sp.src);
+    if (img.getAttribute('src') !== sp.src) { img.setAttribute('src', sp.src); birdEl.style.setProperty('--rb', 'url("' + sp.src + '")'); }
     var isFly = /^fly-/.test(sp.pose);
     if (isFly) { var area = h * h * 1.1; h = Math.sqrt(area / sp.r); }
     var w = h * sp.r;
@@ -460,15 +486,25 @@
     }
   }
 
+  /* nothing caught yet: say how to catch one */
+  function empty() {
+    $('stage').classList.add('empty');
+    $('hint').classList.remove('gone');
+    $('hint').textContent = 'No birds yet. Catch one on any other page: plump it until it trusts you.';
+    ['btnPlump', 'btnTrick', 'btnEgg', 'btnDeflate'].forEach(function (id) { $(id).disabled = true; });
+    $('bird').hidden = true; $('sheet').hidden = true;
+  }
+
   /* ---- start -------------------------------------------------------------------------------------- */
   function init() {
     stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx');
     fetch(ROOT + 'manifest.json').then(function (r) { return r.json(); }).then(function (m) {
       man = {};
-      ORDER.forEach(function (sp) { if (m[sp] && m[sp].big && m[sp].big.idle && m[sp].big.puffed && m[sp].big.doting) man[sp] = m[sp]; });
+      ORDER.forEach(function (sp) { var a = m[art(sp)]; if (a && a.big && a.big.idle && a.big.puffed && a.big.doting) man[sp] = a; });
       buildPicker();
-      var asked = (location.search.match(/[?&]bird=([a-z]+)/) || [])[1];
-      choose(man[asked] ? asked : pick(Object.keys(man)), false);
+      var asked = (location.search.match(/[?&]bird=([a-z]+)/) || [])[1], caught = dex(), mine = Object.keys(man).filter(function (k) { return caught[k]; });
+      if (!mine.length) { empty(); return; }
+      choose(man[asked] && caught[asked] ? asked : pick(mine), false);
       plumpMeter();
       requestAnimationFrame(frame);
     }).catch(function () { $('hint').textContent = 'The birds could not be fetched. Try reloading.'; });

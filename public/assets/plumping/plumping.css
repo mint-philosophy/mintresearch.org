@@ -82,3 +82,16 @@ html:not([data-theme="light"]) .plump-sky { opacity: .12; }
 .plump-credits { margin-top: 6px; }
 .plump-credits a { color: var(--text-2); }
 .plump-btn[aria-pressed="false"] { opacity: .7; }
+/* caught and not caught (2 Dec 2026) */
+.plump-pick small { font: 500 9.5px/1 var(--font); color: var(--text-3); letter-spacing: .04em; text-transform: uppercase; }
+.plump-pick.locked img { filter: brightness(0); opacity: .28; }
+.plump-pick.locked { color: var(--text-3); }
+.plump-pick.rainbow span { background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #e0c400, #2fae5c, #2f8fff, #6b5bff, #c43bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
+.plump-stage.empty .plump-hint { white-space: normal; text-align: center; width: 80%; font-size: 14px; line-height: 1.5; bottom: 45%; opacity: .85; }
+/* the rainbow plumptious wren: a rainbow sliding across the drawing, outlines kept */
+.plump-bird.rainbow::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color;
+  background: linear-gradient(100deg, #ff3b3b, #ff9f1a, #ffe23b, #3bd16f, #2fb7ff, #6b5bff, #e14bff, #ff3b3b, #ff9f1a, #ffe23b, #3bd16f, #2fb7ff, #6b5bff, #e14bff, #ff3b3b);
+  background-size: 200% 100%; animation: plump-rainbow 2.4s linear infinite;
+  -webkit-mask: var(--rb) center / 100% 100% no-repeat; mask: var(--rb) center / 100% 100% no-repeat; }
+@keyframes plump-rainbow { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .plump-bird.rainbow::after { animation-duration: 12s; } }
