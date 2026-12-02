@@ -30,7 +30,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '2.4.0' };
+  window.MintWrens = { version: '2.5.0' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -70,7 +70,8 @@
     chickadee: { name: 'chickadee', h: 44, sit: ['idle'] },
     finch: { name: 'double-barred finch', h: 40, sit: ['idle'] },
     cockatoo: { name: 'sulphur-crested cockatoo', h: 70, sit: ['idle'] },
-    ganggang: { name: 'gang-gang cockatoo', h: 60, sit: ['idle', 'idle', 'call'] }
+    ganggang: { name: 'gang-gang cockatoo', h: 60, sit: ['idle', 'idle', 'call'] },
+    sparrow: { name: 'house sparrow', h: 44, sit: ['idle', 'idle', 'call'] }
   };
   window.MintWrens.species = SPECIES;
   /* everything one bird can look like: its perched poses, wingbeats, puffed and doting, egg and chick */
@@ -129,6 +130,12 @@
     '.wren-chick img{display:block;width:100%;height:100%;pointer-events:none}',
     '.wren-chick-heart{position:fixed;z-index:86;pointer-events:none;overflow:visible}',
     '.bird-say{pointer-events:none}',
+    '.bird-brawl circle{fill:rgba(190,180,165,.55);stroke:rgba(90,80,70,.35);pointer-events:none}',
+    '.bird-gloom{background:rgba(120,130,150,.25);box-shadow:0 0 0 2px rgba(120,130,150,.25)}',
+    '.bird-fight{position:fixed;z-index:86;top:calc(var(--banner-h,0px) + 12px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 16px;max-width:min(92vw,520px);background:#3a2a2a;color:#fbf8f1;border-radius:14px;font:600 13px/1.35 "JetBrains Mono",ui-monospace,monospace;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .8s}',
+    '.bird-fight b{font-size:18px;letter-spacing:.04em}.bird-fight small{font-weight:400;opacity:.8}.bird-fight.gone{opacity:0}',
+    '.bf-bets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.bf-bets button{font:600 12px "JetBrains Mono",ui-monospace,monospace;padding:7px 12px;border-radius:999px;border:1px solid #fbf8f1;background:transparent;color:#fbf8f1;cursor:pointer;min-height:36px}',
+    '.bf-bets button.on{background:#fbf8f1;color:#3a2a2a}.bf-bets button:disabled:not(.on){opacity:.45}',
     '.bird-feeder{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;width:min(960px,calc(100% - 48px));margin:24px auto 80px;padding:22px;border:1px solid var(--border,#ccc);border-radius:16px;background:var(--bg-1,#f2eee3);font-family:"JetBrains Mono",ui-monospace,monospace}',
     '.bird-feeder svg{width:100%;height:auto;overflow:visible}',
     '.bf-wire{stroke:#6b5a4a;stroke-width:2;fill:none}.bf-glass{fill:rgba(220,235,240,.55)}.bf-glass-line,.bf-cage-line{fill:none;stroke:#3a2a2a;stroke-width:2}',
@@ -202,6 +209,7 @@
     start = shuffled(start.slice(0, Math.max(count * 3, 8))).slice(0, count);
     this.birds = start.map(function (p, i) {
       var c = cast[i], b = self.make(c.kit, c.own, Math.random() < 0.5 ? -1 : 1, i);
+      if (c.rainbow) { b.rainbow = true; b.info = { name: 'rainbow plumptious wren', h: b.info.h }; makeRainbow(self, b); b.cur = null; self.perched(b, c.own); }
       self.settle(b, p); b.x = p.x; b.y = p.y; self.place(b);
       if (c.own.n === 'wren-worm') self.giveWorm(b);
       return b;
@@ -360,6 +368,7 @@
     b.im.setAttribute('href', sp.src);
     b.im.setAttribute('x', (-w / 2).toFixed(1)); b.im.setAttribute('y', (-b.sz + 2).toFixed(1));
     b.im.setAttribute('width', w.toFixed(1)); b.im.setAttribute('height', b.sz);
+    if (b.rb) rainbowSync(b);
   };
   function flyArea(b) { return FLY_AREA * (b.sz / SIZE) * (b.sz / SIZE); }
   Flock.prototype.flying = function (b, sp) {
@@ -368,7 +377,29 @@
     b.im.setAttribute('href', sp.src);
     b.im.setAttribute('x', (-w / 2).toFixed(1)); b.im.setAttribute('y', (-b.sz / 2 - h / 2).toFixed(1));
     b.im.setAttribute('width', w.toFixed(1)); b.im.setAttribute('height', h.toFixed(1));
+    if (b.rb) rainbowSync(b);
   };
+  /* the rainbow plumptious wren: a rainbow that slides across the drawing, keeping its outlines */
+  var RB_N = 0;
+  function rainbowDefs(svg) {
+    if (svg.querySelector('#mint-rainbow')) return;
+    var d = document.createElementNS(NS, 'defs');
+    d.innerHTML = '<linearGradient id="mint-rainbow" x1="0" y1="0" x2="1" y2="0.35" spreadMethod="repeat">' +
+      ['#ff3b3b', '#ff9f1a', '#ffe23b', '#3bd16f', '#2fb7ff', '#6b5bff', '#e14bff', '#ff3b3b'].map(function (c, i) { return '<stop offset="' + (i / 7).toFixed(3) + '" stop-color="' + c + '"/>'; }).join('') +
+      '<animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="1 0" dur="2.4s" repeatCount="indefinite"/></linearGradient>';
+    svg.insertBefore(d, svg.firstChild);
+  }
+  function makeRainbow(flock, b) {
+    rainbowDefs(flock.svg);
+    var id = 'mint-rb-' + (++RB_N), m = document.createElementNS(NS, 'mask'), mi = document.createElementNS(NS, 'image'), r = document.createElementNS(NS, 'rect');
+    m.setAttribute('id', id); m.style.maskType = 'alpha'; m.appendChild(mi);
+    r.setAttribute('fill', 'url(#mint-rainbow)'); r.setAttribute('mask', 'url(#' + id + ')'); r.style.mixBlendMode = 'color'; r.style.pointerEvents = 'none';
+    b.pose.appendChild(m); b.pose.appendChild(r);
+    b.rb = { img: mi, rect: r };
+  }
+  function rainbowSync(b) {
+    ['href', 'x', 'y', 'width', 'height'].forEach(function (a) { b.rb.img.setAttribute(a, b.im.getAttribute(a)); if (a !== 'href') b.rb.rect.setAttribute(a, b.im.getAttribute(a)); });
+  }
   Flock.prototype.place = function (b) {
     if (!b.flyingNow || b.wasStill) this.flowSoon();
     b.wasStill = !b.flyingNow;
@@ -531,6 +562,8 @@
         } else if (c.nodeType === 1) {
           if (!INLINE_OK.test(c.tagName)) throw new Error('block');
           if (getComputedStyle(c).display === 'none') continue;
+          /* generated content (a "$" prompt, say) would repeat on every line piece: leave such blocks alone */
+          if (['::before', '::after'].some(function (ps) { var ct = getComputedStyle(c, ps).content; return ct && ct !== 'none' && ct !== 'normal'; })) throw new Error('generated');
           var o = c.cloneNode(false); o.removeAttribute('id');
           var h = o.outerHTML, cut = h.lastIndexOf('</');
           walk(c, chain.concat([{ open: cut > 0 ? h.slice(0, cut) : h, close: '</' + c.tagName.toLowerCase() + '>' }]));
@@ -876,6 +909,7 @@
       this.turn(b); return;
     }
     if (b.mem) memPut(b.kit.sp, function (r) { r.plumps++; r.bond = Math.min(10, r.bond + 0.05); });
+    this.cheer(b);
     b.busy = true;
     clearTimeout(b.deflate);
     b.deflate = setTimeout(function () { self.deflate(b); }, 6000);
@@ -893,7 +927,9 @@
     }
     /* a chickadee's alarm call gets one more "dee" for every puff */
     if (b.kit.sp === 'chickadee' && b.puff < PUFF_CAP) { this.say(b, dees(1 + b.puff)); this.sound(b, 'call', { rate: 1 + 0.04 * b.puff, max: 1.1, vol: 0.4 }); }
-    var doteAt = DOTE_AT - (b.mem && b.mem.bond > 5 ? 2 : b.mem && b.mem.bond > 2 ? 1 : 0);
+    var doteAt = (b.rainbow ? 12 : TRUST[b.kit.sp] || DOTE_AT) - (b.mem && b.mem.bond > 5 ? 2 : b.mem && b.mem.bond > 2 ? 1 : 0);
+    b.maxPuff = Math.max(b.maxPuff || 0, b.puff);
+    if (b.dote && b.kit.sp === 'sparrow') this.grade(b);
     if (b.puff >= doteAt) { if (!b.dote) this.dote(b); else this.hearts(b, 2); }
   };
   Flock.prototype.resize = function (b, to, back) {
@@ -906,6 +942,7 @@
   };
   Flock.prototype.dote = function (b) {
     if (b.kit.sp !== 'chickadee') this.sound(b, 'call', { vol: 0.5 });
+    this.befriend(b);
     b.dote = true;
     this.perched(b, b.kit.doting); this.place(b);
     this.hearts(b, 6);
@@ -1302,6 +1339,8 @@
     else if (sp === 'cockatoo') { this.dance(b); }
     else if (sp === 'ganggang' && coin) { this.hold(b, 'gumnut', 4200, function () { self.bits(b, 'gumnut', 4); self.sound(b, 'crack', { vol: 0.35, clicks: 4 }); }); this.say(b, 'gumnut o’clock'); }
     else if (sp === 'ganggang') { this.hold(b, 'call', 2000); this.say(b, 'creeeak… pop!'); }
+    else if (sp === 'sparrow' && coin) { this.hold(b, 'crumb', 3200); this.say(b, pick(['crumb acquired', 'mine now', 'cheep'])); }
+    else if (sp === 'sparrow') { this.hold(b, 'call', 1800); this.say(b, 'cheep cheep cheep'); }
     /* and its real call, except while it is busy with a seed or a gumnut */
     var eating = (sp === 'cardinal' || sp === 'nuthatch') && !coin || sp === 'ganggang' && coin;
     if (!eating) this.sound(b, 'call', { vol: sp === 'cockatoo' ? 0.45 : 0.55 });
@@ -1530,7 +1569,7 @@
   var MEM_KEY = 'mint-bird-memory';
   var NAMES = { wren: ['Pip', 'Teakettle', 'Hazel', 'Rusty'], cardinal: ['Big Red', 'Ruby', 'Richelieu', 'Scarlet'], nuthatch: ['Yank', 'Topsy', 'Turvy', 'Nutmeg'],
     downy: ['Tapper', 'Dot', 'Morse', 'Chip'], chickadee: ['Dee', 'Pepper', 'Tiny', 'Alarm Clock'], finch: ['Owlet', 'Barney', 'Two Stripes', 'Pebble'],
-    cockatoo: ['Kevin', 'Bin Lid', 'Sulphur', 'The Duke'], ganggang: ['Creaky', 'Gumnut', 'Doorhinge', 'Ruby Tuesday'] };
+    cockatoo: ['Kevin', 'Bin Lid', 'Sulphur', 'The Duke'], ganggang: ['Creaky', 'Gumnut', 'Doorhinge', 'Ruby Tuesday'], sparrow: ['Spadge', 'Cheeky', 'Bread Thief', 'Philip'] };
   function memAll() { try { return JSON.parse(localStorage.getItem(MEM_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function memPut(sp, fn) {
     var m = memAll(), r = m[sp] || { name: pick(NAMES[sp] || ['Bird']), met: 0, plumps: 0, fed: 0, bond: 0, last: 0 };
@@ -1566,7 +1605,7 @@
   var FEED_KEY = 'mint-bird-feeder', FOODS = ['sunflower', 'millet', 'nyjer', 'peanuts', 'suet'];
   var FOOD = { sunflower: ['Sunflower', '#40393a'], millet: ['Millet', '#e6c86e'], nyjer: ['Nyjer', '#22201f'], peanuts: ['Peanuts', '#c9995a'], suet: ['Suet', '#f1e3ad'] };
   var LIKES = { wren: ['suet', 'peanuts'], cardinal: ['sunflower', 'millet'], nuthatch: ['suet', 'peanuts', 'sunflower'], downy: ['suet', 'peanuts'],
-    chickadee: ['sunflower', 'peanuts', 'suet'], finch: ['millet', 'nyjer'], cockatoo: ['sunflower', 'peanuts'], ganggang: ['sunflower', 'peanuts'] };
+    chickadee: ['sunflower', 'peanuts', 'suet'], finch: ['millet', 'nyjer'], cockatoo: ['sunflower', 'peanuts'], ganggang: ['sunflower', 'peanuts'], sparrow: ['millet', 'sunflower'] };
   function feedLoad() {
     var s = null; try { s = JSON.parse(localStorage.getItem(FEED_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) s = { sunflower: 55, millet: 40, nyjer: 25, peanuts: 30, suet: 45, t: Date.now(), fills: 0, visits: 0 };
@@ -1709,7 +1748,7 @@
   Flock.prototype.event = function () {
     var h = new Date().getHours(), night = h < 6 || h >= 21, self = this;
     var feeding = this.feeder && this.feeder.inView() ? 30 : 0, grumpy = this.birds.some(function (o) { return self.angry(o); }) ? 8 : 0;
-    var menu = [[feeding, 'feed'], [grumpy, 'grumble'], [22, 'trick'], [13, 'nuzzle'], [13, 'flyOff'], [night ? 18 : 6, 'sleep'], [6, 'visitor'], [4, 'chorus'], [4, 'murmur'], [4, 'surprise'], [10, 'gripWord'], [7, 'stealWord'], [7, 'spell']];
+    var menu = [[5, 'fight'], [feeding, 'feed'], [grumpy, 'grumble'], [22, 'trick'], [13, 'nuzzle'], [13, 'flyOff'], [night ? 18 : 6, 'sleep'], [6, 'visitor'], [4, 'chorus'], [4, 'murmur'], [4, 'surprise'], [10, 'gripWord'], [7, 'stealWord'], [7, 'spell']];
     var tot = menu.reduce(function (a, m) { return a + m[0]; }, 0), r = Math.random() * tot;
     for (var i = 0; i < menu.length; i++) { r -= menu[i][0]; if (r <= 0) break; }
     var name = menu[Math.min(i, menu.length - 1)][1];
@@ -1757,15 +1796,142 @@
   };
 
   /* which birds come: different species, at random; ?birds=cockatoo,finch asks for particular ones */
+  /* ---- catching (2 Dec 2026): plump a bird until it trusts you and it joins your Plumping Simulator.
+     Kept in localStorage ("mint-bird-dex"). Some birds are rarer than others, and the rarer ones take
+     more plumping; house sparrows are common and graded A (plumptious) to D (not plump) by how far you
+     plumped them. One wren in ten million is a rainbow plumptious wren. -------------------------------- */
+  var RARITY = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, downy: 10, nuthatch: 9, finch: 6, cockatoo: 4, ganggang: 3 };
+  var TRUST = { cockatoo: 9, ganggang: 8, finch: 7 };
+  var DEX_KEY = 'mint-bird-dex', RAINBOW_ODDS = 1e-7;
+  function dexAll() { try { return JSON.parse(localStorage.getItem(DEX_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function dexPut(key, fn) { var d = dexAll(), r = d[key] || { first: Date.now(), count: 0 }; fn(r); d[key] = r; try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch (e) { /* forgets */ } return r; }
+  window.MintWrens.dex = dexAll;
+  function gradeOf(p) { return p >= 13 ? 'A' : p >= 10 ? 'B' : p >= 8 ? 'C' : 'D'; }
+  var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
+  Flock.prototype.befriend = function (b) {
+    var key = b.rainbow ? 'rainbow' : b.kit.sp, isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird';
+    dexPut(key, function (r) { r.count++; r.name = name; if (key === 'sparrow') r.grade = gradeOf(b.maxPuff || b.puff); });
+    if (isNew) this.toast(name + ' the ' + (b.rainbow ? 'rainbow plumptious wren' : b.info.name) + ' trusts you now, and has joined your Plumping Simulator.');
+  };
+  Flock.prototype.grade = function (b) {
+    var g = gradeOf(b.maxPuff || b.puff), old = (dexAll().sparrow || {}).grade;
+    if (old && old <= g) return;
+    dexPut('sparrow', function (r) { r.grade = g; });
+    if (old) this.toast('House sparrow regraded: ' + g + ', ' + GRADE_WORD[g] + '.');
+  };
+
+  /* ---- bird fights (2 Dec 2026). The Americans and the Australians don't get on, and the nuthatch
+     fights anyone. Two birds meet in a cloud of feathers; you can back one, and every puff you give a
+     spectator cheers your bird on. The winner ends up enormously plump; the loser deflates and sulks
+     on a gloomy word. ------------------------------------------------------------------------------- */
+  var AUSSIE = { finch: 1, cockatoo: 1, ganggang: 1 };
+  var GLOOM = /\b(no|not|never|none|nothing|fail(ed|s|ure)?|bad|worse|worst|loss|lose|lost|against|without|risk|risks|harm|harms|problem|problems|difficult|crisis|threat|threats|danger|dangerous|wrong|cannot|can't|isn't|don't|doesn't|unfortunately|sadly|end)\b/gi;
+  Flock.prototype.fight = function () {
+    var self = this, idle = this.idle(); if (idle.length < 2 || this.fighting || reduced) return false;
+    /* who picks the fight: a nuthatch if there is one, else someone; and whom: preferably the other side */
+    var a = idle.filter(function (o) { return o.kit.sp === 'nuthatch'; })[0] || pick(idle);
+    var rest = idle.filter(function (o) { return o !== a; }), foes = rest.filter(function (o) { return !AUSSIE[o.kit.sp] !== !AUSSIE[a.kit.sp]; });
+    var b = pick(foes.length ? foes : rest);
+    var spot = this.freePerch(a) || a.perch; if (!spot) return false;
+    this.fighting = { a: a, b: b, cheer: { a: 0, b: 0 }, bet: null };
+    a.busy = b.busy = true; this.leave(a); this.leave(b);
+    var arrived = 0;
+    function both() { if (++arrived === 2) self.brawl(spot); }
+    this.go(a, { x: spot.x - 10, y: spot.y, face: 1 }, both);
+    setTimeout(function () { self.go(b, { x: spot.x + 10, y: spot.y, face: -1 }, both); }, 300);
+    return true;
+  };
+  Flock.prototype.brawl = function (spot) {
+    var self = this, F = this.fighting, a = F.a, b = F.b, o = this.origin();
+    /* the cloud */
+    var cloud = document.createElementNS(NS, 'g'); cloud.setAttribute('class', 'bird-brawl');
+    for (var i = 0; i < 7; i++) { var c = document.createElementNS(NS, 'circle'); c.setAttribute('r', rnd(10, 18).toFixed(1)); cloud.appendChild(c); }
+    this.layer.appendChild(cloud);
+    /* the betting slip */
+    var slip = document.createElement('div'); slip.className = 'bird-fight'; slip.setAttribute('role', 'dialog'); slip.setAttribute('aria-label', 'Bird fight');
+    var an = (a.mem ? a.mem.name + ' the ' : 'the ') + a.info.name, bn = (b.mem ? b.mem.name + ' the ' : 'the ') + b.info.name;
+    slip.innerHTML = '<b>Bird fight!</b><span class="bf-vs"></span><span class="bf-bets"><button type="button" data-side="a"></button><button type="button" data-side="b"></button></span><small>Back one. Plump the birds watching to cheer yours on.</small>';
+    slip.querySelector('.bf-vs').textContent = an + ' vs ' + bn;
+    slip.querySelector('[data-side="a"]').textContent = 'Back ' + (a.mem ? a.mem.name : 'the ' + a.info.name);
+    slip.querySelector('[data-side="b"]').textContent = 'Back ' + (b.mem ? b.mem.name : 'the ' + b.info.name);
+    Array.prototype.forEach.call(slip.querySelectorAll('button'), function (btn) {
+      btn.addEventListener('click', function () {
+        if (F.bet) return; F.bet = btn.getAttribute('data-side');
+        Array.prototype.forEach.call(slip.querySelectorAll('button'), function (x) { x.disabled = true; x.classList.toggle('on', x === btn); });
+      });
+    });
+    document.body.appendChild(slip);
+    var t0 = performance.now(), dur = 8500, cries = ['SQUAWK', '!#@%', 'scratch', 'peck', 'oi', 'how DARE you', 'my perch', 'feathers!'];
+    this.sound(a, 'call', { vol: 0.5 }); setTimeout(function () { self.sound(b, 'call', { vol: 0.5 }); }, 400);
+    var cry = setInterval(function () { self.say(pick([a, b]), pick(cries), Math.random() < 0.3); self.bits(pick([a, b]), 'chip', 3); }, 900);
+    (function frame(now) {
+      if (!self.alive()) return;
+      var t = (now - t0) / dur, k = Math.sin(now / 45);
+      [a, b].forEach(function (x, i) { x.lift = -Math.abs(Math.sin(now / (90 + i * 20))) * 14; x.tilt = 18 * Math.sin(now / (70 + i * 15)); x.dx = (i ? -1 : 1) * 6 * k; x.face = (now / 400 + i) % 2 < 1 ? (i ? -1 : 1) : (i ? 1 : -1); self.place(x); });
+      Array.prototype.forEach.call(cloud.children, function (c, j) {
+        c.setAttribute('cx', (spot.x + 22 * Math.cos(now / 160 + j * 0.9)).toFixed(1));
+        c.setAttribute('cy', (spot.y - 22 + 14 * Math.sin(now / 130 + j * 1.3)).toFixed(1));
+      });
+      if (t < 1) { requestAnimationFrame(frame); return; }
+      clearInterval(cry); cloud.remove();
+      [a, b].forEach(function (x) { x.lift = 0; x.tilt = 0; x.dx = 0; });
+      /* who wins: size, how much the bird likes you, and the crowd */
+      var pa = a.sz * (1 + 0.04 * ((a.mem && a.mem.bond) || 0)) * (1 + 0.15 * F.cheer.a), pb = b.sz * (1 + 0.04 * ((b.mem && b.mem.bond) || 0)) * (1 + 0.15 * F.cheer.b);
+      var aWins = Math.random() < pa / (pa + pb), win = aWins ? a : b, lose = aWins ? b : a;
+      var called = F.bet ? (F.bet === 'a') === aWins : null;
+      slip.innerHTML = '<b>' + (win.mem ? win.mem.name : 'The ' + win.info.name) + ' wins!</b><small>' + (called === true ? 'You called it.' : called === false ? 'Unlucky.' : 'No bet placed.') + '</small>';
+      setTimeout(function () { slip.classList.add('gone'); setTimeout(function () { slip.remove(); }, 800); }, 3200);
+      if (called) memPut(win.kit.sp, function (r) { r.bond = Math.min(10, r.bond + 0.5); });
+      self.fighting = null;
+      self.victory(win); self.sulk(lose);
+    })(performance.now());
+  };
+  /* the winner: as plump as a bird can be */
+  Flock.prototype.victory = function (b) {
+    var self = this; b.busy = false; b.pinned = false;
+    var p = this.freePerch(b, null, 200); if (p) this.settle(b, p);
+    b.puff = PUFF_CAP; b.busy = true; b.dote = false;
+    this.perched(b, b.kit.puffed); this.resize(b, puffSize(PUFF_CAP)); this.fidget(); this.dote(b);
+    clearTimeout(b.deflate); b.deflate = setTimeout(function () { self.deflate(b); }, 9000);
+    this.say(b, pick(['VICTORY', 'champion', 'undefeated', 'who’s next']), true);
+  };
+  /* the loser: deflated, sulking on a gloomy word if there is one in view */
+  Flock.prototype.sulk = function (b) {
+    var self = this, hits = this.findText(this.viewText(), GLOOM, b).slice(0, 6);
+    b.puff = 0; b.dote = false; this.perched(b, b.own); this.resize(b, 0.78);
+    this.say(b, pick(['…', 'I slipped', 'rematch', 'it was rigged']));
+    var done = function () { setTimeout(function () { self.letGo(b); b.trick = false; b.busy = false; self.resize(b, 1); self.offWord(b); }, rnd(9000, 15000)); };
+    if (!hits.length) { b.busy = false; var p = this.freePerch(b); if (p) this.hopTo(b, p, function () { self.resize(b, 0.78); done(); }); else done(); return; }
+    var hit = pick(hits); b.busy = true;
+    setTimeout(function () {
+      self.toWord(b, hit, function () {
+        var s = mark(hit, 'bird-gloom'); b.marks = s ? [s] : []; b.trick = true; b.busy = false; self.resize(b, 0.78);
+        done();
+      });
+    }, 900);
+  };
+  /* during a fight, puffing a spectator cheers on the bird you backed */
+  Flock.prototype.cheer = function (b) {
+    var F = this.fighting; if (!F || !F.bet || b === F.a || b === F.b) return;
+    F.cheer[F.bet]++;
+    if (Math.random() < 0.4) this.say(b, pick(['go on!', 'get ’em!', 'come on!', 'yeah!']));
+  };
+
   function chooseCast(kits, count) {
     var asked = (location.search.match(/[?&]birds=([a-z,]+)/) || [])[1], names = Object.keys(kits);
     var order = asked ? asked.split(',').filter(function (n) { return kits[n]; }) : [];
-    order = order.concat(shuffled(names.filter(function (n) { return order.indexOf(n) < 0; })));
+    var pool = names.filter(function (n) { return order.indexOf(n) < 0; });
+    while (pool.length) {   /* commoner birds come more often */
+      var tot = pool.reduce(function (a, n) { return a + (RARITY[n] || 8); }, 0), r = Math.random() * tot, j = 0;
+      for (; j < pool.length - 1; j++) { r -= RARITY[pool[j]] || 8; if (r <= 0) break; }
+      order.push(pool.splice(j, 1)[0]);
+    }
     if (asked) count = Math.max(count, Math.min(6, asked.split(',').length));
     var wrens = shuffled(WRENS);
     return order.slice(0, count).map(function (n, i) {
       var k = kits[n], sit = SPECIES[n].sit;
-      return { kit: k, own: n === 'wren' ? sprite(wrens[i][0], wrens[i][1]) : k.poses[pick(sit)] || k.poses.idle };
+      return { kit: k, own: n === 'wren' ? sprite(wrens[i][0], wrens[i][1]) : k.poses[pick(sit)] || k.poses.idle,
+        rainbow: n === 'wren' && (Math.random() < RAINBOW_ODDS || /[?&]rainbow\b/.test(location.search)) };
     });
   }
   /* a small speaker button, bottom left: bird sounds are off until a visitor turns them on here (or in
