@@ -5,7 +5,8 @@
    then its own trick: the wren sings, the cardinal cracks a seed, the nuthatch goes head-down, the
    woodpecker drums, the chickadee calls (one more "dee" for every puff: the more dees, the more
    alarmed), the finch fetches grass, the cockatoo screeches or dances and the gang-gang creaks or
-   eats a gumnut. The other birds' pictures and their sizes come from /assets/birds/ (manifest.json);
+   eats a gumnut. Sounds (real recordings, from /assets/birds/bird-sounds.js) are off until
+   the speaker button at the bottom left turns them on (2 Dec 2026). The other birds' pictures and their sizes come from /assets/birds/ (manifest.json);
    if that cannot be fetched, the wrens come alone as before. /plumping-simulator/ shows them close up.
 
    v1, unchanged: Carolina wrens live on the site's pages, as they do on the agents page.
@@ -25,7 +26,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '2.0.0' };
+  window.MintWrens = { version: '2.1.0' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -125,7 +126,11 @@
     '.bird-note{font:700 15px/1 system-ui,sans-serif;fill:#6b4bd6;pointer-events:none}',
     '.bird-bit{pointer-events:none;stroke:#3a2a2a;stroke-width:.5}',
     '.bird-bit.chip{fill:#d9b27c}.bird-bit.husk{fill:#3b3b3b}.bird-bit.gumnut{fill:#8a5a2b}',
-    '@media print{.mint-wrens,.wren-toast,.wren-chick,.wren-chick-heart{display:none!important}}'
+    '.bird-sound-btn{position:fixed;z-index:84;left:calc(var(--sidebar-w,0px) + 14px);bottom:calc(var(--statusline-h,28px) + 14px);width:38px;height:38px;border-radius:50%;border:1px solid var(--border,#bbb);background:var(--bg-1,#f5f1e6);color:var(--text-1,#333);cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .3s;padding:0}',
+    '.bird-sound-btn:hover,.bird-sound-btn:focus-visible,.bird-sound-btn[aria-pressed="true"]{opacity:1}',
+    '.bird-sound-btn svg{width:20px;height:20px}',
+    '@media (max-width:760px){.bird-sound-btn{left:12px;bottom:calc(var(--statusline-h,52px) + 12px)}}',
+    '@media print{.mint-wrens,.wren-toast,.wren-chick,.wren-chick-heart,.bird-sound-btn{display:none!important}}'
   ].join('\n');
 
   /* ---- perches: the top edges of headings, pictures, cards and buttons in the page's flow ---------- */
@@ -778,13 +783,14 @@
       this.perched(b, b.dote ? b.kit.doting : b.kit.puffed);
       this.resize(b, puffSize(b.puff));
       this.fidget();
+      this.sound(b, 'puff', { level: b.puff, vol: 0.28 });
       if (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search)) this.layEgg(b);
     } else {
       this.resize(b, b.scale + 0.06, true);
       if (b.kit.sp === 'cockatoo' && Math.random() < 0.3) this.say(b, 'SQUAWK!', true);
     }
     /* a chickadee's alarm call gets one more "dee" for every puff */
-    if (b.kit.sp === 'chickadee' && b.puff < PUFF_CAP) this.say(b, dees(1 + b.puff));
+    if (b.kit.sp === 'chickadee' && b.puff < PUFF_CAP) { this.say(b, dees(1 + b.puff)); this.sound(b, 'call', { rate: 1 + 0.04 * b.puff, max: 1.1, vol: 0.4 }); }
     if (b.puff >= DOTE_AT) { if (!b.dote) this.dote(b); else this.hearts(b, 2); }
   };
   Flock.prototype.resize = function (b, to, back) {
@@ -796,6 +802,7 @@
     }, function () { b.sy = 1; if (!back) b.scale = to; });
   };
   Flock.prototype.dote = function (b) {
+    if (b.kit.sp !== 'chickadee') this.sound(b, 'call', { vol: 0.5 });
     b.dote = true;
     this.perched(b, b.kit.doting); this.place(b);
     this.hearts(b, 6);
@@ -852,7 +859,7 @@
         sc = Math.min(1, e / 260) * (e < 260 ? 1.2 : 1);
         if (e > 700) rot = 14 * Math.sin((e - 700) / 85) * Math.max(0, 1 - (e - 700) / 1700);
       }
-      if (t > 0.72 && egg.getAttribute('href') === b.kit.egg.src) show(b.kit.hatch, eh * 1.35);
+      if (t > 0.72 && egg.getAttribute('href') === b.kit.egg.src) { show(b.kit.hatch, eh * 1.35); self.sound(b, 'crack', { vol: 0.45 }); }
       holder.setAttribute('transform', 'translate(' + ex.toFixed(1) + ' ' + ey.toFixed(1) + ') rotate(' + rot.toFixed(1) + ') scale(' + sc.toFixed(2) + ')');
       holder.style.opacity = op;
       if (t < 1) { requestAnimationFrame(frame); return; }
@@ -907,6 +914,7 @@
   };
   Chick.prototype.later = function () { var self = this; clearTimeout(this.timer); this.timer = setTimeout(function () { self.leave(); }, 8000); };
   Chick.prototype.poke = function () {
+    if (window.MintBirdSounds) window.MintBirdSounds.pop({ freq: 700 + 40 * this.puff });
     var self = this;
     if (this.going) return;
     this.later();
@@ -1101,7 +1109,7 @@
     var sp = b.kit.sp, coin = Math.random() < 0.5;
     if (sp === 'wren') { this.hold(b, 'sing', 2200); this.say(b, 'tea-kettle! tea-kettle!'); this.bits(b, 'note', 3); }
     else if (sp === 'cardinal' && coin) { this.hold(b, 'sing', 2200); this.say(b, 'cheer! cheer! cheer!'); this.bits(b, 'note', 3); }
-    else if (sp === 'cardinal') { this.hold(b, 'seed', 2600, function () { self.bits(b, 'husk', 6); }); setTimeout(function () { self.say(b, '*crack*'); }, 1900); }
+    else if (sp === 'cardinal') { this.hold(b, 'seed', 2600, function () { self.bits(b, 'husk', 6); }); setTimeout(function () { self.say(b, '*crack*'); self.sound(b, 'crack', { vol: 0.4 }); }, 1900); }
     else if (sp === 'nuthatch' && coin) { this.hold(b, 'headdown', 3600); this.say(b, 'yank yank'); }
     else if (sp === 'nuthatch') { this.hold(b, 'seed', 3000); this.say(b, 'saving this one for later'); }
     else if (sp === 'downy') { this.drum(b); }
@@ -1110,9 +1118,19 @@
     else if (sp === 'finch') { this.hold(b, 'preen', 2600); this.say(b, 'tiaah'); }
     else if (sp === 'cockatoo' && coin) { this.screech(b); }
     else if (sp === 'cockatoo') { this.dance(b); }
-    else if (sp === 'ganggang' && coin) { this.hold(b, 'gumnut', 4200, function () { self.bits(b, 'gumnut', 4); }); this.say(b, 'gumnut o’clock'); }
+    else if (sp === 'ganggang' && coin) { this.hold(b, 'gumnut', 4200, function () { self.bits(b, 'gumnut', 4); self.sound(b, 'crack', { vol: 0.35, clicks: 4 }); }); this.say(b, 'gumnut o’clock'); }
     else if (sp === 'ganggang') { this.hold(b, 'call', 2000); this.say(b, 'creeeak… pop!'); }
+    /* and its real call, except while it is busy with a seed or a gumnut */
+    var eating = (sp === 'cardinal' || sp === 'nuthatch') && !coin || sp === 'ganggang' && coin;
+    if (!eating) this.sound(b, 'call', { vol: sp === 'cockatoo' ? 0.45 : 0.55 });
     return true;
+  };
+  /* sounds come from where the bird is, left or right, when the visitor has switched them on */
+  Flock.prototype.sound = function (b, kind, o) {
+    var s = window.MintBirdSounds; if (!s || !s.ready()) return;
+    o = o || {}; var vw = document.documentElement.clientWidth || 1;
+    o.pan = ((b.x + this.origin().x) / vw * 2 - 1) * 0.7;
+    if (kind === 'call') s.call(b.kit.sp, o); else s[kind](o);
   };
   /* the woodpecker drums on whatever it is standing on */
   Flock.prototype.drum = function (b) {
@@ -1202,6 +1220,35 @@
       return { kit: k, own: n === 'wren' ? sprite(wrens[i][0], wrens[i][1]) : k.poses[pick(sit)] || k.poses.idle };
     });
   }
+  /* a small speaker button, bottom left: bird sounds are off until a visitor turns them on here (or in
+     the Plumping Simulator); the choice is kept for the whole site */
+  var SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>';
+  function soundButton(flock) {
+    var tag = document.createElement('script');
+    tag.src = BIRDS + 'bird-sounds.js?v=1';
+    tag.onload = function () {
+      var S = window.MintBirdSounds; if (!S || !flock.alive()) return;
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'bird-sound-btn';
+      function draw() {
+        var on = S.isOn(false);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.setAttribute('aria-label', on ? 'Bird sounds are on. Press to turn them off.' : 'Bird sounds are off. Press to hear the birds.');
+        btn.title = on ? 'Bird sounds: on' : 'Bird sounds: off';
+        btn.innerHTML = SPEAKER + (on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>' : '<path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>');
+      }
+      draw();
+      btn.addEventListener('click', function () {
+        var on = !S.isOn(false);
+        S.set(on); draw();
+        flock.toast(on ? 'Bird sounds on.' : 'Bird sounds off.');
+        if (on) { var seen = flock.birds.filter(function (b) { return !b.away && flock.seen(b); }); if (seen.length) setTimeout(function () { flock.trick(pick(seen)); }, 300); }
+      });
+      S.onChange(draw);
+      document.body.appendChild(btn);
+    };
+    document.head.appendChild(tag);
+  }
   function start() {
     if (window.MintWrens.flock || !document.body) return;
     if (document.documentElement.hasAttribute('data-no-flock')) return;
@@ -1221,6 +1268,7 @@
       if (!cast) return;
       var flock = window.MintWrens.flock = new Flock(cast, phone ? 0.9 : 1);
       if (!flock.birds.length) { flock.svg.remove(); return; }
+      soundButton(flock);
       setTimeout(function () {
         cast.forEach(function (c) {
           var k = c.kit;
