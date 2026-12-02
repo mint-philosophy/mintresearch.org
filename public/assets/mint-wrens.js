@@ -30,7 +30,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '2.5.0' };
+  window.MintWrens = { version: '2.5.1' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -138,13 +138,12 @@
     '.bf-bets button.on{background:#fbf8f1;color:#3a2a2a}.bf-bets button:disabled:not(.on){opacity:.45}',
     '.bird-feeder{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;width:min(960px,calc(100% - 48px));margin:24px auto 80px;padding:22px;border:1px solid var(--border,#ccc);border-radius:16px;background:var(--bg-1,#f2eee3);font-family:"JetBrains Mono",ui-monospace,monospace}',
     '.bird-feeder svg{width:100%;height:auto;overflow:visible}',
-    '.bf-wire{stroke:#6b5a4a;stroke-width:2;fill:none}.bf-glass{fill:rgba(220,235,240,.55)}.bf-glass-line,.bf-cage-line{fill:none;stroke:#3a2a2a;stroke-width:2}',
-    '.bf-roof{fill:#7a4a2a;stroke:#3a2a2a;stroke-width:2;stroke-linejoin:round}.bf-tray{fill:#8a5a35;stroke:#3a2a2a;stroke-width:2}',
-    '.bf-cage-back{fill:rgba(0,0,0,.04)}.bf-cage{stroke:#3a2a2a;stroke-width:1.5;fill:none}.bf-suet{fill:#f1e3ad;stroke:#b89b55;stroke-width:1}.bf-spots circle{fill:none}',
+    '.bf-wire{stroke:#5b4a3a;stroke-width:1.6;fill:none}.bf-branch{fill:#8a5a35;stroke:#3a2a2a;stroke-width:1.8;stroke-linejoin:round}.bf-leaf{fill:#7fa35a;stroke:#3a2a2a;stroke-width:1.4}',
+    '.bf-seed-top{fill:none;stroke:rgba(58,42,42,.45);stroke-width:1}.bf-spots circle{fill:none}',
     '.bf-title{font-size:20px;margin:0 0 6px;color:var(--text-bright,#111)}.bf-lead{font-size:13px;line-height:1.55;color:var(--text-2,#555);margin:0 0 14px}',
     '.bf-foods{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}',
     '.bf-food{display:grid;grid-template-columns:16px 1fr;grid-template-rows:auto 6px;gap:4px 8px;align-items:center;text-align:left;padding:9px 10px;border:1px solid var(--border,#ccc);border-radius:10px;background:var(--bg-0,#fff);color:var(--text-1,#333);font:600 12px/1.2 "JetBrains Mono",ui-monospace,monospace;cursor:pointer;min-height:44px}',
-    '.bf-food:hover{border-color:var(--accent,#0d7c73)}.bf-swatch{width:14px;height:14px;border-radius:50%;border:1px solid #3a2a2a;grid-row:1/3}',
+    '.bf-food:hover{border-color:var(--accent,#0d7c73)}.bf-swatch{width:16px;height:16px;border-radius:50%;border:1px solid #3a2a2a;grid-row:1/3}',
     '.bf-meter{height:6px;border-radius:3px;background:var(--bg-2,#ddd);overflow:hidden}.bf-meter span{display:block;height:100%;background:var(--accent,#0d7c73);transition:width .4s}',
     '.bf-status{font-size:12px;font-weight:600;color:var(--text-bright,#111);margin:12px 0 6px}.bf-likes{font-size:11px;line-height:1.5;color:var(--text-3,#777);margin:0}',
     '@media (max-width:700px){.bird-feeder{grid-template-columns:1fr;width:calc(100% - 24px);padding:16px}.bird-feeder .bf-art{max-width:220px;margin:0 auto}}',
@@ -1676,17 +1675,19 @@
     var old = document.getElementById('bird-feeder'); if (old) old.remove();
     var box = document.createElement('div'); box.className = 'bird-feeder'; box.id = 'bird-feeder';
     box.innerHTML =
-      '<div class="bf-art"><svg viewBox="0 0 260 230" aria-hidden="true">' +
-      '<path d="M110 0V18" class="bf-wire"/><path d="M182 40L206 66" class="bf-wire"/>' +
-      '<clipPath id="bf-tube"><rect x="82" y="40" width="56" height="128" rx="6"/></clipPath>' +
-      '<rect x="82" y="40" width="56" height="128" rx="6" class="bf-glass"/><g clip-path="url(#bf-tube)" class="bf-seed"></g>' +
-      '<rect x="82" y="40" width="56" height="128" rx="6" class="bf-glass-line"/>' +
-      '<path d="M38 42L110 14L182 42Z" class="bf-roof"/><rect x="46" y="166" width="128" height="10" rx="3" class="bf-tray"/>' +
-      '<path d="M60 176V196M160 176V196" class="bf-wire"/>' +
-      '<rect x="186" y="66" width="40" height="52" rx="3" class="bf-cage-back"/><rect class="bf-suet" x="190" y="70" width="32" height="44" rx="2"/>' +
-      '<path d="M186 79H226M186 92H226M186 105H226M199 66V118M213 66V118" class="bf-cage"/><rect x="186" y="66" width="40" height="52" rx="3" class="bf-cage-line"/>' +
-      '<g class="bf-spots"><circle data-spot="tray" cx="58" cy="166" r="1"/><circle data-spot="tray" cx="162" cy="166" r="1"/><circle data-spot="tray" cx="110" cy="166" r="1"/>' +
-      '<circle data-spot="suet" cx="206" cy="118" r="1"/><circle data-spot="roof" cx="110" cy="16" r="1"/></g></svg></div>' +
+      /* drawn pieces (2 Dec 2026: Seth wanted it as detailed as the birds): a tube feeder drawn empty, the
+         seeds tiled behind its glass at their levels, and a suet cake behind the wires of its cage */
+      '<div class="bf-art"><svg viewBox="0 -30 264 355" aria-hidden="true"><defs>' +
+      ['sunflower', 'millet', 'nyjer', 'peanuts'].map(function (k) { return '<pattern id="bf-p-' + k + '" patternUnits="userSpaceOnUse" width="30" height="30"><image href="' + BIRDS + 'feeder/seed-' + k + '.webp" width="30" height="30"/></pattern>'; }).join('') +
+      '<clipPath id="bf-tube"><rect x="85" y="110" width="57" height="178" rx="9"/></clipPath><clipPath id="bf-cake"><rect class="bf-cake-clip" x="184" y="78" width="74" height="72"/></clipPath></defs>' +
+      '<path d="M221 20V36" class="bf-wire"/>' +
+      '<image href="' + BIRDS + 'feeder/branch.webp" x="0" y="-27" width="264" height="70.4"/>' +
+      '<g clip-path="url(#bf-tube)" class="bf-seed"></g>' +
+      '<image href="' + BIRDS + 'feeder/feeder.webp" x="50" y="18" width="126.4" height="300"/>' +
+      '<image href="' + BIRDS + 'feeder/suet-cake.webp" x="185" y="78" width="72" height="72" clip-path="url(#bf-cake)" class="bf-cake"/>' +
+      '<image href="' + BIRDS + 'feeder/suet-cage.webp" x="182" y="34" width="78" height="117.3"/>' +
+      '<g class="bf-spots"><circle data-spot="tray" cx="72" cy="290" r="1"/><circle data-spot="tray" cx="153" cy="290" r="1"/><circle data-spot="tray" cx="58" cy="267" r="1"/><circle data-spot="tray" cx="167" cy="267" r="1"/>' +
+      '<circle data-spot="suet" cx="221" cy="148" r="1"/><circle data-spot="roof" cx="114" cy="64" r="1"/></g></svg></div>' +
       '<div class="bf-panel"><h2 class="bf-title">Bird feeder</h2>' +
       '<p class="bf-lead">The birds on this site eat here. It empties as real time passes, even while you are away, so top it up. Each species has favourites, and a bird whose favourites run out gets cross on every page.</p>' +
       '<div class="bf-foods" role="group" aria-label="Add food"></div>' +
@@ -1694,10 +1695,10 @@
     /* after the last section of content, above the closing acknowledgement */
     var contact = document.getElementById('contact');
     if (contact && contact.parentNode === main) main.insertBefore(box, contact.nextSibling); else main.appendChild(box);
-    var foodsBox = box.querySelector('.bf-foods'), seedG = box.querySelector('.bf-seed'), suet = box.querySelector('.bf-suet'), status = box.querySelector('.bf-status');
+    var foodsBox = box.querySelector('.bf-foods'), seedG = box.querySelector('.bf-seed'), cakeClip = box.querySelector('.bf-cake-clip'), status = box.querySelector('.bf-status');
     FOODS.forEach(function (k) {
       var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bf-food'; btn.dataset.food = k;
-      btn.innerHTML = '<span class="bf-swatch" style="background:' + FOOD[k][1] + '"></span><span class="bf-name">' + (k === 'suet' ? 'Hang new suet' : 'Add ' + FOOD[k][0].toLowerCase()) + '</span><span class="bf-meter"><span></span></span>';
+      btn.innerHTML = '<span class="bf-swatch" style="background:' + FOOD[k][1] + ' url(' + BIRDS + 'feeder/' + (k === 'suet' ? 'suet-cake' : 'seed-' + k) + '.webp) center/cover"></span><span class="bf-name">' + (k === 'suet' ? 'Hang new suet' : 'Add ' + FOOD[k][0].toLowerCase()) + '</span><span class="bf-meter"><span></span></span>';
       btn.addEventListener('click', function () { add(k); });
       foodsBox.appendChild(btn);
     });
@@ -1716,13 +1717,15 @@
     }
     function draw() {
       var s = feedLoad(); flock.feedNow = s;
-      var y = 168; seedG.innerHTML = '';
+      /* seeds stack up from the bottom of the tube, each a layer as deep as its level; the cake is eaten from the top */
+      var y = 287; seedG.innerHTML = '';
       ['nyjer', 'millet', 'peanuts', 'sunflower'].forEach(function (k) {
-        var h = s[k] / 100 * 32; if (h < 0.5) return; y -= h;
-        var r = document.createElementNS(NS, 'rect'); r.setAttribute('x', 82); r.setAttribute('y', y.toFixed(1)); r.setAttribute('width', 56); r.setAttribute('height', h.toFixed(1)); r.setAttribute('fill', FOOD[k][1]);
+        var h = s[k] / 100 * 43.5; if (h < 0.5) return; y -= h;
+        var r = document.createElementNS(NS, 'rect'); r.setAttribute('x', 84); r.setAttribute('y', y.toFixed(1)); r.setAttribute('width', 59); r.setAttribute('height', (h + 0.6).toFixed(1)); r.setAttribute('fill', 'url(#bf-p-' + k + ')');
         seedG.appendChild(r);
+        var top = document.createElementNS(NS, 'path'); top.setAttribute('d', 'M84 ' + y.toFixed(1) + 'q14 -3 29 0t30 0'); top.setAttribute('class', 'bf-seed-top'); seedG.appendChild(top);
       });
-      var sh = s.suet / 100 * 44; suet.setAttribute('y', (114 - sh).toFixed(1)); suet.setAttribute('height', sh.toFixed(1));
+      var sh = s.suet / 100 * 72; cakeClip.setAttribute('y', (150 - sh).toFixed(1)); cakeClip.setAttribute('height', sh.toFixed(1));
       Array.prototype.forEach.call(foodsBox.children, function (btn) { btn.querySelector('.bf-meter span').style.width = Math.round(s[btn.dataset.food]) + '%'; });
       var total = FOODS.reduce(function (a, k) { return a + s[k]; }, 0), cross = Object.keys(LIKES).filter(function (sp) { return LIKES[sp].every(function (k) { return s[k] < 1; }); });
       status.textContent = (total < 1 ? 'Empty. The birds are cross.' : cross.length ? 'Out of food for the ' + cross.map(function (sp) { return SPECIES[sp].name; }).join(', ') + '.' : total < 80 ? 'Running low.' : 'Plenty in.') +
