@@ -30,7 +30,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '2.3.0' };
+  window.MintWrens = { version: '2.4.0' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -129,6 +129,18 @@
     '.wren-chick img{display:block;width:100%;height:100%;pointer-events:none}',
     '.wren-chick-heart{position:fixed;z-index:86;pointer-events:none;overflow:visible}',
     '.bird-say{pointer-events:none}',
+    '.bird-feeder{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:center;width:min(960px,calc(100% - 48px));margin:24px auto 80px;padding:22px;border:1px solid var(--border,#ccc);border-radius:16px;background:var(--bg-1,#f2eee3);font-family:"JetBrains Mono",ui-monospace,monospace}',
+    '.bird-feeder svg{width:100%;height:auto;overflow:visible}',
+    '.bf-wire{stroke:#6b5a4a;stroke-width:2;fill:none}.bf-glass{fill:rgba(220,235,240,.55)}.bf-glass-line,.bf-cage-line{fill:none;stroke:#3a2a2a;stroke-width:2}',
+    '.bf-roof{fill:#7a4a2a;stroke:#3a2a2a;stroke-width:2;stroke-linejoin:round}.bf-tray{fill:#8a5a35;stroke:#3a2a2a;stroke-width:2}',
+    '.bf-cage-back{fill:rgba(0,0,0,.04)}.bf-cage{stroke:#3a2a2a;stroke-width:1.5;fill:none}.bf-suet{fill:#f1e3ad;stroke:#b89b55;stroke-width:1}.bf-spots circle{fill:none}',
+    '.bf-title{font-size:20px;margin:0 0 6px;color:var(--text-bright,#111)}.bf-lead{font-size:13px;line-height:1.55;color:var(--text-2,#555);margin:0 0 14px}',
+    '.bf-foods{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}',
+    '.bf-food{display:grid;grid-template-columns:16px 1fr;grid-template-rows:auto 6px;gap:4px 8px;align-items:center;text-align:left;padding:9px 10px;border:1px solid var(--border,#ccc);border-radius:10px;background:var(--bg-0,#fff);color:var(--text-1,#333);font:600 12px/1.2 "JetBrains Mono",ui-monospace,monospace;cursor:pointer;min-height:44px}',
+    '.bf-food:hover{border-color:var(--accent,#0d7c73)}.bf-swatch{width:14px;height:14px;border-radius:50%;border:1px solid #3a2a2a;grid-row:1/3}',
+    '.bf-meter{height:6px;border-radius:3px;background:var(--bg-2,#ddd);overflow:hidden}.bf-meter span{display:block;height:100%;background:var(--accent,#0d7c73);transition:width .4s}',
+    '.bf-status{font-size:12px;font-weight:600;color:var(--text-bright,#111);margin:12px 0 6px}.bf-likes{font-size:11px;line-height:1.5;color:var(--text-3,#777);margin:0}',
+    '@media (max-width:700px){.bird-feeder{grid-template-columns:1fr;width:calc(100% - 24px);padding:16px}.bird-feeder .bf-art{max-width:220px;margin:0 auto}}',
     '.bird-mark{border-radius:3px;transition:background-color .4s,box-shadow .4s}',
     '.bird-grip{display:inline-block;transform-origin:50% 0;animation:bird-wobble 1.1s ease-in-out infinite}',
     '@keyframes bird-wobble{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(1.5px) rotate(-1.5deg)}70%{transform:translateY(1px) rotate(1.2deg)}}',
@@ -194,7 +206,10 @@
       if (c.own.n === 'wren-worm') self.giveWorm(b);
       return b;
     });
+    this.birds.forEach(function (b) { self.meet(b); });
+    this.feeder = makeFeeder(this);
     this.schedule('shuffle'); this.schedule('event');
+    setTimeout(function () { self.greet(); }, rnd(2500, 6000));
     /* the page moves under them: keep perched wrens on their perches as the layout shifts */
     var t = 0, relayout = function () { clearTimeout(t); t = setTimeout(function () { self.relayout(); }, 250); };
     window.addEventListener('resize', relayout);
@@ -773,6 +788,7 @@
     var idle = this.idle(); if (!idle.length) return;
     var b = weighted(idle, 'tempo'), p = Math.random() < 0.8 && this.freePerch(b, null, 520);
     if (b.kit.sp === 'nuthatch' && !reduced && Math.random() < 0.35 && this.hang(b)) return;
+    if (this.feeder && this.feeder.inView() && Math.random() < 0.35 && this.feed(b)) return;
     if (p && !reduced) this.hopTo(b, p); else this.turn(b);
   };
   /* after scrolling: if no wren can be seen, one or two fly in from the side to perches in view */
@@ -854,6 +870,12 @@
     if (b.sleeping) this.wake(b);
     var self = this;
     if (b.busy && !b.puff) return;
+    /* a bird with a grudge, or a hungry one, won't always be plumped */
+    if (!b.puff && !this.tame && ((b.mem && b.mem.bond < -3 && Math.random() < 0.5) || (this.angry(b) && Math.random() < 0.5))) {
+      this.say(b, this.angry(b) ? pick(['the feeder is EMPTY', 'feed us first', 'hmph', 'no seed, no plump']) : pick(['we are not friends', 'hmph', 'no']));
+      this.turn(b); return;
+    }
+    if (b.mem) memPut(b.kit.sp, function (r) { r.plumps++; r.bond = Math.min(10, r.bond + 0.05); });
     b.busy = true;
     clearTimeout(b.deflate);
     b.deflate = setTimeout(function () { self.deflate(b); }, 6000);
@@ -871,7 +893,8 @@
     }
     /* a chickadee's alarm call gets one more "dee" for every puff */
     if (b.kit.sp === 'chickadee' && b.puff < PUFF_CAP) { this.say(b, dees(1 + b.puff)); this.sound(b, 'call', { rate: 1 + 0.04 * b.puff, max: 1.1, vol: 0.4 }); }
-    if (b.puff >= DOTE_AT) { if (!b.dote) this.dote(b); else this.hearts(b, 2); }
+    var doteAt = DOTE_AT - (b.mem && b.mem.bond > 5 ? 2 : b.mem && b.mem.bond > 2 ? 1 : 0);
+    if (b.puff >= doteAt) { if (!b.dote) this.dote(b); else this.hearts(b, 2); }
   };
   Flock.prototype.resize = function (b, to, back) {
     var self = this, from = b.scale;
@@ -1139,7 +1162,7 @@
     b.kit = kit; b.info = SPECIES[kit.sp]; b.sz = Math.round(b.info.h * this.small * b.jit); b.own = own; b.cur = null; b.eat = null;
     b.belly = kit.wings.belly ? b.bellyPref : 0;
     b.hit.setAttribute('r', (b.sz * 0.52).toFixed(1)); b.hit.setAttribute('cy', (-b.sz * 0.48).toFixed(1));
-    b.g.setAttribute('aria-label', 'A ' + b.info.name + '. Press it and see what it does.');
+    this.meet(b);
     this.perched(b, own);
     if (own.n === 'wren-worm') this.giveWorm(b);
   };
@@ -1503,10 +1526,190 @@
     return true;
   };
 
+  /* ---- memory (2 Dec 2026): each species' bird remembers this visitor, in this browser only --------- */
+  var MEM_KEY = 'mint-bird-memory';
+  var NAMES = { wren: ['Pip', 'Teakettle', 'Hazel', 'Rusty'], cardinal: ['Big Red', 'Ruby', 'Richelieu', 'Scarlet'], nuthatch: ['Yank', 'Topsy', 'Turvy', 'Nutmeg'],
+    downy: ['Tapper', 'Dot', 'Morse', 'Chip'], chickadee: ['Dee', 'Pepper', 'Tiny', 'Alarm Clock'], finch: ['Owlet', 'Barney', 'Two Stripes', 'Pebble'],
+    cockatoo: ['Kevin', 'Bin Lid', 'Sulphur', 'The Duke'], ganggang: ['Creaky', 'Gumnut', 'Doorhinge', 'Ruby Tuesday'] };
+  function memAll() { try { return JSON.parse(localStorage.getItem(MEM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function memPut(sp, fn) {
+    var m = memAll(), r = m[sp] || { name: pick(NAMES[sp] || ['Bird']), met: 0, plumps: 0, fed: 0, bond: 0, last: 0 };
+    if (fn) fn(r);
+    m[sp] = r; try { localStorage.setItem(MEM_KEY, JSON.stringify(m)); } catch (e) { /* private browsing: forgets */ }
+    return r;
+  }
+  window.MintWrens.memory = function (sp) { return sp ? memAll()[sp] : memAll(); };
+  Flock.prototype.meet = function (b) {
+    var now = Date.now();
+    b.mem = memPut(b.kit.sp, function (r) { r.away = r.last ? now - r.last : 0; r.met++; r.last = now; });
+    b.g.setAttribute('aria-label', b.mem.name + ', a ' + b.info.name + '. Press it and see what it does.');
+  };
+  /* a bird that knows you says hello when you come back after a while */
+  Flock.prototype.greet = function () {
+    var self = this;
+    this.birds.forEach(function (b, i) {
+      var r = b.mem; if (!r || r.met < 2 || r.away < 30 * 60 * 1000 || !self.seen(b) || b.busy) return;
+      setTimeout(function () {
+        if (r.bond > 4) { self.say(b, pick(['you’re back!', 'hello, friend', 'I missed you'])); self.hearts(b, 3); }
+        else if (r.bond < -3) self.say(b, pick(['oh. you.', 'hmph', 'you again']));
+        else if (Math.random() < 0.5) self.say(b, pick(['oh, hi', 'I remember you', 'hello again']));
+      }, i * 900);
+    });
+    if (this.birds.some(function (b) { return self.angry(b); }) && !this.feeder) this.toast('The birds are cross: the feeder on the home page is empty.');
+  };
+
+  /* ---- the bird feeder (2 Dec 2026), on the home page only ------------------------------------------
+     Four kinds of seed and a suet block, kept in this browser (localStorage "mint-bird-feeder"). It runs
+     down as real time passes, about a day from full to empty, even when nobody is here, and a little
+     more each time a bird eats. Each species likes some foods and not others. A bird whose foods have
+     all run out is cross, on every page: it grumbles and won't always let itself be plumped. -------- */
+  var FEED_KEY = 'mint-bird-feeder', FOODS = ['sunflower', 'millet', 'nyjer', 'peanuts', 'suet'];
+  var FOOD = { sunflower: ['Sunflower', '#40393a'], millet: ['Millet', '#e6c86e'], nyjer: ['Nyjer', '#22201f'], peanuts: ['Peanuts', '#c9995a'], suet: ['Suet', '#f1e3ad'] };
+  var LIKES = { wren: ['suet', 'peanuts'], cardinal: ['sunflower', 'millet'], nuthatch: ['suet', 'peanuts', 'sunflower'], downy: ['suet', 'peanuts'],
+    chickadee: ['sunflower', 'peanuts', 'suet'], finch: ['millet', 'nyjer'], cockatoo: ['sunflower', 'peanuts'], ganggang: ['sunflower', 'peanuts'] };
+  function feedLoad() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(FEED_KEY) || 'null'); } catch (e) { s = null; }
+    if (!s) s = { sunflower: 55, millet: 40, nyjer: 25, peanuts: 30, suet: 45, t: Date.now(), fills: 0, visits: 0 };
+    var hours = Math.max(0, (Date.now() - s.t) / 3.6e6);
+    FOODS.forEach(function (k) { s[k] = Math.max(0, s[k] - hours * (k === 'suet' ? 2.5 : 3.5)); });
+    s.t = Date.now();
+    return s;
+  }
+  function feedSave(s) { s.t = Date.now(); try { localStorage.setItem(FEED_KEY, JSON.stringify(s)); } catch (e) { /* forgets */ } }
+  Flock.prototype.angry = function (b) {
+    if (!this.feedNow || Date.now() - this.feedNow.t > 60000) this.feedNow = feedLoad();
+    var s = this.feedNow;
+    return (LIKES[b.kit.sp] || []).every(function (k) { return s[k] < 1; });
+  };
+  Flock.prototype.grumble = function () {
+    var self = this, cross = this.idle().filter(function (b) { return self.angry(b); });
+    if (!cross.length) return false;
+    var b = pick(cross);
+    this.say(b, pick(['the feeder is empty', 'EMPTY', 'we are hungry', 'some of us have needs', 'I’d like to speak to the manager']));
+    if (b.kit.sp === 'cockatoo') this.sound(b, 'call', { vol: 0.5 });
+    this.turn(b);
+    return true;
+  };
+  /* go and eat at the feeder */
+  Flock.prototype.feed = function (b) {
+    var self = this, F = this.feeder;
+    if (!F || !F.inView()) return false;
+    if (!b) { var idle = this.idle(); if (!idle.length) return false; b = pick(idle); }
+    var s = feedLoad(), likes = LIKES[b.kit.sp] || [], food = likes.filter(function (k) { return s[k] >= 1; })[0];
+    var any = food || FOODS.filter(function (k) { return k !== 'suet' && s[k] >= 1; })[0];
+    var spot = F.spot(any === 'suet' ? 'suet' : 'tray', b); if (!spot) return false;
+    b.busy = true; this.leave(b); b.pinned = true;
+    this.go(b, { x: spot.x, y: spot.y, face: spot.face }, function () {
+      if (!any) {
+        self.say(b, pick(['it’s EMPTY', 'nothing?!', 'unbelievable']));
+        memPut(b.kit.sp, function (r) { r.bond = Math.max(-10, r.bond - 0.3); });
+      } else {
+        var n = 0;
+        (function peck() {
+          if (!self.alive() || b.held || b.puff) { b.lean = 0; b.busy = !!b.puff; b.pinned = false; return; }
+          b.lean = n % 2 ? 0 : 14 * b.face; self.place(b);
+          if (n % 2 === 0) self.bits(b, any === 'suet' ? 'chip' : 'husk', 2);
+          if (++n < 10) { setTimeout(peck, reduced ? 400 : 260); return; }
+          b.lean = 0; self.place(b);
+          var st = feedLoad(); st[any] = Math.max(0, st[any] - 3); st.visits = (st.visits || 0) + 1; feedSave(st); self.feedNow = st; F.draw();
+          var liked = likes.indexOf(any) >= 0;
+          memPut(b.kit.sp, function (r) { r.fed++; r.bond = Math.min(10, r.bond + (liked ? 0.3 : 0.05)); });
+          self.say(b, liked ? pick(['nom', 'yum', FOOD[any][0].toLowerCase() + '!', 'perfect']) : pick(['meh, ' + FOOD[any][0].toLowerCase(), 'not my favourite', 'it’ll do']));
+          finish();
+        })();
+        return;
+      }
+      finish();
+    });
+    function finish() {
+      setTimeout(function () {
+        b.pinned = false; b.busy = false; b.lean = 0;
+        if (b.away || b.held || b.puff) return;
+        var p = self.freePerch(b); if (p) self.hopTo(b, p);
+      }, rnd(800, 2000));
+    }
+    return true;
+  };
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function makeFeeder(flock) {
+    if (!/^\/(index\.html)?$/.test(location.pathname)) return null;
+    var main = document.querySelector('main'); if (!main) return null;
+    var old = document.getElementById('bird-feeder'); if (old) old.remove();
+    var box = document.createElement('div'); box.className = 'bird-feeder'; box.id = 'bird-feeder';
+    box.innerHTML =
+      '<div class="bf-art"><svg viewBox="0 0 260 230" aria-hidden="true">' +
+      '<path d="M110 0V18" class="bf-wire"/><path d="M182 40L206 66" class="bf-wire"/>' +
+      '<clipPath id="bf-tube"><rect x="82" y="40" width="56" height="128" rx="6"/></clipPath>' +
+      '<rect x="82" y="40" width="56" height="128" rx="6" class="bf-glass"/><g clip-path="url(#bf-tube)" class="bf-seed"></g>' +
+      '<rect x="82" y="40" width="56" height="128" rx="6" class="bf-glass-line"/>' +
+      '<path d="M38 42L110 14L182 42Z" class="bf-roof"/><rect x="46" y="166" width="128" height="10" rx="3" class="bf-tray"/>' +
+      '<path d="M60 176V196M160 176V196" class="bf-wire"/>' +
+      '<rect x="186" y="66" width="40" height="52" rx="3" class="bf-cage-back"/><rect class="bf-suet" x="190" y="70" width="32" height="44" rx="2"/>' +
+      '<path d="M186 79H226M186 92H226M186 105H226M199 66V118M213 66V118" class="bf-cage"/><rect x="186" y="66" width="40" height="52" rx="3" class="bf-cage-line"/>' +
+      '<g class="bf-spots"><circle data-spot="tray" cx="58" cy="166" r="1"/><circle data-spot="tray" cx="162" cy="166" r="1"/><circle data-spot="tray" cx="110" cy="166" r="1"/>' +
+      '<circle data-spot="suet" cx="206" cy="118" r="1"/><circle data-spot="roof" cx="110" cy="16" r="1"/></g></svg></div>' +
+      '<div class="bf-panel"><h2 class="bf-title">Bird feeder</h2>' +
+      '<p class="bf-lead">The birds on this site eat here. It empties as real time passes, even while you are away, so top it up. Each species has favourites, and a bird whose favourites run out gets cross on every page.</p>' +
+      '<div class="bf-foods" role="group" aria-label="Add food"></div>' +
+      '<p class="bf-status" aria-live="polite"></p><p class="bf-likes"></p></div>';
+    /* after the last section of content, above the closing acknowledgement */
+    var contact = document.getElementById('contact');
+    if (contact && contact.parentNode === main) main.insertBefore(box, contact.nextSibling); else main.appendChild(box);
+    var foodsBox = box.querySelector('.bf-foods'), seedG = box.querySelector('.bf-seed'), suet = box.querySelector('.bf-suet'), status = box.querySelector('.bf-status');
+    FOODS.forEach(function (k) {
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bf-food'; btn.dataset.food = k;
+      btn.innerHTML = '<span class="bf-swatch" style="background:' + FOOD[k][1] + '"></span><span class="bf-name">' + (k === 'suet' ? 'Hang new suet' : 'Add ' + FOOD[k][0].toLowerCase()) + '</span><span class="bf-meter"><span></span></span>';
+      btn.addEventListener('click', function () { add(k); });
+      foodsBox.appendChild(btn);
+    });
+    var likes = Object.keys(LIKES).map(function (sp) { return '<b>' + SPECIES[sp].name + '</b>: ' + LIKES[sp].map(function (k) { return FOOD[k][0].toLowerCase(); }).join(', '); });
+    box.querySelector('.bf-likes').innerHTML = 'Favourites. ' + likes.join('; ') + '.';
+    function add(k) {
+      var s = feedLoad(), wasCross = flock.birds.some(function (b) { return flock.angry(b); });
+      s[k] = k === 'suet' ? 100 : Math.min(100, s[k] + 25); s.fills = (s.fills || 0) + 1; feedSave(s); flock.feedNow = s; draw();
+      if (window.MintBirdSounds) window.MintBirdSounds.crack({ vol: 0.25, clicks: 5 });
+      var fans = flock.birds.filter(function (b) { return !b.away && flock.seen(b) && (LIKES[b.kit.sp] || []).indexOf(k) >= 0; });
+      fans.slice(0, 3).forEach(function (b, i) {
+        memPut(b.kit.sp, function (r) { r.bond = Math.min(10, r.bond + 0.2); });
+        setTimeout(function () { flock.say(b, wasCross ? pick(['FINALLY', 'about time', 'thank you!']) : pick([FOOD[k][0].toLowerCase() + '!', 'ooh', 'yes please'])); flock.hearts(b, 2); }, i * 500);
+      });
+      setTimeout(function () { var idle = flock.idle(); if (idle.length) flock.feed(pick(idle)); }, 1200);
+    }
+    function draw() {
+      var s = feedLoad(); flock.feedNow = s;
+      var y = 168; seedG.innerHTML = '';
+      ['nyjer', 'millet', 'peanuts', 'sunflower'].forEach(function (k) {
+        var h = s[k] / 100 * 32; if (h < 0.5) return; y -= h;
+        var r = document.createElementNS(NS, 'rect'); r.setAttribute('x', 82); r.setAttribute('y', y.toFixed(1)); r.setAttribute('width', 56); r.setAttribute('height', h.toFixed(1)); r.setAttribute('fill', FOOD[k][1]);
+        seedG.appendChild(r);
+      });
+      var sh = s.suet / 100 * 44; suet.setAttribute('y', (114 - sh).toFixed(1)); suet.setAttribute('height', sh.toFixed(1));
+      Array.prototype.forEach.call(foodsBox.children, function (btn) { btn.querySelector('.bf-meter span').style.width = Math.round(s[btn.dataset.food]) + '%'; });
+      var total = FOODS.reduce(function (a, k) { return a + s[k]; }, 0), cross = Object.keys(LIKES).filter(function (sp) { return LIKES[sp].every(function (k) { return s[k] < 1; }); });
+      status.textContent = (total < 1 ? 'Empty. The birds are cross.' : cross.length ? 'Out of food for the ' + cross.map(function (sp) { return SPECIES[sp].name; }).join(', ') + '.' : total < 80 ? 'Running low.' : 'Plenty in.') +
+        ' Topped up ' + plural(s.fills || 0, 'time') + '; ' + plural(s.visits || 0, 'bird visit') + '.';
+    }
+    draw(); setInterval(draw, 60000);
+    return {
+      el: box, draw: draw,
+      inView: function () { var r = box.getBoundingClientRect(); return r.bottom > 80 && r.top < window.innerHeight - 60; },
+      /* where on the feeder a bird can stand, in the flock's coordinates */
+      spot: function (kind, b) {
+        var o = flock.origin(), list = Array.prototype.filter.call(box.querySelectorAll('[data-spot]'), function (c) { return c.getAttribute('data-spot') === kind; });
+        var taken = flock.birds.filter(function (x) { return x !== b && x.pinned; }).map(function (x) { return x.x; });
+        list = list.filter(function (c) { var r = c.getBoundingClientRect(); return !taken.some(function (tx) { return Math.abs(tx - (r.left - o.x)) < 24; }); });
+        if (!list.length) return null;
+        var c = pick(list), r = c.getBoundingClientRect();
+        return { x: r.left + r.width / 2 - o.x, y: r.top + r.height / 2 - o.y, face: (r.left - box.getBoundingClientRect().left) < 110 ? 1 : -1 };
+      }
+    };
+  }
+
   /* the less frequent things, by weight; sleepier at night, by the visitor's own clock */
   Flock.prototype.event = function () {
     var h = new Date().getHours(), night = h < 6 || h >= 21, self = this;
-    var menu = [[22, 'trick'], [13, 'nuzzle'], [13, 'flyOff'], [night ? 18 : 6, 'sleep'], [6, 'visitor'], [4, 'chorus'], [4, 'murmur'], [4, 'surprise'], [10, 'gripWord'], [7, 'stealWord'], [7, 'spell']];
+    var feeding = this.feeder && this.feeder.inView() ? 30 : 0, grumpy = this.birds.some(function (o) { return self.angry(o); }) ? 8 : 0;
+    var menu = [[feeding, 'feed'], [grumpy, 'grumble'], [22, 'trick'], [13, 'nuzzle'], [13, 'flyOff'], [night ? 18 : 6, 'sleep'], [6, 'visitor'], [4, 'chorus'], [4, 'murmur'], [4, 'surprise'], [10, 'gripWord'], [7, 'stealWord'], [7, 'spell']];
     var tot = menu.reduce(function (a, m) { return a + m[0]; }, 0), r = Math.random() * tot;
     for (var i = 0; i < menu.length; i++) { r -= menu[i][0]; if (r <= 0) break; }
     var name = menu[Math.min(i, menu.length - 1)][1];
