@@ -1,4 +1,5 @@
 /* The Aviary (called the Plumping Simulator until 2 Dec 2026; for Seth and Ash). One bird at a time, close up, on a branch.
+   (2 Dec 2026: no limit to plumping any more; birds are caught on the site by plumping them far enough.)
    Tap or click it (or press Enter on it, or the Plump button) and it puffs up a step, springing like the
    birds elsewhere on the site; past six steps it turns to dote on you and sends hearts; left alone it
    slowly deflates. Seven stats, set with the slider or the - and + buttons, change what it does:
@@ -13,7 +14,7 @@
 (function () {
   'use strict';
   var ROOT = '/assets/birds/';
-  var PUFF_CAP = 14, DOTE_AT = 6, BEAT = 70;
+  var PUFF_CAP = Infinity, DOTE_AT = 6, BEAT = 70;   /* no limit on plumping (Seth, 2 Dec) */
   var HEART = '<svg viewBox="-12 -14 24 20" width="100%" height="100%"><path d="M0 4C-7-2-11-7-6-11C-3-13 0-11 0-8C0-11 3-13 6-11C11-7 7-2 0 4Z" fill="#f27c95" stroke="#3a2a2a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   var CROWN = '<svg viewBox="0 0 40 26" width="100%" height="100%"><path d="M3 23 L5 7 L13 15 L20 3 L27 15 L35 7 L37 23 Z" fill="#f5c542" stroke="#3a2a2a" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="17" r="2.6" fill="#e2547a" stroke="#3a2a2a" stroke-width="1.2"/></svg>';
   var SNACKS = {
@@ -75,9 +76,8 @@
   var RARE_N = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8, goose: 8,
     stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4, barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1, rainbow: 0 };
   var RARITY = {}; Object.keys(RARE_N).forEach(function (k) { var n = RARE_N[k]; RARITY[k] = n >= 20 ? 'Very common' : n >= 10 ? 'Common' : n >= 6 ? 'Fairly common' : n >= 4 ? 'Uncommon' : n >= 3 ? 'Rare' : n >= 2 ? 'Very rare' : n >= 1 ? 'Exceedingly rare' : 'Legendary'; });
-  function rhythms() { try { return JSON.parse(localStorage.getItem('mint-bird-rhythms') || '{}') || {}; } catch (e) { return {}; } }
-  function tapsFor(k) { var n = RARE_N[k]; return 1 + (k === 'rainbow' ? 7 : n >= 20 ? 3 : n >= 10 ? 4 : n >= 5 ? 5 : 6); }
-  function morse(p) { return p ? p.split('').map(function (c) { return c === 'S' ? '\u00b7' : '\u2014'; }).join(' ') : ''; }
+  /* how many plumps in one go it takes to catch each bird on the site (matches mint-wrens.js) */
+  function catchAt(k) { if (k === 'rainbow') return 500; return Math.round(12 + 300 / (RARE_N[k] || 6)); }
   var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
   function dex() {
     if (/[?&]dex=all\b/.test(location.search)) { var all = {}; ORDER.forEach(function (k) { all[k] = { count: 1, grade: k === 'sparrow' ? 'A' : undefined }; }); return all; }
@@ -94,6 +94,10 @@
     { k: 'chaos', name: 'CHAOS', hint: 'entropy', lines: ['Lawful. Files its receipts.', 'Mild mischief.', 'Unpredictable before breakfast.', 'Do not leave it alone with the bins.', 'An agent of pure entropy.'] },
     { k: 'buoyancy', name: 'BUOYANCY', hint: 'lift', lines: ['Firmly grounded.', 'Light on its feet.', 'Hovers when excited.', 'Needs a string.', 'Technically now a balloon.'] }
   ];
+  /* past the old limit the words keep going */
+  var BEYOND = [[15, 'Beyond science'], [25, 'A weather event'], [40, 'Has its own postcode'], [60, 'Gravitationally significant'], [90, 'Seen from the Moon'],
+    [130, 'A small sovereign nation'], [200, 'The plumpest thing in the known universe'], [400, 'Plumpness without end']];
+  function plumpWord(p) { if (p < 15) return PLUMP_WORDS[p]; var w = BEYOND[0][1]; BEYOND.forEach(function (b) { if (p >= b[0]) w = b[1]; }); return w + ' (' + p + ')'; }
   var PLUMP_WORDS = ['Sleek', 'Snug', 'Cosy', 'Round', 'Very round', 'Rounder', 'Spherical', 'Spherical', 'Legally a sphere', 'Legally a sphere', 'A small moon', 'A small moon', 'Visible from space', 'Visible from space', 'Beyond science'];
   var CHEATS = ['Five points added. The birds’ union has been notified.', 'Five points added. A wren saw that.', 'Cheat logged with the ethics board.', 'Five more points. Nobody has to know.'];
 
@@ -139,11 +143,11 @@
       b.type = 'button'; b.className = 'plump-pick' + (got ? '' : ' locked') + (sp === 'rainbow' ? ' rainbow' : ''); b.setAttribute('role', 'radio'); b.dataset.sp = sp;
       im.alt = ''; im.loading = 'lazy'; im.src = man[sp].small && man[sp].small.idle ? src(sp, 'idle') : src(sp, 'idle', true);
       label.textContent = got ? BIRDS[sp].name + (sp === 'sparrow' && caught.sparrow.grade ? ' (' + caught.sparrow.grade + ')' : '') : '???';
-      rar.textContent = got ? (RARITY[sp] || '') : (RARITY[sp] || '') + ' \u00b7 ' + tapsFor(sp) + ' taps';
+      rar.textContent = got ? (RARITY[sp] || '') : (RARITY[sp] || '') + ' \u00b7 ' + catchAt(sp) + ' plumps';
       b.appendChild(im); b.appendChild(label); b.appendChild(rar);
       if (!got) b.setAttribute('aria-label', 'Not caught yet. ' + (RARITY[sp] || '') + '.');
       b.addEventListener('click', function () {
-        if (!got) { toast('Not caught yet. Find this ' + (RARITY[sp] || '').toLowerCase() + ' bird around the site and tap its secret rhythm: ' + tapsFor(sp) + ' taps, quick and slow.'); return; }
+        if (!got) { toast('Not caught yet. Find this ' + (RARITY[sp] || '').toLowerCase() + ' bird around the site and plump it ' + catchAt(sp) + ' times without stopping.'); return; }
         choose(sp, true);
       });
       box.appendChild(b);
@@ -172,8 +176,7 @@
     var mm = memory(art(sp));
     $('sheetName').textContent = (mm && mm.name && sp !== 'rainbow' ? mm.name + ', ' : '') + info.name;
     birdEl.classList.toggle('rainbow', sp === 'rainbow');
-    var rh = (dex()[sp] || {}).rhythm || rhythms()[sp];
-    $('sheetFact').textContent = info.fact + (rh ? ' Its rhythm: ' + morse(rh) + '.' : '');
+    $('sheetFact').textContent = info.fact + ' Caught after ' + catchAt(sp) + ' plumps.';
     birdEl.setAttribute('aria-label', 'The ' + info.name + '. Press to plump it up.');
     Array.prototype.forEach.call(fx.querySelectorAll('.plump-chick,.plump-snack,.plump-egg'), function (e) { e.remove(); });
     preload(sp);
@@ -309,21 +312,21 @@
     S.timers.deflate = setTimeout(deflate, 6000);
     if (S.puff < PUFF_CAP) { S.puff++; kick(); snd('puff', { level: S.puff, vol: 0.32 }); }
     else { S.boing = performance.now(); if (S.sp === 'cockatoo' || Math.random() < 0.3) say(S.sp === 'cockatoo' ? 'SQUAWK!' : pick(['maximum plump', 'no more room', 'I am complete']), S.sp === 'cockatoo'); }
-    if (S.sp === 'chickadee' && S.puff < PUFF_CAP) { say(dees(1 + S.puff)); snd('call', { rate: 1 + 0.04 * S.puff, max: 1.1, vol: 0.45 }); }
+    if (S.sp === 'chickadee') { say(dees(Math.min(24, 1 + S.puff))); snd('call', { rate: 1 + 0.04 * S.puff, max: 1.1, vol: 0.45 }); }
     if (S.puff >= DOTE_AT) { if (!S.dote) { S.dote = true; hearts(6); if (S.sp !== 'chickadee') snd('call', { vol: 0.5 }); } else hearts(2); }
     if (S.pose === 'peck' || S.pose) S.pose = null;
     if (Math.random() < 0.02 + 0.015 * S.stats.romance) egg();
     plumpMeter();
   }
   function deflate() {
-    if (S.puff > 0) S.puff--;
+    if (S.puff > 0) S.puff = Math.max(0, S.puff - Math.max(1, Math.ceil(S.puff / 8)));
     if (S.dote && S.puff < DOTE_AT) S.dote = false;
     kick(); plumpMeter();
     if (S.puff) S.timers.deflate = setTimeout(deflate, 900);
   }
   function plumpMeter() {
-    $('plumpBar').style.width = (S.puff / PUFF_CAP * 100).toFixed(0) + '%';
-    $('plumpWord').textContent = PLUMP_WORDS[S.puff];
+    $('plumpBar').style.width = Math.min(100, Math.log(1 + S.puff) / Math.log(201) * 100).toFixed(0) + '%';
+    $('plumpWord').textContent = plumpWord(S.puff);
   }
   function hideHint() { $('hint').classList.add('gone'); }
 
@@ -343,8 +346,10 @@
     S.scale = S.k0 + (goal - S.k0) * (rm ? t : spring(t));
     var boing = S.boing ? Math.max(0, 1 - (now - S.boing) / 380) : 0;
     var h = g.base * S.scale * (1 + 0.06 * Math.sin(boing * Math.PI));
+    /* no limit: the bird grows out of the stage and over the page (drawing stops growing past 8000 px, which nobody will see) */
     var maxH = g.perch - 14;
-    if (h > maxH) { h = maxH; if (!S.capped) { S.capped = true; toast('Plumpness has exceeded the simulator.'); } } else if (h < maxH * 0.9) S.capped = false;
+    if (h > maxH) { if (!S.capped) { S.capped = true; toast('The bird has outgrown the Aviary.'); } } else if (h < maxH * 0.9) S.capped = false;
+    h = Math.min(h, 8000);
     /* which picture */
     if (S.pose && now > S.poseUntil) S.pose = null;
     var hover = 0, flying = false;
@@ -376,7 +381,7 @@
     if (S.pose === 'headdown') rot += 18 * S.face;
     if (S.spin) { if (!S.spinT) S.spinT = now; var k = (now - S.spinT) / 700; if (k >= 1) { S.spin = 0; S.spinT = 0; } else rot += 360 * k; }
     var flip = S.upside > now ? -1 : 1;
-    var x = Math.max(w / 2 + 6, Math.min(g.W - w / 2 - 6, S.x * g.W + S.dx));
+    var x = w > g.W - 12 ? g.W / 2 : Math.max(w / 2 + 6, Math.min(g.W - w / 2 - 6, S.x * g.W + S.dx));
     var top = g.perch - h + lift - bob + 3 + (isFly ? h * 0.2 : 0);
     S.box = { x: x, top: top, w: w, h: h };
     birdEl.style.width = w.toFixed(1) + 'px'; birdEl.style.height = h.toFixed(1) + 'px';
@@ -521,7 +526,7 @@
   function empty() {
     $('stage').classList.add('empty');
     $('hint').classList.remove('gone');
-    $('hint').textContent = 'No birds yet. Catch one on any other page by tapping its secret rhythm, quick taps and slow. It will look up when you are close.';
+    $('hint').textContent = 'No birds yet. Catch one on any other page by plumping it, again and again without stopping. Common birds take a couple of dozen plumps; rare ones far more.';
     ['btnPlump', 'btnTrick', 'btnEgg', 'btnDeflate'].forEach(function (id) { $(id).disabled = true; });
     $('bird').hidden = true; $('sheet').hidden = true;
   }

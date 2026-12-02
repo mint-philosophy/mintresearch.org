@@ -12,8 +12,9 @@
    Second wave (2 Dec 2026, Seth and Ash): seventeen more species (pygmy owl, condor, peregrine,
    bluebird, Steller's and blue jays, superb fairy-wren, western rosella, canyon wren, gnatcatcher,
    white and Cape Barren geese, brown creeper, hen, mourning dove, American and European goldfinches),
-   each with its own flight, everyday tricks and favourite pages. A bird is caught by tapping its secret
-   rhythm, not by plumping; clicking one very fast sets off its secret trick.
+   each with its own flight, everyday tricks and favourite pages. There is no limit to how far a bird can
+   be plumped; plumping it far enough in one go catches it for the Aviary (rare birds take far more),
+   and a bird plumped past fifteen does its secret trick once it has let the air out.
    More randomness (2 Dec 2026): each bird has its own size, pace, chattiness and boldness; each visit
    its own tempo; a bird that flies off sometimes comes back as another species; and now and then a
    bird dozes off (more at night), they all sing or all resettle at once, a bird from elsewhere flies
@@ -36,7 +37,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '3.0.0' };
+  window.MintWrens = { version: '3.1.0' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -45,7 +46,7 @@
   var SIZE = 46;          /* a perched wren's height in pixels */
   var FLY_AREA = 2500;    /* a flying wren's drawn area, so tall and wide frames read the same size */
   var BEAT = 62;          /* ms per wingbeat frame */
-  var PUFF_CAP = 14, DOTE_AT = 6, CHICK_CAP = 10, CHICK_DOTE = 5;
+  var PUFF_CAP = Infinity, DOTE_AT = 6, CHICK_CAP = 10, CHICK_DOTE = 5;
   var EGG_CHANCE = 0.04;  /* per puffing click; add ?egg to the address to see it every time */
   var HEART = 'M0 4C-7-2-11-7-6-11C-3-13 0-11 0-8C0-11 3-13 6-11C11-7 7-2 0 4Z';
   var STILL = /[?&]still\b/.test(location.search);
@@ -893,11 +894,6 @@
   /* every click or tap plumps it up a little more (Seth, 20 Nov: tapping must plump them up) */
   Flock.prototype.poke = function (b) {
     if (b.away || b.flyingNow || b.held) return;
-    var now = performance.now();
-    this.rhythm(b, now);
-    /* clicked very fast: its secret trick */
-    b.clicks = (b.clicks || []).filter(function (t) { return now - t < 2000; }); b.clicks.push(now);
-    if (b.clicks.length >= 6 && !(b.secretAt && now - b.secretAt < 15000) && !b.busy) { b.secretAt = now; b.clicks = []; this.secret(b); return; }
     if (b.busy && !b.puff) return;
     this.puffUp(b);
   };
@@ -972,11 +968,12 @@
       if (b.kit.sp === 'cockatoo' && Math.random() < 0.3) this.say(b, 'SQUAWK!', true);
     }
     /* a chickadee's alarm call gets one more "dee" for every puff */
-    if (b.kit.sp === 'chickadee' && b.puff < PUFF_CAP) { this.say(b, dees(1 + b.puff)); this.sound(b, 'call', { rate: 1 + 0.04 * b.puff, max: 1.1, vol: 0.4 }); }
+    if (b.kit.sp === 'chickadee') { this.say(b, dees(Math.min(24, 1 + b.puff))); this.sound(b, 'call', { rate: 1 + 0.04 * b.puff, max: 1.1, vol: 0.4 }); }
     var doteAt = (b.rainbow ? 12 : TRUST[b.kit.sp] || DOTE_AT) - (b.mem && b.mem.bond > 5 ? 2 : b.mem && b.mem.bond > 2 ? 1 : 0);
     b.maxPuff = Math.max(b.maxPuff || 0, b.puff);
     if (b.dote && b.kit.sp === 'sparrow') this.grade(b);
-    if (b.puff >= doteAt) { if (!b.dote) this.dote(b); else this.hearts(b, 2); }
+    if (b.puff >= doteAt) { if (!b.dote) this.dote(b); else if (b.puff % 3 === 0) this.hearts(b, 2); }
+    this.trust(b);
   };
   Flock.prototype.resize = function (b, to, back) {
     var self = this, from = b.scale;
@@ -995,9 +992,14 @@
   Flock.prototype.deflate = function (b) {
     var self = this;
     if (!this.alive()) return;
-    if (b.puff > 0) b.puff--;
+    if (b.puff > 0) b.puff = Math.max(0, b.puff - Math.max(1, Math.ceil(b.puff / 8)));   /* big birds let the air out faster */
     if (b.dote && b.puff < DOTE_AT) { b.dote = false; this.perched(b, b.kit.puffed); }
-    if (!b.puff) { this.resize(b, 1); this.perched(b, b.own); b.busy = false; this.wormLater(b); return; }
+    if (!b.puff) {
+      this.resize(b, 1); this.perched(b, b.own); b.busy = false; b.told = 0; b.caughtNow = false; this.wormLater(b);
+      /* plumped a long way: once it is back to size, it does its secret trick */
+      if (b.secretPending) { b.secretPending = false; setTimeout(function () { if (self.alive() && !b.away && !b.puff) self.secret(b); }, 700); }
+      return;
+    }
     this.resize(b, puffSize(b.puff));
     b.deflate = setTimeout(function () { self.deflate(b); }, 900);
   };
@@ -1875,9 +1877,9 @@
   };
 
   /* which birds come: different species, at random; ?birds=cockatoo,finch asks for particular ones */
-  /* ---- the Aviary's record (2 Dec 2026): which birds you have caught (by their rhythm, below).
-     Kept in localStorage ("mint-bird-dex"). Some birds are rarer than others, and the rarer ones have
-     longer rhythms; house sparrows are common and graded A (plumptious) to D (not plump) by how far you
+  /* ---- the Aviary's record (2 Dec 2026): which birds you have caught (by plumping them, below).
+     Kept in localStorage ("mint-bird-dex"). Some birds are rarer than others, and the rarer ones take
+     far more plumping; house sparrows are common and graded A (plumptious) to D (not plump) by how far you
      had plumped the one you caught. One wren in ten million is a rainbow plumptious wren. -------------------------------- */
   var RARITY = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8,
     goose: 8, stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4,
@@ -1896,7 +1898,7 @@
   function dexAll() { try { return JSON.parse(localStorage.getItem(DEX_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function dexPut(key, fn) { var d = dexAll(), r = d[key] || { first: Date.now(), count: 0 }; fn(r); d[key] = r; try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch (e) { /* forgets */ } return r; }
   window.MintWrens.dex = dexAll;
-  function gradeOf(p) { return p >= 13 ? 'A' : p >= 10 ? 'B' : p >= 8 ? 'C' : 'D'; }
+  function gradeOf(p) { return p >= 80 ? 'A' : p >= 50 ? 'B' : p >= 30 ? 'C' : 'D'; }
   var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
   Flock.prototype.befriend = function (b) {
     var key = b.rainbow ? 'rainbow' : b.kit.sp, isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird';
@@ -1905,7 +1907,7 @@
   };
   Flock.prototype.grade = function (b) {
     var g = gradeOf(b.maxPuff || b.puff), old = (dexAll().sparrow || {}).grade;
-    if (old && old <= g) return;
+    if (!dexAll().sparrow || (old && old <= g)) return;   /* only a caught sparrow is graded */
     dexPut('sparrow', function (r) { r.grade = g; });
     if (old) this.toast('House sparrow regraded: ' + g + ', ' + GRADE_WORD[g] + '.');
   };
@@ -1980,8 +1982,8 @@
   Flock.prototype.victory = function (b) {
     var self = this; b.busy = false; b.pinned = false;
     var p = this.freePerch(b, null, 200); if (p) this.settle(b, p);
-    b.puff = PUFF_CAP; b.busy = true; b.dote = false;
-    this.perched(b, b.kit.puffed); this.resize(b, puffSize(PUFF_CAP)); this.fidget(); this.dote(b);
+    b.puff = 30; b.busy = true; b.dote = false;
+    this.perched(b, b.kit.puffed); this.resize(b, puffSize(30)); this.fidget(); this.dote(b);
     clearTimeout(b.deflate); b.deflate = setTimeout(function () { self.deflate(b); }, 9000);
     this.say(b, pick(['VICTORY', 'champion', 'undefeated', 'who’s next']), true);
   };
@@ -2007,52 +2009,29 @@
     if (Math.random() < 0.4) this.say(b, pick(['go on!', 'get ’em!', 'come on!', 'yeah!']));
   };
 
-  /* ---- secret rhythms (2 Dec 2026). Each bird is caught by tapping its own rhythm, like Morse code:
-     quick taps (under 0.38 s apart) and slower ones (0.38-1.3 s); a gap longer than that starts again.
-     The rhythm is made up at random for each species in each browser (localStorage "mint-bird-rhythms"),
-     always with both kinds of gap, and longer for rarer birds: 3 gaps for the commonest, up to 6, and
-     7 for the rainbow wren. Partway in, the bird reacts ("?", then "!"), so it can be found by feel. */
-  var RHYTHM_KEY = 'mint-bird-rhythms';
-  function rhythmLen(key) { if (key === 'rainbow') return 7; var r = RARITY[key] || 6; return r >= 20 ? 3 : r >= 10 ? 4 : r >= 5 ? 5 : 6; }
-  function rhythmOf(key) {
-    var all = {}; try { all = JSON.parse(localStorage.getItem(RHYTHM_KEY) || '{}') || {}; } catch (e) { all = {}; }
-    if (!all[key]) {
-      var n = rhythmLen(key), p = '';
-      while (!/S/.test(p) || !/L/.test(p)) { p = ''; for (var i = 0; i < n; i++) p += Math.random() < 0.5 ? 'S' : 'L'; }
-      all[key] = p; try { localStorage.setItem(RHYTHM_KEY, JSON.stringify(all)); } catch (e) { /* this visit only */ }
-    }
-    return all[key];
-  }
-  window.MintWrens.rhythmOf = rhythmOf;
-  function morse(p) { return p.split('').map(function (c) { return c === 'S' ? '·' : '—'; }).join(' '); }
-  Flock.prototype.rhythm = function (b, now) {
-    var key = b.rainbow ? 'rainbow' : b.kit.sp, pat = rhythmOf(key);
-    if (!b.taps || now - b.taps[b.taps.length - 1] > 1300) b.taps = [];
-    b.taps.push(now);
-    var gaps = '';
-    for (var i = 1; i < b.taps.length; i++) gaps += b.taps[i] - b.taps[i - 1] < 380 ? 'S' : 'L';
-    if (gaps.slice(-pat.length) === pat) { b.taps = []; b.hint = 0; this.caught(b, key, pat); return; }
-    /* how far into the rhythm the latest taps are */
-    var k = 0;
-    for (var m = Math.min(pat.length - 1, gaps.length); m >= 2; m--) if (gaps.slice(-m) === pat.slice(0, m)) { k = m; break; }
-    if (k > (b.hint || 0)) {
-      if (k >= pat.length - 1) { this.say(b, '!'); this.sound(b, 'pop', { freq: 900, vol: 0.2 }); }
-      else if (k >= 2) { this.say(b, '?'); }
-    }
-    b.hint = k;
+  /* ---- catching (2 Dec 2026, second version): Seth dropped the secret tap rhythms. A bird joins your
+     Aviary once you have plumped it far enough in one go (stop for six seconds and it starts to let
+     the air out). Common birds take a couple of dozen plumps; rare ones hundreds; the condor over
+     three hundred; the rainbow wren five hundred. A bird lets you know when you are halfway and close. */
+  function catchAt(key) { if (key === 'rainbow') return 500; var r = RARITY[key] || 6; return Math.round(12 + 300 / r); }
+  window.MintWrens.catchAt = catchAt;
+  Flock.prototype.trust = function (b) {
+    var key = b.rainbow ? 'rainbow' : b.kit.sp, need = catchAt(key), p = b.puff;
+    if (p >= 15) b.secretPending = true;
+    if (p >= need && !b.caughtNow) { b.caughtNow = true; this.caught(b, key, need); return; }
+    if (b.caughtNow) return;
+    if (p >= need * 0.8 && (b.told || 0) < 2) { b.told = 2; this.say(b, pick(['almost…', 'nearly yours', 'keep going!'])); }
+    else if (p >= need * 0.5 && (b.told || 0) < 1) { b.told = 1; this.say(b, pick(['halfway…', 'getting there', 'hmm, I like you'])); }
   };
-  Flock.prototype.caught = function (b, key, pat) {
-    var self = this, isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird', what = b.rainbow ? 'rainbow plumptious wren' : b.info.name;
-    dexPut(key, function (r) { r.count++; r.name = name; r.rhythm = pat; if (key === 'sparrow') r.grade = gradeOf(b.maxPuff || b.puff || 0); });
+  Flock.prototype.caught = function (b, key, need) {
+    var isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird', what = b.rainbow ? 'rainbow plumptious wren' : b.info.name;
+    dexPut(key, function (r) { r.count++; r.name = name; r.plumps = need; if (key === 'sparrow') r.grade = gradeOf(b.maxPuff || b.puff || 0); });
     this.hearts(b, 8); this.sound(b, 'call', { vol: 0.6 });
-    if (!b.puff) this.puffUp(b);
     for (var i = 0; i < 6; i++) this.bits(b, 'note', 1);
-    this.toast(isNew ? 'You found ' + name + '’s rhythm (' + morse(pat) + '). ' + name + ' the ' + what + ' has joined your Aviary.' : name + ' the ' + what + ' already lives in your Aviary. ' + morse(pat));
+    this.toast(isNew ? name + ' the ' + what + ' has joined your Aviary, after ' + need + ' plumps.' : name + ' the ' + what + ' already lives in your Aviary.');
     if (isNew) memPut(b.kit.sp, function (r) { r.bond = Math.min(10, r.bond + 2); });
-    void self;
   };
-
-  /* ---- secret tricks (2 Dec 2026): click a bird very fast and it does something it doesn't otherwise ---- */
+  /* ---- secret tricks (2 Dec 2026): plump a bird past fifteen and, once it has deflated, it does something it doesn't otherwise ---- */
   var lastPointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   document.addEventListener('pointermove', function (e) { lastPointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
   function shakeEl(el, ms, how) {
