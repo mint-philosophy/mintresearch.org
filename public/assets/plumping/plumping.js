@@ -22,7 +22,14 @@
     worm: '<svg viewBox="0 0 24 12" width="100%" height="100%"><path d="M2 8 C6 2 9 12 13 6 S20 3 22 7" fill="none" stroke="#e7849a" stroke-width="4" stroke-linecap="round"/></svg>',
     gumnut: '<svg viewBox="0 0 16 18" width="100%" height="100%"><path d="M8 1 V5" stroke="#5b3a1f" stroke-width="2"/><path d="M2 8 Q8 2 14 8 Q14 17 8 17 Q2 17 2 8 Z" fill="#8a5a2b" stroke="#3a2a2a" stroke-width="1.3"/><ellipse cx="8" cy="8" rx="4" ry="1.6" fill="#5b3a1f"/></svg>',
     chip: '<svg viewBox="0 0 22 16" width="100%" height="100%"><path d="M2 5 Q6 1 11 4 Q16 1 20 5 Q21 11 16 14 Q11 11 6 14 Q1 11 2 5 Z" fill="#f2c45a" stroke="#3a2a2a" stroke-width="1.2"/></svg>',
-    bug: '<svg viewBox="0 0 18 14" width="100%" height="100%"><path d="M3 4 L1 1 M3 10 L1 13 M9 3 L9 0 M15 4 L17 1 M15 10 L17 13" stroke="#3a2a2a" stroke-width="1.2"/><ellipse cx="9" cy="7" rx="7" ry="5" fill="#4a7a3a" stroke="#2a2020"/></svg>'
+    bug: '<svg viewBox="0 0 18 14" width="100%" height="100%"><path d="M3 4 L1 1 M3 10 L1 13 M9 3 L9 0 M15 4 L17 1 M15 10 L17 13" stroke="#3a2a2a" stroke-width="1.2"/><ellipse cx="9" cy="7" rx="7" ry="5" fill="#4a7a3a" stroke="#2a2020"/></svg>',
+    fish: '<svg viewBox="0 0 24 14" width="100%" height="100%"><path d="M2 2l6 3q7-7 15 2-8 9-15 2l-6 3z" fill="#80b9c3" stroke="#35464d"/><circle cx="18" cy="6" r="1.2" fill="#263237"/></svg>',
+    nectar: '<svg viewBox="0 0 16 18" width="100%" height="100%"><path d="M8 1C7 5 2 9 2 12a6 6 0 0 0 12 0C14 8 10 5 8 1z" fill="#e9aa48" stroke="#835832"/></svg>',
+    fruit: '<svg viewBox="0 0 18 18" width="100%" height="100%"><path d="M9 6q0-4 5-5" fill="none" stroke="#547345" stroke-width="2"/><circle cx="9" cy="11" r="6" fill="#bd5362" stroke="#653744"/></svg>',
+    grass: '<svg viewBox="0 0 22 16" width="100%" height="100%"><path d="M2 14Q6 5 18 2L5 13Q12 7 21 8L6 15z" fill="#77a35c" stroke="#456c43"/></svg>',
+    meat: '<svg viewBox="0 0 20 16" width="100%" height="100%"><path d="M2 8Q4 2 10 3l6-1 2 7-6 5-8-1z" fill="#ac6163" stroke="#694743"/><path d="M5 9l4-3m1 5 4-4" stroke="#e7aba0"/></svg>',
+    shellfish: '<svg viewBox="0 0 20 16" width="100%" height="100%"><path d="M9 15Q3 13 1 6 9-4 19 6q-3 8-10 9z" fill="#dfb89c" stroke="#815e54"/><path d="M4 6l5 7m0-10 1 10m5-8-5 8" fill="none" stroke="#a07a6a"/></svg>',
+    sap: '<svg viewBox="0 0 16 18" width="100%" height="100%"><path d="M8 1Q7 6 4 9a5 5 0 1 0 8 1Q9 5 8 1z" fill="#cc863b" stroke="#7a4a2d"/><path d="M6 10l-1 3" stroke="#f9cd80" stroke-linecap="round"/></svg>'
   };
 
   /* the eight birds. size: how big each looks beside the others. stats: fluff, song, swagger,
@@ -70,17 +77,17 @@
     egoldfinch: ['European goldfinch', 'Illuminator', 0.8, 'tinkle tinkle', 'seed', [5, 8, 7, 6, 7, 3, 3], 'Kept for centuries for its song, and painted into Renaissance art. A group of them is called a charm.']
   };
   Object.keys(MORE).forEach(function (k) { var m = MORE[k]; BIRDS[k] = { name: m[0], cls: m[1], size: m[2], song: m[3], snack: m[4], stats: m[5], fact: m[6] }; });
-  var ORDER = ['sparrow', 'chickadee', 'cardinal', 'wren', 'mourningdove', 'bluejay', 'downy', 'agoldfinch', 'chicken', 'nuthatch', 'bluebird', 'goose', 'stellersjay',
-    'egoldfinch', 'finch', 'gnatcatcher', 'creeper', 'canyonwren', 'rosella', 'fairywren', 'peregrine', 'cockatoo', 'barrengoose', 'ganggang', 'pygmyowl', 'condor', 'rainbow'];
   /* how common each bird is around the site (matches mint-wrens.js), and what catching one means */
   var RARE_N = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8, goose: 8,
     stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4, barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1, rainbow: 0 };
-  var RARITY = {}; Object.keys(RARE_N).forEach(function (k) { var n = RARE_N[k]; RARITY[k] = n >= 20 ? 'Very common' : n >= 10 ? 'Common' : n >= 6 ? 'Fairly common' : n >= 4 ? 'Uncommon' : n >= 3 ? 'Rare' : n >= 2 ? 'Very rare' : n >= 1 ? 'Exceedingly rare' : 'Legendary'; });
+  function rarity(sp) {
+    var n = RARE_N[sp];
+    return n >= 20 ? 'Very common' : n >= 10 ? 'Common' : n >= 6 ? 'Fairly common' : n >= 4 ? 'Uncommon' : n >= 3 ? 'Rare' : n >= 2 ? 'Very rare' : sp === 'rainbow' ? 'Legendary' : 'Exceedingly rare';
+  }
   /* how many plumps in one go it takes to catch each bird on the site (matches mint-wrens.js) */
-  function catchAt(k) { if (k === 'rainbow') return 500; return Math.round(12 + 300 / (RARE_N[k] || 6)); }
+  function catchAt(k) { if (k === 'rainbow') return 500; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARE_N[k]))); }
   var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
   function dex() {
-    if (/[?&]dex=all\b/.test(location.search)) { var all = {}; ORDER.forEach(function (k) { all[k] = { count: 1, grade: k === 'sparrow' ? 'A' : undefined }; }); return all; }
     try { return JSON.parse(localStorage.getItem('mint-bird-dex') || '{}') || {}; } catch (e) { return {}; }
   }
   function memory(sp) { try { return (JSON.parse(localStorage.getItem('mint-bird-memory') || '{}') || {})[sp] || null; } catch (e) { return null; } }
@@ -99,7 +106,7 @@
     [130, 'A small sovereign nation'], [200, 'The plumpest thing in the known universe'], [400, 'Plumpness without end']];
   function plumpWord(p) { if (p < 15) return PLUMP_WORDS[p]; var w = BEYOND[0][1]; BEYOND.forEach(function (b) { if (p >= b[0]) w = b[1]; }); return w + ' (' + p + ')'; }
   var PLUMP_WORDS = ['Sleek', 'Snug', 'Cosy', 'Round', 'Very round', 'Rounder', 'Spherical', 'Spherical', 'Legally a sphere', 'Legally a sphere', 'A small moon', 'A small moon', 'Visible from space', 'Visible from space', 'Beyond science'];
-  var CHEATS = ['Five points added. The birds’ union has been notified.', 'Five points added. A wren saw that.', 'Cheat logged with the ethics board.', 'Five more points. Nobody has to know.'];
+  var CHEATS = ['Five points added. The birds’ union has been notified.', 'Cheat logged with the ethics board.', 'Five more points. Nobody has to know.'];
 
   var $ = function (id) { return document.getElementById(id); };
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -112,12 +119,12 @@
   /* sounds: the bird's real call, or a made-up puff, crack or pop (bird-sounds.js); on by default here */
   if (window.MintBirdSounds) window.MintBirdSounds.defaultOn = true;
   function snd(kind, o, again) {
-    var s = window.MintBirdSounds; if (!s || !S) return;
+    var s = window.MintBirdSounds; if (!s || !S || (kind === 'call' && !recordings[art(S.sp)])) return;
     if (!s.ready()) { if (!again && s.isOn(true) && s.unlock()) setTimeout(function () { snd(kind, o, true); }, 90); return; }
     o = o || {}; if (S.box) o.pan = (S.box.x / Math.max(1, stage.clientWidth) * 2 - 1) * 0.6;
     if (kind === 'call') s.call(art(S.sp), o); else s[kind](o);
   }
-  var man = null, S = null;   /* the manifest, and the state of the bird on the branch */
+  var man = Object.create(null), recordings = Object.create(null), fieldGuide = Object.create(null), S = null;
   var stage, birdEl, img, fx;
 
   function src(sp, pose, big) { return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp'; }
@@ -130,34 +137,23 @@
   }
 
   /* ---- choosing a bird ---------------------------------------------------------------------------- */
-  function buildPicker() {
+  function buildPicker(mine, caught) {
     var box = $('picker');
-    var caught = dex();
-    var have = ORDER.filter(function (k) { return caught[k] && man[k]; }).length, total = ORDER.filter(function (k) { return man[k] && k !== 'rainbow'; }).length;
-    var cnt = $('caughtCount'); if (cnt) cnt.textContent = 'Caught ' + have + ' of ' + total + (caught.rainbow ? ', and the rainbow wren' : '') + '.';
-    ORDER.forEach(function (sp) {
-      if (!man[sp]) return;
-      var got = !!caught[sp];
-      if (sp === 'rainbow' && !got) return;   /* the rainbow wren isn't even listed until you find it */
+    mine.forEach(function (sp) {
       var b = document.createElement('button'), im = document.createElement('img'), label = document.createElement('span'), rar = document.createElement('small');
-      b.type = 'button'; b.className = 'plump-pick' + (got ? '' : ' locked') + (sp === 'rainbow' ? ' rainbow' : ''); b.setAttribute('role', 'radio'); b.dataset.sp = sp;
+      b.type = 'button'; b.className = 'plump-pick' + (sp === 'rainbow' ? ' rainbow' : ''); b.setAttribute('role', 'radio'); b.dataset.sp = sp;
       im.alt = ''; im.loading = 'lazy'; im.src = man[sp].small && man[sp].small.idle ? src(sp, 'idle') : src(sp, 'idle', true);
-      label.textContent = got ? BIRDS[sp].name + (sp === 'sparrow' && caught.sparrow.grade ? ' (' + caught.sparrow.grade + ')' : '') : '???';
-      rar.textContent = got ? (RARITY[sp] || '') : (RARITY[sp] || '') + ' \u00b7 ' + catchAt(sp) + ' plumps';
+      label.textContent = BIRDS[sp].name + (sp === 'sparrow' && caught.sparrow.grade ? ' (' + caught.sparrow.grade + ')' : '');
+      rar.textContent = rarity(sp);
       b.appendChild(im); b.appendChild(label); b.appendChild(rar);
-      if (!got) b.setAttribute('aria-label', 'Not caught yet. ' + (RARITY[sp] || '') + '.');
-      b.addEventListener('click', function () {
-        if (!got) { toast('Not caught yet. Find this ' + (RARITY[sp] || '').toLowerCase() + ' bird around the site and plump it ' + catchAt(sp) + ' times without stopping.'); return; }
-        choose(sp, true);
-      });
+      b.addEventListener('click', function () { choose(sp, true); });
       box.appendChild(b);
     });
     box.addEventListener('keydown', function (e) {
       var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
       e.preventDefault();
-      var c = dex(), list = ORDER.filter(function (s) { return man[s] && c[s]; }); if (!list.length || !S) return;
-      var i = (list.indexOf(S.sp) + d + list.length) % list.length;
-      choose(list[i], true); box.querySelector('[data-sp="' + list[i] + '"]').focus();
+      var i = (mine.indexOf(S.sp) + d + mine.length) % mine.length;
+      choose(mine[i], true); box.querySelector('[data-sp="' + mine[i] + '"]').focus();
     });
   }
   function choose(sp, user) {
@@ -169,18 +165,20 @@
     STATS.forEach(function (st, i) { S.stats[st.k] = saved && saved.stats && saved.stats[st.k] != null ? saved.stats[st.k] : info.stats[i]; });
     S.points = saved && saved.points != null ? saved.points : 0;
     S.eggs = saved && saved.eggs || 0;
+    S.habitat = store('mint-aviary-habitat:' + sp) === true;
     Array.prototype.forEach.call(document.querySelectorAll('.plump-pick'), function (b) {
       var on = b.dataset.sp === sp; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
       if (on && user && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
     });
     var mm = memory(art(sp));
-    $('sheetName').textContent = (mm && mm.name && sp !== 'rainbow' ? mm.name + ', ' : '') + info.name;
+    var record = dex()[sp] || {}, name = mm && mm.name || record.name;
+    $('sheetName').textContent = (name && sp !== 'rainbow' ? name + ', ' : '') + info.name;
     birdEl.classList.toggle('rainbow', sp === 'rainbow');
-    $('sheetFact').textContent = info.fact + ' Caught after ' + catchAt(sp) + ' plumps.';
+    $('sheetFact').textContent = info.fact + ' Caught after ' + (record.plumps || catchAt(sp)) + ' plumps.';
     birdEl.setAttribute('aria-label', 'The ' + info.name + '. Press to plump it up.');
     Array.prototype.forEach.call(fx.querySelectorAll('.plump-chick,.plump-snack,.plump-egg'), function (e) { e.remove(); });
     preload(sp);
-    buildStats(); updateSheet(); startTimers();
+    buildStats(); updateSheet(); plumpMeter(); showCredit(); showFieldNotes(); startTimers();
     if (user && history.replaceState) history.replaceState(null, '', '?bird=' + sp);
   }
   function save() { if (S) store('plump:' + S.sp, { stats: S.stats, points: S.points, eggs: S.eggs }); }
@@ -254,12 +252,13 @@
   }
   function sing() {
     var big = S.stats.song >= 9 || S.sp === 'cockatoo';
-    if (S.sp === 'chickadee') say(dees(2 + Math.floor(S.stats.song / 3)), big); else say(S.info.song, big);
+    if (!S.info.song && !recordings[art(S.sp)]) return;
+    if (S.sp === 'chickadee') say(dees(2 + Math.floor(S.stats.song / 3)), big); else if (S.info.song) say(S.info.song, big);
     notes(Math.ceil(S.stats.song / 3));
     if (S.stats.song >= 9) shake();
     snd('call', { vol: Math.min(0.95, 0.25 + 0.065 * S.stats.song) });
     var p = { wren: 'sing', cardinal: 'sing', chickadee: 'call', cockatoo: 'screech', ganggang: 'call', sparrow: 'call' }[art(S.sp)];
-    if (p) pose(p, 1600);
+    if (p) pose(p, 1600); else if (S.info.moves) pose('display', 1600);
   }
   function chaos() {
     if (S.puff >= DOTE_AT) return;
@@ -281,6 +280,21 @@
   function pose(name, ms) { if (!sprite(name)) return false; S.pose = name; S.poseUntil = performance.now() + ms; return true; }
   function trick() {
     var sp = art(S.sp), coin = Math.random() < 0.5;
+    if (S.info.moves && S.info.moves.length) {
+      if (!S.movesLeft || !S.movesLeft.length) S.movesLeft = S.info.moves.slice();
+      var options = S.movesLeft.length > 1 ? S.movesLeft.filter(function (m) { return m !== S.lastMove; }) : S.movesLeft;
+      var move = pick(options);
+      S.movesLeft.splice(S.movesLeft.indexOf(move), 1);
+      S.lastMove = move;
+      pose(move.id, 3000);
+      if (move.label) say(move.label);
+      if (move.id === 'forage') snack();
+      else if (move.id === 'display') {
+        if (S.info.song) say(S.info.song);
+        snd('call', { vol: 0.6 });
+      }
+      return;
+    }
     if (sp === 'wren') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('worm', 3000); say('worm acquired'); } }
     else if (sp === 'cardinal') { if (coin) { pose('sing', 2000); say(S.info.song); notes(3); } else { pose('seed', 2600); setTimeout(function () { say('*crack*'); bits('husk', 6); snd('crack', { vol: 0.4 }); }, 1900); } }
     else if (sp === 'nuthatch') { if (coin) { pose('headdown', 3200); say('yank yank'); } else { pose('seed', 2800); say('saving this for later'); } }
@@ -485,7 +499,7 @@
     var walk = sprite('chick-walking'), preen = sprite('chick-preening'), puffd = sprite('chick-puffed');
     if (!walk) return;
     var el = document.createElement('button'), im = document.createElement('img'), c = { x: sx, y: sy, h: h0, scale: 1, puff: 0, sp: walk };
-    el.type = 'button'; el.className = 'plump-chick'; el.setAttribute('aria-label', 'A ' + S.info.name + ' chick. Press it to make it preen.');
+    el.type = 'button'; el.className = 'plump-chick'; el.setAttribute('aria-label', 'The ' + S.info.name + ' chick. Press it to make it preen.');
     im.alt = ''; im.src = walk.src; el.appendChild(im); fx.appendChild(el);
     var g = geometry(), x1 = g.W * (S.x < 0.5 ? 0.72 : 0.28), y1 = g.H - 8, h1 = Math.min(g.H * 0.42, 190), t0 = performance.now(), left = 0, gone = false;
     function draw(now, rot, bob, flip) {
@@ -522,28 +536,205 @@
     }
   }
 
-  /* nothing caught yet: say how to catch one */
-  function empty() {
-    $('stage').classList.add('empty');
-    $('hint').classList.remove('gone');
-    $('hint').textContent = 'No birds yet. Catch one on any other page by plumping it, again and again without stopping. Common birds take a couple of dozen plumps; rare ones far more.';
-    ['btnPlump', 'btnTrick', 'btnEgg', 'btnDeflate'].forEach(function (id) { $(id).disabled = true; });
-    $('bird').hidden = true; $('sheet').hidden = true;
+  var FIELD_CLASSES = { fish: 'Angler', nectar: 'Florist', fruit: 'Orchard Keeper', grass: 'Grazer', meat: 'Hunter',
+    shellfish: 'Beachcomber', sap: 'Tapper', gumnut: 'Forager', seed: 'Gleaner', worm: 'Groundskeeper', bug: 'Scout', chip: 'Opportunist' };
+
+  function addRegional(row, drawings) {
+    var weight = row.weight, food = row.snack, size = row.height / 46;
+    var grounded = row.movement === 'ground' || /^(Dromaius|Casuarius|Eudyptula) /.test(row.scientific);
+    var buoyancy = grounded ? 0 : size < 1 ? 3 : 1;
+    var moves = [{id: 'display'}, {id: 'forage'}].concat(row.poses || []);
+    BIRDS[row.id] = {
+      name: row.name, cls: FIELD_CLASSES[food], fact: row.fact, size: size, song: row.song, snack: food,
+      stats: [Math.min(8, Math.round(3 + size * 2)), row.song ? 7 : 2, size >= 1.25 ? 7 : 4,
+        food === 'nectar' || food === 'bug' ? 8 : 6, 5, food === 'gumnut' || food === 'chip' ? 7 : 4, buoyancy],
+      moves: moves.filter(function (move) { return drawings.big[move.id]; })
+    };
+    RARE_N[row.id] = weight;
+    man[row.id] = drawings;
+  }
+
+  function readJson(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw Error('Could not load ' + url);
+      return r.json();
+    });
+  }
+  function hasArt(a) { return a && a.big && a.big.idle && a.big.puffed && a.big.doting; }
+
+  var NOTE_TITLES = { habitat: 'Where it lives', behavior: 'What it does', significance: 'Why it matters' };
+  var NOTE_MOTIFS = {
+    nest: '<path fill="#b18b54" d="M3 18q17 8 36-1-3 15-17 15T3 18Z"/><path fill="none" d="m5 19 23 9m8-10L8 27m5-3 21-3m-20 8 13-3"/><path stroke="#876943" d="m2 17 10 3m15 1 14-6"/>',
+    seed: '<path fill="none" d="M7 34Q22 19 30 4m-9 16L9 16"/><g fill="#cb9b53"><ellipse cx="13" cy="16" rx="5" ry="2" transform="rotate(32 13 16)"/><ellipse cx="22" cy="11" rx="2.4" ry="5" transform="rotate(-25 22 11)"/><ellipse cx="30" cy="11" rx="4.8" ry="2" transform="rotate(-30 30 11)"/><ellipse cx="30" cy="3.5" rx="2.2" ry="3"/><ellipse cx="33" cy="29" rx="2" ry="3.8" transform="rotate(33 33 29)"/></g>',
+    berry: '<path fill="none" d="M5 3q10 9 29 12m-21-8-1 10m11-6-1 13m7-11 4 7"/><path fill="#91a777" d="M16 10Q12-2 4 1q1 8 12 9Z"/><g fill="#c16757"><circle cx="12" cy="20" r="5"/><circle cx="22" cy="25" r="5.3"/><circle cx="34" cy="21" r="4.6"/></g><path stroke="#efc0a0" d="m10 18 1-1m9 6 1-1m11-4 1-1"/>',
+    insect: '<path fill="#89a073" d="M3 31q12-14 35-11-10 14-35 11Z"/><path fill="none" d="m6 30 25-8m-11-6-6-4m7 8-7 1m9-7 2-7m3 13 6-3"/><ellipse cx="23" cy="17" rx="7" ry="5.5" transform="rotate(-26 23 17)" fill="#cd745c"/><circle cx="29" cy="14" r="2.8" fill="#544b41"/><path d="m17 20 10-5" fill="none"/><g fill="#55483d" stroke="none"><circle cx="21" cy="16" r="1"/><circle cx="25" cy="18" r="1"/></g>',
+    flower: '<path fill="none" d="M21 32V15"/><path fill="#82a57c" d="M21 28Q10 27 9 20q10 0 12 8Zm1-4q2-8 11-9-1 8-11 9Z"/><g fill="#de9680"><path d="M19 12C9 13 7 5 15 5c0-8 10-8 11-1 7-5 12 3 6 7 6 5-1 11-6 6-4 7-12 2-7-5Z"/></g><circle cx="23" cy="10" r="3.5" fill="#e2b84f"/>',
+    fish: '<path fill="#90b6b5" d="M6 18q9-11 22-3l10-4-3 8 3 6-11-4q-10 8-21-3Z"/><path fill="#b8d2be" d="m16 12 6-5 4 6"/><circle cx="11" cy="17" r="1.3" fill="#3f5048" stroke="none"/><g fill="none" stroke="#81a8af"><circle cx="3" cy="11" r="1.5"/><circle cx="7" cy="6" r="2"/><path d="M1 30q9 3 17 0m6 3q6 1 12-1"/></g>',
+    marsh: '<path fill="none" d="M8 30 10 8m10 23 2-26m1 26q3-10 12-14M10 30Q7 22 2 21"/><g fill="#947247"><rect x="7.5" y="4" width="4" height="10" rx="2"/><rect x="20" y="1" width="4" height="11" rx="2"/></g><path fill="#92ac7d" d="M17 31q-3-13-1-18 5 7 5 18m7 0q1-12 8-16-2 10-8 16Z"/><path stroke="#79a8aa" fill="none" d="M1 33q14-2 27 0m2-3h8"/>',
+    canopy: '<path fill="none" d="M4 32Q15 17 37 5m-22 16-2-11m11 4 8 3"/><g fill="#7a9f75"><path d="M13 19Q4 13 8 3q8 2 5 16Zm7-6Q17 3 24 0q4 6-4 13Zm4 1q10-7 16-2-5 7-16 2Z"/><path fill="#a4b67a" d="M10 25Q3 24 0 18q8-2 10 7Zm8-5q10-5 15 1-6 6-15-1Z"/></g>',
+    shore: '<path fill="none" stroke="#81a9b0" d="M0 10q8 3 16 0t17 0M4 15q6 2 11 0"/><path fill="#ddbd91" d="m16 28-6-7q1-10 12-10t13 10l-13 7Z"/><path stroke="#a98265" fill="none" d="m14 17 6 9m1-12 1 12m6-11-4 11m-12 3q10 3 17 0"/><circle cx="5" cy="29" r="1" fill="#9f9379" stroke="none"/>',
+    burrow: '<path fill="#c8a877" d="M1 29q9-20 24-19 10 1 15 18Z"/><path fill="#67564a" d="M10 28q1-13 10-13 8 0 8 13Z"/><path fill="none" d="m26 12 3-8m-1 6 6-5M3 33l5-1m23-2 4 2"/><path stroke="#dfc596" d="m4 26 6-6m23-1 3 3"/>',
+    flock: '<g fill="none" stroke="#586958" stroke-width="2.3"><path d="M2 10q6-2 10 4 2-6 9-7m1 11q4-3 8 1 2-5 8-5M3 24q4-1 7 3 2-4 6-5"/></g>',
+    flight: '<path fill="none" stroke="#7b9586" stroke-dasharray="2.4 3" d="M0 28q16 0 18-12 2-7-4-8-8-1-7 7 1 10 17 2l10-6"/><path fill="#78988b" d="m28 10 10-2-5 9-1-5Z"/>',
+    track: '<g fill="none" stroke="#9a7654" stroke-width="2.3"><path d="m4 26 5 4 1-8m-1 8 6-4m1-12 5 4 1-8m-1 8 7-4m1-8 4 3 2-7m-2 7 5-2"/></g>',
+    water: '<path fill="#9ac1bf" stroke="#789f9d" d="M1 20q7-4 14-1t12-1 13 0v10q-12 4-19 2T1 30Z"/><g fill="none" stroke="#e3eee1"><path d="M5 24q5 2 9 0m7 1q7 2 13-1M13 28l7 1"/></g><path fill="#9bc6ca" d="M12 1q1 5 3 8a4 4 0 1 1-7 0q3-4 4-8Z"/>',
+    mountain: '<path fill="#9caaac" d="m0 31 12-20 7 9L29 1l12 30Z"/><path fill="#ece6cf" d="m23 12 6-11 6 13-5-4-2 5-2-4Z"/><path fill="none" stroke="#85938c" d="m14 30 7-11 3 3M4 28l7-10"/>',
+    grass: '<g fill="#9dab70"><path d="M12 32Q0 21 1 13q10 6 11 19Zm4 0q-2-14 2-25 4 11-2 25Zm8 0q1-12 11-19-4 12-11 19Z"/></g><path fill="none" d="M19 32Q25 14 27 5m2 26 7-13"/><g fill="#d2aa65"><ellipse cx="27" cy="5" rx="2.2" ry="4" transform="rotate(20 27 5)"/><ellipse cx="33.5" cy="19" rx="1.8" ry="3.6" transform="rotate(27 33.5 19)"/></g>',
+    cavity: '<path fill="#b29a74" d="m11 34 2-30 9-4 10 4 2 30Z"/><ellipse cx="23" cy="14" rx="6" ry="7.5" fill="#514e40"/><path stroke="#896e4f" fill="none" d="m16 4-1 8m16 10 1 9M19 25l-1 7m4-29 5-1"/><path fill="#8ba97e" d="m31 6 7-5q2 7-7 7Z"/>',
+    courtship: '<g fill="none" stroke="#b77261" stroke-width="2"><path d="m14 12-4-5m12 4V3m8 9 5-5"/></g><g fill="#cb7d72"><path d="M15 24c-9-5-8-12-3-12 3 0 4 2 4 4 2-4 7-5 8-1 2 4-3 7-9 9Z"/><path d="M29 28c-5-3-6-7-3-8 2 0 3 1 3 3 2-2 5-2 5 1-1 1-2 3-5 4Z"/></g>',
+    feather: '<path fill="#91aaa2" d="M6 29Q8 11 32 0q3 12-2 19l-4 1 1 3q-6 7-21 6Z"/><g fill="none" stroke="#596b60"><path d="M3 34 29 6m-9 12 1-7m-1 9 6-1m-13 8 1-8"/></g>',
+    song: '<path fill="none" stroke="#799a8a" stroke-width="1.8" d="M2 21q4-4 1-8m3 11q7-7 2-14"/><path fill="#b98a55" d="m17 6 17-4v18c0 5-8 7-9 3-1-3 3-5 6-5V9l-11 3v12c0 5-9 7-10 3 0-3 4-6 7-5Z"/>'
+  };
+  var MOTIF_POSES = {
+    nest: ['doting'], seed: ['forage', 'seed', 'crumb'], berry: ['forage', 'seed'], insect: ['forage', 'hunt'],
+    flower: ['forage', 'hover'], fish: ['forage', 'hunt'], burrow: ['forage'], flock: ['fly-mid'], flight: ['fly-mid'],
+    track: ['forage'], courtship: ['display', 'dance', 'doting'], feather: ['display', 'preen'], song: ['display', 'sing', 'call']
+  };
+
+  function landscape(id) {
+    if (/shore|coast/.test(id)) return 'coast';
+    if (/swamp|river|marsh|lake|stream|billabong/.test(id)) return 'water';
+    if (/alpine|canyon|montane/.test(id)) return 'mountain';
+    if (/sagebrush|dry|arid|pinyon/.test(id)) return 'dry';
+    if (/meadow|prairie|savanna|farmyard|heath/.test(id)) return 'grass';
+    return 'wood';
+  }
+
+  function fieldPlate(note, land) {
+    var plate = document.createElement('div');
+    plate.className = 'field-plate'; plate.dataset.land = land; plate.setAttribute('aria-hidden', 'true');
+    var motif = Object.hasOwn(NOTE_MOTIFS, note.motif) ? note.motif : 'feather';
+    plate.innerHTML = '<svg viewBox="0 0 112 75" aria-hidden="true" focusable="false"><path fill="var(--plate-sky)" d="M0 0h112v75H0z"/>' +
+      '<path fill="var(--plate-hill)" d="M0 46Q13 32 29 40t33 0q26-13 50-4v39H0Z"/>' +
+      '<path fill="var(--plate-ground)" d="M0 57q17-5 42-1t70-7v26H0Z"/>' +
+      '<g transform="translate(66 28)" stroke="#615440" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">' + NOTE_MOTIFS[motif] + '</g></svg>';
+    var drawings = man[S.sp], poses = [note.pose].concat(note.kind === 'habitat' ? [] : MOTIF_POSES[motif] || [], 'idle');
+    var pose = poses.find(function (id) { return id && drawings.big[id]; });
+    var bird = document.createElement('img'); bird.className = 'field-plate-bird'; bird.alt = ''; bird.loading = 'lazy'; bird.src = src(S.sp, pose, !(drawings.small && drawings.small[pose]));
+    plate.appendChild(bird);
+    if (motif === 'nest' && drawings.big.egg) {
+      var egg = document.createElement('img'); egg.className = 'field-plate-egg'; egg.alt = ''; egg.loading = 'lazy'; egg.src = src(S.sp, 'egg', !(drawings.small && drawings.small.egg)); plate.appendChild(egg);
+    }
+    return plate;
+  }
+
+  function showHabitat() {
+    var entry = S && fieldGuide[art(S.sp)], on = !!(entry && S.habitat), scenery = $('scenery');
+    $('stageTools').hidden = !entry;
+    $('habitatSwitch').setAttribute('aria-checked', String(on));
+    $('stagePlace').textContent = on ? entry.place : 'Standard stage';
+    if (!on) { scenery.replaceChildren(); stage.classList.remove('in-habitat'); return; }
+    if (scenery.firstElementChild && scenery.firstElementChild.dataset.habitat === entry.habitat) return;
+    stage.classList.remove('in-habitat');
+    var scene = document.createElement('img');
+    scene.alt = ''; scene.draggable = false; scene.dataset.habitat = entry.habitat;
+    scene.onload = function () { if (scene.parentNode === scenery) stage.classList.add('in-habitat'); };
+    scene.onerror = function () {
+      if (scene.parentNode !== scenery) return;
+      S.habitat = false; showHabitat(); $('stagePlace').textContent = 'The habitat could not be loaded. Try again.';
+    };
+    scenery.replaceChildren(scene);
+    scene.src = ROOT + 'habitats/' + entry.habitat + '.webp';
+  }
+
+  function showFieldNotes() {
+    showHabitat();
+    var entry = S && fieldGuide[art(S.sp)], list = $('fieldList'), source = $('fieldSource'), artSource = $('fieldArtSource');
+    list.replaceChildren();
+    $('fieldNotes').hidden = !entry; source.hidden = true; source.removeAttribute('href'); source.removeAttribute('aria-label');
+    artSource.hidden = true; artSource.removeAttribute('href'); artSource.textContent = '';
+    if (!entry) return;
+    var land = landscape(entry.habitat);
+    entry.facts.forEach(function (fact) {
+      if (!Object.hasOwn(NOTE_TITLES, fact.kind) || !fact.text) return;
+      var item = document.createElement('li'), words = document.createElement('div'), title = document.createElement('h3'), text = document.createElement('p');
+      item.className = 'field-note'; title.textContent = NOTE_TITLES[fact.kind]; text.textContent = fact.text;
+      words.append(title, text); item.append(fieldPlate(fact, land), words); list.appendChild(item);
+    });
+    if (/^https:\/\//.test(entry.source)) {
+      source.href = entry.source; source.setAttribute('aria-label', 'Species account for ' + BIRDS[art(S.sp)].name); source.hidden = false;
+    }
+    if (entry.artCredit && entry.artCredit.label && /^https:\/\//.test(entry.artCredit.url)) {
+      artSource.href = entry.artCredit.url; artSource.textContent = entry.artCredit.label; artSource.hidden = false;
+    }
+  }
+
+  function showCredit() {
+    var box = $('credits'), rec = S && recordings[art(S.sp)];
+    box.replaceChildren();
+    box.hidden = !rec;
+    if (!rec) return;
+    var source = document.createElement('a');
+    source.href = rec.source;
+    source.textContent = rec.what + ' by ' + rec.by;
+    box.append('Edited sound excerpt from ', source, ' · ');
+    var cc = rec.licence.match(/^CC (BY(?:-[A-Z]+)*) ([\d.]+)$/);
+    var url = rec.licence === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' :
+      cc ? 'https://creativecommons.org/licenses/' + cc[1].toLowerCase() + '/' + cc[2] + '/' : '';
+    if (url) {
+      var licence = document.createElement('a');
+      licence.href = url; licence.textContent = rec.licence;
+      box.appendChild(licence);
+    } else box.append(rec.licence);
+  }
+
+  function loadCollection() {
+    var caught = dex(), ids = Object.keys(caught).filter(function (id) { return caught[id] && caught[id].count > 0; });
+    var status = $('collectionStatus');
+    if (!ids.length) {
+      status.textContent = 'Your aviary is empty.';
+      $('explore').hidden = false;
+      return;
+    }
+    status.textContent = 'Opening your aviary…';
+    var jobs = [], legacy = ids.filter(function (id) { return Object.hasOwn(BIRDS, id); });
+    if (legacy.length) {
+      jobs.push(readJson(ROOT + 'manifest.json').then(function (m) {
+        legacy.forEach(function (id) { var a = m[art(id)]; if (hasArt(a)) man[id] = a; });
+      }));
+    }
+    if (ids.length > legacy.length) {
+      jobs.push(Promise.all([readJson(ROOT + 'regional.json'), readJson(ROOT + 'regional-manifest.json')]).then(function (data) {
+        data[0].forEach(function (row) { if (ids.includes(row.id) && hasArt(data[1][row.id])) addRegional(row, data[1][row.id]); });
+      }));
+    }
+    Promise.allSettled(jobs).then(function (results) {
+      var mine = ids.filter(function (id) { return man[id]; });
+      if (!mine.length) {
+        status.textContent = 'Your birds could not be loaded. Please reload to try again.';
+        return;
+      }
+      status.textContent = results.some(function (r) { return r.status === 'rejected'; }) ? 'Some of your birds could not be loaded. Reload to try again.' :
+        mine.length + ' species caught.';
+      buildPicker(mine, caught);
+      $('picker').hidden = false; $('collection').hidden = false;
+      var asked = new URLSearchParams(location.search).get('bird');
+      choose(mine.includes(asked) ? asked : pick(mine), false);
+      requestAnimationFrame(frame);
+      readJson(ROOT + 'field-notes.json').then(function (guide) {
+        mine.forEach(function (id) {
+          var key = art(id), entry = guide[key];
+          if (entry && /^[a-z0-9-]+$/.test(entry.habitat) && Array.isArray(entry.facts)) fieldGuide[key] = entry;
+        });
+        showFieldNotes();
+      }).catch(function () { /* keep the standard stage if the field guide is unavailable */ });
+    });
+    if (window.MintBirdSounds) {
+      readJson(window.MintBirdSounds.credits).then(function (credits) {
+        ids.forEach(function (id) { var key = art(id); if (credits[key]) recordings[key] = credits[key]; });
+        showCredit();
+      }).catch(function () { /* visual actions and feather sounds remain available */ });
+    }
   }
 
   /* ---- start -------------------------------------------------------------------------------------- */
   function init() {
     stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx');
-    fetch(ROOT + 'manifest.json').then(function (r) { return r.json(); }).then(function (m) {
-      man = {};
-      ORDER.forEach(function (sp) { var a = m[art(sp)]; if (a && a.big && a.big.idle && a.big.puffed && a.big.doting) man[sp] = a; });
-      buildPicker();
-      var asked = (location.search.match(/[?&]bird=([a-z]+)/) || [])[1], caught = dex(), mine = Object.keys(man).filter(function (k) { return caught[k]; });
-      if (!mine.length) { empty(); return; }
-      choose(man[asked] && caught[asked] ? asked : pick(mine), false);
-      plumpMeter();
-      requestAnimationFrame(frame);
-    }).catch(function () { $('hint').textContent = 'The birds could not be fetched. Try reloading.'; });
+    loadCollection();
+    $('habitatSwitch').addEventListener('click', function () {
+      if (!S || !fieldGuide[art(S.sp)]) return;
+      S.habitat = !S.habitat; store('mint-aviary-habitat:' + S.sp, S.habitat); showHabitat();
+    });
     birdEl.addEventListener('click', function (e) { e.preventDefault(); if (S) plump(); });
     $('btnPlump').addEventListener('click', function () { if (S) plump(); });
     $('btnDeflate').addEventListener('click', function () { if (!S) return; clearTimeout(S.timers.deflate); S.puff = 0; S.dote = false; kick(); plumpMeter(); say('pfffft'); snd('pop', { freq: 260, vol: 0.3 }); });
@@ -560,22 +751,11 @@
     if (SB) {
       drawSound(); SB.onChange(drawSound);
       sb.addEventListener('click', function () { var on = !SB.isOn(true); SB.set(on); drawSound(); if (on) setTimeout(function () { snd('call', { vol: 0.6 }); }, 120); });
-      fetch(SB.credits).then(function (r) { return r.json(); }).then(function (c) {
-        var box = $('credits'); if (!box) return;
-        var lead = document.createElement('span'); lead.textContent = 'Bird calls are real recordings from iNaturalist: '; box.appendChild(lead);
-        ORDER.forEach(function (sp, i) {
-          if (!c[sp]) return;
-          var a = document.createElement('a'); a.href = c[sp].source; a.rel = 'noopener'; a.target = '_blank';
-          a.textContent = BIRDS[sp].name + ' (' + c[sp].what + ') by ' + c[sp].by + ', ' + c[sp].licence;
-          box.appendChild(a); if (i < ORDER.length - 1) box.appendChild(document.createTextNode('; '));
-        });
-        box.appendChild(document.createTextNode('. Puffs, cracks and pops are made up.'));
-      }).catch(function () { /* no credits, no list */ });
     } else sb.hidden = true;
     document.addEventListener('visibilitychange', function () { if (!document.hidden && S) startTimers(); });
     window.addEventListener('pagehide', save);
   }
   /* for checking it by hand from the console */
-  window.MintPlump = { state: function () { return S; }, trick: function () { trick(); }, egg: function () { egg(); }, chaos: function () { chaos(); } };
+  window.MintPlump = { state: function () { return S; }, trick: function () { if (S) trick(); }, egg: function () { if (S) egg(); }, chaos: function () { if (S) chaos(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

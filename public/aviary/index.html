@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Aviary — MINT Lab</title>
-  <meta name="description" content="The birds you have caught around the MINT Lab site: plump them, tune their stats, see who is still missing.">
+  <meta name="description" content="Visit the birds you have caught around the MINT Lab site.">
   <meta property="og:title" content="Aviary — MINT Lab">
-  <meta property="og:description" content="The birds you have caught around the MINT Lab site: plump them, tune their stats, see who is still missing.">
+  <meta property="og:description" content="Visit the birds you have caught around the MINT Lab site.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mintresearch.org/aviary/">
   <link rel="canonical" href="https://mintresearch.org/aviary/">
@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/_astro/2026-02-24-weekly.Dkx8f1PC.css">
   <link rel="stylesheet" href="/assets/theme.css">
   <link rel="stylesheet" href="/assets/mint-banner.css">
-  <link rel="stylesheet" href="/assets/plumping/plumping.css?v=5">
+  <link rel="stylesheet" href="/assets/plumping/plumping.css?v=7">
   <script>try{if(localStorage.getItem('mint-theme')==='dark')document.documentElement.removeAttribute('data-theme')}catch(e){}</script>
   <script src="/assets/theme.js" defer></script>
   <script src="/assets/mint-site-nav.v1.js?v=20261202.1" defer></script>
@@ -54,18 +54,24 @@
 
   <main class="plump-page">
     <header class="plump-hero">
-      <span class="plump-kicker">Twenty-six species, and one more · no birds were harmed</span>
       <h1>Aviary</h1>
-      <p class="plump-deck">Birds join your aviary when you catch them around the site: plump one again and again without stopping until it is yours. Common birds take a couple of dozen plumps, rare ones far more, and there is no limit to how plump they get. Here you can plump the ones you have, tune their stats, and see who is still out there. Your aviary is kept in this browser between visits.</p>
-      <p class="plump-count" id="caughtCount"></p>
+      <p class="plump-deck">When you spot a bird around the site, keep plumping it until you catch it. It will be here when you come back in this browser.</p>
+      <p class="plump-count" id="collectionStatus" role="status"></p>
+      <a id="explore" href="/" hidden>Explore the site</a>
+      <noscript><p>Enable JavaScript to open your collection.</p></noscript>
     </header>
 
-    <div class="plump-picker" id="picker" role="radiogroup" aria-label="Choose a bird"></div>
+    <div class="plump-picker" id="picker" role="radiogroup" aria-label="Your caught birds" hidden></div>
 
-    <div class="plump-layout">
+    <div class="plump-layout" id="collection" hidden>
       <div class="plump-stage-wrap">
+        <div class="plump-stage-tools" id="stageTools" hidden>
+          <button class="plump-habitat-switch" id="habitatSwitch" type="button" role="switch" aria-checked="false" aria-controls="stage" aria-describedby="stagePlace"><span class="plump-switch-track" aria-hidden="true"></span>Natural habitat</button>
+          <span class="plump-place" id="stagePlace" aria-live="polite"></span>
+        </div>
         <div class="plump-stage" id="stage" aria-live="off">
           <div class="plump-sky" aria-hidden="true"></div>
+          <div class="plump-scenery" id="scenery" aria-hidden="true"></div>
           <div class="plump-branch" aria-hidden="true"></div>
           <button class="plump-bird" id="bird" type="button" aria-label="The bird. Press to plump it up."><img id="birdImg" alt="" draggable="false"></button>
           <div class="plump-fx" id="fx" aria-hidden="true"></div>
@@ -83,12 +89,20 @@
           <span class="plump-meter-bar"><span id="plumpBar"></span></span>
           <span class="plump-meter-word" id="plumpWord">Sleek</span>
         </div>
+        <section class="plump-field-notes" id="fieldNotes" aria-labelledby="fieldHeading" hidden>
+          <div class="field-heading">
+            <h2 id="fieldHeading">Field notes</h2>
+            <a id="fieldSource" hidden>Species account</a>
+          </div>
+          <ul class="field-list" id="fieldList" role="list"></ul>
+          <a class="field-art-source" id="fieldArtSource" hidden></a>
+        </section>
       </div>
 
       <div class="plump-sheet" id="sheet">
         <div class="sheet-head">
-          <h2 id="sheetName">Carolina wren</h2>
-          <p class="sheet-title" id="sheetTitle">Level 1 Neutral Minstrel</p>
+          <h2 id="sheetName"></h2>
+          <p class="sheet-title" id="sheetTitle"></p>
         </div>
         <p class="sheet-fact" id="sheetFact"></p>
         <div class="sheet-points">
@@ -100,8 +114,7 @@
         <p class="sheet-eggs" id="eggCount"></p>
       </div>
     </div>
-    <p class="plump-foot">The birds also live on every other page of this site, a few at a time. Tap them there too. Typing “ash” tames them. Their sounds are off there until you press the speaker button.</p>
-    <p class="plump-foot plump-credits" id="credits"></p>
+    <p class="plump-foot plump-credits" id="credits" hidden></p>
   </main>
 
   <div class="statusline" id="statusline">
@@ -109,7 +122,7 @@
     <div class="statusline-row statusline-row-bottom"><img src="/assets/minty-teal.png" alt="" class="statusline-minty"><div class="statusline-progress"><span class="statusline-bar" id="statusBar"></span><span class="statusline-pct" id="statusPct">0%</span></div><span class="statusline-tokens" id="tokenDisplay"><span class="arrow">↓</span> 0 tokens</span></div>
   </div>
   <script type="module" src="/_astro/BaseLayout.astro_astro_type_script_index_0_lang.Bz2O78Bi.js"></script>
-  <script src="/assets/birds/bird-sounds.js?v=1" defer></script>
-  <script src="/assets/plumping/plumping.js?v=5" defer></script>
+  <script src="/assets/birds/bird-sounds.js?v=2" defer></script>
+  <script src="/assets/plumping/plumping.js?v=7" defer></script>
 </body>
 </html>

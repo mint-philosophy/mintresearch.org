@@ -131,9 +131,9 @@
   /* The wrens (20 Nov 2026) live on this site's own pages, not on other sites that borrow the banner,
      and not inside framed decks. Removing this block removes them everywhere. */
   try {
-    if (new URL(scriptUrl).origin === root.location.origin && root.top === root && !document.querySelector('script[data-mint-wrens]')) {
+    if (new URL(scriptUrl).origin === root.location.origin && root.top === root && !document.documentElement.hasAttribute('data-no-flock') && !document.querySelector('script[data-mint-wrens]')) {
       var wrens = document.createElement('script');
-      wrens.src = defaultAssetRoot + 'mint-wrens.js?v=10';
+      wrens.src = defaultAssetRoot + 'mint-wrens.js?v=11';
       wrens.defer = true;
       wrens.setAttribute('data-mint-wrens', '');
       document.head.appendChild(wrens);

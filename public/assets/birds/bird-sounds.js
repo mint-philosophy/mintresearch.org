@@ -1,4 +1,4 @@
-/* MINT bird sounds (2 Dec 2026). Real calls of the eight species (recordings from iNaturalist, credited
+/* MINT bird sounds (2 Dec 2026). Real calls where a recording is available (from iNaturalist, credited
    in sounds/credits.json and on /aviary/), plus small made-up noises: a puff of feathers, an
    eggshell crack, a pop. Everything plays through one Web Audio context, which browsers only allow to
    start after a tap, click or key press, so the first such gesture on the page unlocks it.
@@ -11,7 +11,7 @@
   var script = document.currentScript;
   var ROOT = new URL('sounds/', (script && script.src) || (location.origin + '/assets/birds/bird-sounds.js')).href;
   var KEY = 'mint-bird-sound';
-  var ctx = null, bufs = {}, loading = {}, listeners = [], noise = null;
+  var ctx = null, bufs = {}, loading = {}, listeners = [], noise = null, recordings = null;
 
   function pref() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function isOn(byDefault) { var p = pref(); return p ? p === 'on' : !!byDefault; }
@@ -30,8 +30,17 @@
     if (bufs[sp]) return Promise.resolve(bufs[sp]);
     if (loading[sp]) return loading[sp];
     if (!unlock()) return Promise.resolve(null);
-    loading[sp] = fetch(ROOT + sp + '.m4a').then(function (r) { return r.arrayBuffer(); })
-      .then(function (a) { return new Promise(function (ok, no) { ctx.decodeAudioData(a, ok, no); }); })
+    if (!recordings) recordings = fetch(ROOT + 'credits.json').then(function (r) {
+      if (!r.ok) throw new Error('Bird recording credits unavailable');
+      return r.json();
+    }).catch(function (error) { recordings = null; throw error; });
+    loading[sp] = recordings.then(function (available) {
+      if (!Object.hasOwn(available, sp)) return null;
+      return fetch(ROOT + sp + '.m4a').then(function (r) {
+        if (!r.ok) throw new Error('Bird recording unavailable');
+        return r.arrayBuffer();
+      }).then(function (a) { return new Promise(function (ok, no) { ctx.decodeAudioData(a, ok, no); }); });
+    })
       .then(function (b) { bufs[sp] = b; return b; }, function () { loading[sp] = null; return null; });
     return loading[sp];
   }
