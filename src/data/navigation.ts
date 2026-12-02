@@ -130,4 +130,10 @@ export const siteNav: PageNav[] = [
     icon: "▶",
     sections: [],
   },
+  {
+    path: "/plumping-simulator/",
+    label: "Plumping Simulator",
+    icon: "▶",
+    sections: [],
+  },
 ];

@@ -1,0 +1,81 @@
+/* Plumping Simulator (1 Dec 2026). Layout for /plumping-simulator/; the birds are drawn by plumping.js. */
+.plump-page { padding: 0 0 110px; align-items: stretch; }
+.plump-page > * { width: min(1120px, calc(100% - 40px)); margin-left: auto; margin-right: auto; }
+.plump-hero { padding: clamp(28px, 5vw, 56px) 0 18px; }
+.plump-kicker { font: 600 11px/1.4 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.plump-hero h1 { font: 800 clamp(30px, 6vw, 54px)/1.05 var(--font); color: var(--text-bright); margin: 10px 0 8px; letter-spacing: -.02em; }
+.plump-deck { font: 400 15px/1.5 var(--font); color: var(--text-2); margin: 0; max-width: 60ch; }
+
+.plump-picker { display: flex; gap: 8px; overflow-x: auto; padding: 14px 2px 16px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.plump-pick { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 92px; padding: 8px 4px 7px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg-1); color: var(--text-1); cursor: pointer; font: 500 11px/1.2 var(--font); text-align: center; }
+.plump-pick img { height: 46px; width: auto; max-width: 76px; object-fit: contain; pointer-events: none; }
+.plump-pick:hover { border-color: var(--border-hover); }
+.plump-pick[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft, rgba(13,124,115,.2)); color: var(--text-bright); }
+.plump-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.plump-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 900px) { .plump-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.plump-stage { position: relative; height: clamp(320px, 56vh, 480px); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+  background: linear-gradient(180deg, #cfe8ef 0%, #e9f3ec 62%, #f2ecd9 100%); touch-action: manipulation; transition: filter .6s; }
+html:not([data-theme="light"]) .plump-stage { background: linear-gradient(180deg, #1c2b3a 0%, #23332e 62%, #2f2b22 100%); }
+.plump-stage.shake { animation: plump-shake .45s linear; }
+@keyframes plump-shake { 0%,100% { transform: none } 20% { transform: translate(-4px, 2px) rotate(-.6deg) } 40% { transform: translate(4px, -2px) rotate(.6deg) } 60% { transform: translate(-3px, 1px) } 80% { transform: translate(3px, -1px) } }
+.plump-sky { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 18% 22%, rgba(255,255,255,.7) 0 26px, transparent 27px), radial-gradient(circle at 26% 20%, rgba(255,255,255,.6) 0 20px, transparent 21px),
+              radial-gradient(circle at 78% 14%, rgba(255,255,255,.55) 0 22px, transparent 23px), radial-gradient(circle at 84% 17%, rgba(255,255,255,.5) 0 16px, transparent 17px); }
+html:not([data-theme="light"]) .plump-sky { opacity: .12; }
+.plump-branch { position: absolute; left: -4%; right: 12%; bottom: 64px; height: 14px; border-radius: 10px; background: #8a5a35; border: 1.5px solid #3a2a2a; transform: rotate(-1.2deg); }
+.plump-branch::after { content: ''; position: absolute; right: 18%; top: -26px; width: 10px; height: 34px; border-radius: 6px; background: #8a5a35; border: 1.5px solid #3a2a2a; transform: rotate(38deg); }
+.plump-bird { position: absolute; left: 0; top: 0; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.plump-bird img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.plump-bird:focus-visible { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 50%; }
+.plump-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.plump-fx > * { position: absolute; pointer-events: none; }
+.plump-hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; font: 600 12px/1 var(--font); color: #3a2a2a; opacity: .65; transition: opacity .6s; white-space: nowrap; }
+.plump-hint.gone { opacity: 0; }
+.plump-say { font: 700 13px/1 var(--font); color: #3a2a2a; background: #fbf8f1; border: 1.5px solid #3a2a2a; border-radius: 999px; padding: 6px 11px; white-space: nowrap; transform: translateX(-50%); }
+.plump-say.big { font-size: 20px; font-weight: 800; letter-spacing: .04em; padding: 8px 14px; }
+.plump-toast { left: 50%; top: 14px; transform: translateX(-50%); font: 600 12px/1.3 var(--font); color: #fbf8f1; background: #3a2a2a; border-radius: 999px; padding: 7px 13px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.plump-note { font: 700 22px/1 system-ui, sans-serif; color: #6b4bd6; }
+.plump-chick { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; transform-origin: 50% 100%; -webkit-tap-highlight-color: transparent; }
+.plump-chick img { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+.plump-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.plump-btn { font: 600 13px/1 var(--font); color: var(--text-1); background: var(--bg-1); border: 1px solid var(--border); border-radius: 999px; padding: 11px 16px; cursor: pointer; min-height: 40px; }
+.plump-btn:hover { border-color: var(--border-hover); color: var(--text-bright); }
+.plump-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.plump-btn.small { padding: 7px 11px; min-height: 32px; font-size: 12px; }
+.plump-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plump-meter { display: flex; align-items: center; gap: 10px; margin-top: 14px; font: 600 12px/1 var(--font); color: var(--text-2); }
+.plump-meter-bar { flex: 1; height: 10px; border-radius: 6px; background: var(--bg-2); border: 1px solid var(--border); overflow: hidden; }
+.plump-meter-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f2b56b, #f27c95); transition: width .3s; }
+.plump-meter-word { min-width: 9.5em; text-align: right; color: var(--text-bright); }
+
+.plump-sheet { border: 1px solid var(--border); border-radius: 18px; background: var(--bg-1); padding: 18px 18px 14px; font-family: var(--font); }
+.sheet-head h2 { font: 800 20px/1.2 var(--font); color: var(--text-bright); margin: 0; text-transform: capitalize; }
+.sheet-title { margin: 4px 0 0; font: 600 12px/1.4 var(--font); color: var(--accent); letter-spacing: .03em; }
+.sheet-fact { font: 400 13px/1.55 var(--font); color: var(--text-2); margin: 12px 0 10px; }
+.sheet-points { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 600 12px/1 var(--font); color: var(--text-1); padding: 10px 0; border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); }
+.sheet-points span { margin-right: auto; }
+.sheet-points b { color: var(--accent); font-size: 14px; }
+.sheet-stats { display: grid; gap: 12px; margin-top: 12px; }
+.stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.stat-name { font: 700 12px/1 var(--font); letter-spacing: .08em; color: var(--text-bright); }
+.stat-name small { font-weight: 500; letter-spacing: 0; color: var(--text-3); margin-left: 6px; }
+.stat-ctl { display: flex; align-items: center; gap: 6px; }
+.stat-ctl button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-0); color: var(--text-bright); font: 700 16px/1 var(--font); cursor: pointer; touch-action: manipulation; }
+.stat-ctl button:disabled { opacity: .35; cursor: default; }
+.stat-val { min-width: 2ch; text-align: center; font: 800 15px/1 var(--font); color: var(--text-bright); }
+.stat input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; height: 26px; touch-action: pan-y; }
+.stat-flavour { grid-column: 1 / -1; margin: 0; font: 400 12px/1.45 var(--font); color: var(--text-2); min-height: 1.45em; }
+.sheet-eggs { font: 500 12px/1.4 var(--font); color: var(--text-3); margin: 14px 0 0; }
+.plump-foot { font: 400 12px/1.5 var(--font); color: var(--text-3); margin-top: 26px; }
+@media (max-width: 560px) {
+  .plump-page > * { width: calc(100% - 24px); }
+  .plump-stage { height: 340px; }
+  .plump-btn { padding: 10px 13px; font-size: 12px; }
+  .plump-meter-word { min-width: 7.5em; }
+}
