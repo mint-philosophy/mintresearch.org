@@ -165,7 +165,8 @@ export class MenuScene extends Phaser.Scene {
     this.refreshRunBonus = () => {
       const unlocked = this.stateManager.maxLevelUnlocked >= RUN_UNLOCK_LEVEL;
       bonusBtn.setBackgroundColor(unlocked ? '#ffdb81' : '#c9c4cb');
-      bonusHint.setText(unlocked ? 'Press R or click' : 'Unlocks at Level 10');
+      bonusHint.setText(!unlocked ? 'Unlocks at Level 10'
+        : this.stateManager.runCleared ? 'Cleared! Press R' : 'Press R or click');
       if (unlocked) bonusBtn.setInteractive({ useHandCursor: true });
       else bonusBtn.disableInteractive();
     };

@@ -10,6 +10,10 @@ export interface GameSaveData {
   totalPapersCollected: number;
   muted: boolean;
   invincibleMinty: boolean;
+  /** RUN! bonus cleared at least once: unlocks the wren companion and Outback Minty. */
+  runCleared: boolean;
+  /** Best full RUN! time in milliseconds (0 = none yet). */
+  runBestMs: number;
 }
 
 const DEFAULT_STATE: GameSaveData = {
@@ -18,6 +22,8 @@ const DEFAULT_STATE: GameSaveData = {
   totalPapersCollected: 0,
   muted: false,
   invincibleMinty: true,
+  runCleared: false,
+  runBestMs: 0,
 };
 
 export class GameStateManager {
@@ -49,6 +55,18 @@ export class GameStateManager {
   get totalPapersCollected(): number { return this.data.totalPapersCollected; }
   get muted(): boolean { return this.data.muted; }
   get invincibleMinty(): boolean { return this.data.invincibleMinty !== false; }
+
+  get runCleared(): boolean { return this.data.runCleared === true; }
+  get runBestMs(): number { return Number(this.data.runBestMs) || 0; }
+
+  /** Record a RUN! win; returns true when this run set a new best time. */
+  recordRunWin(ms: number): boolean {
+    this.data.runCleared = true;
+    const best = !this.runBestMs || ms < this.runBestMs;
+    if (best) this.data.runBestMs = Math.round(ms);
+    this.save();
+    return best;
+  }
 
   toggleInvincibleMinty(): boolean {
     this.data.invincibleMinty = !this.invincibleMinty;
