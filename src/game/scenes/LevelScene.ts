@@ -16,6 +16,7 @@ import { getLevelConfig, getTotalLevels } from '../levels/LevelRegistry';
 import { StateMachine } from '../systems/StateMachine';
 import { GameStateManager } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
+import { WrenCompanion } from '../systems/WrenCompanion';
 import { level1Track } from '../audio/tracks/level1';
 import { level2Track } from '../audio/tracks/level2';
 import { level3Track } from '../audio/tracks/level3';
@@ -160,6 +161,8 @@ export class LevelScene extends Phaser.Scene {
   private bridgeVelocityY: number = 0;
   private flightActive: boolean = false;
   private wrenUnlocked = false;
+  /** Carol the wren, earned by clearing the RUN! bonus. */
+  private wrenBuddy: WrenCompanion | null = null;
   private wrenFlying = false;
   private wrenCommand = '';
   private wrenCommandTime = -Infinity;
@@ -285,6 +288,13 @@ export class LevelScene extends Phaser.Scene {
     // Camera
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
     this.cameras.main.setBounds(0, 0, this.config.width, GAME_HEIGHT);
+    this.wrenBuddy = this.gsm.runCleared
+      ? new WrenCompanion(this, () => this.player?.active
+        ? { x: this.player.x, y: this.player.y - this.player.displayHeight / 2, facing: this.player.flipX ? -1 : 1 }
+        : null, () => this.wrenBuddyAdvice(), 110)
+      : null;
+    if (this.wrenBuddy) this.input.keyboard!.on('keydown-H', () => this.wrenBuddy?.ask());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.wrenBuddy = null; });
 
     // Collisions
     this.physics.add.collider(this.player, this.platforms);
@@ -429,6 +439,22 @@ export class LevelScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.fsm.update(delta);
+    this.wrenBuddy?.update(delta);
+  }
+
+  private wrenBuddyAdvice(): string {
+    if (this.wrenUnlocked) return 'You\'re a wren! Type F-L-Y to take off and F-A-L-L to land.';
+    if (this.playerHealth < this.maxPlayerHealth * 0.4) return 'You look hurt! Papers heal you, so grab a few.';
+    if (this.paperAmmo <= 0) return 'No paper to throw. Collect papers, then fire them with Z or X.';
+    if (this.boss && !this.bossDefeated) return 'Boss time! Keep moving and pelt it with paper from a safe distance.';
+    return Phaser.Utils.Array.GetRandom([
+      'Press jump again in mid-air for a double jump.',
+      'Every five papers you collect make your throws reach further.',
+      'Gold papers give your throws extra range.',
+      'Checkpoints save your place, so touch every one you pass.',
+      'Not every power-up is your friend. Some of them cause trouble!',
+      'Press Esc to pause if you need a breather.',
+    ]);
   }
 
   private getBaseMintyDisplaySize(): { width: number; height: number } {

@@ -43,6 +43,12 @@ To preview just the game locally, run
 `python3 -m http.server 8765 --bind 127.0.0.1 --directory public` from the repo
 root and open <http://127.0.0.1:8765/data-dash/>.
 
+The RUN! bonus (unlocked at level 10) is `src/game/scenes/RunBonusScene.ts`;
+its course is laid out in `src/game/scenes/run/runCourse.ts`. Clearing it
+unlocks Carol the wren (`src/game/systems/WrenCompanion.ts`) in every level.
+While RUN! is open, `window.MintRun.warp(x, y)` and `window.MintRun.info()`
+help with console checks.
+
 ## Shared site contracts
 
 The canonical primary-navigation hierarchy and renderer now live in
