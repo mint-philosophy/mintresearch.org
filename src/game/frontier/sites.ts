@@ -22,18 +22,18 @@ export const RESEARCH: Record<
 > = {
   delta: {
     place: 'Slop Delta',
-    machine: 'Public comment filter',
-    cargo: 'Roll of identical public comments',
-    cargoType: 'comment-roll',
+    machine: 'Manuscript sluice',
+    cargo: 'Bale of machine-written papers',
+    cargoType: 'manuscript-bale',
     species: 'reedskipper',
     name: 'Reedskipper',
     signs: ['Three-toed prints', 'Bent reed stems'],
     clues: [
-      'Three fine toes cross the same printed sentence forty times. The real prints head for the reeds.',
+      'Three fine toes cross the same abstract forty times. The bird has left for the reeds.',
       'The stems bend in pairs. Above them a reedskipper answers the water with two whistles and a chirrup.',
     ],
-    fix: 'The comment roll comes free. Water rinses the duplicate submissions off the mud.',
-    note: 'The mill counted a million comments in favor of draining the marsh. All used the same spelling mistake. Beneath the paper, three little toes had registered an objection.',
+    fix: 'The manuscript bale comes free. A side channel carries the paper pulp away from the nesting bed.',
+    note: 'The night shift printed a million manuscripts. The journal had two reviewers. Under the last wet abstract was an observation with three toes.',
     friend:
       'The reedskipper spreads its long toes over soft mud. Follow the prints in pairs to find ground that will hold.',
     beats: [0.65, 1.32, 1.68],

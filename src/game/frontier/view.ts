@@ -4,7 +4,10 @@ import type { FrontierWorld } from './world';
 import type { FrontierEntity, Vec3 } from './types';
 import { createMinty, poseMinty, createEntityModel, poseEntity } from './models';
 import { terrainChunk, makeWater, clearViewAt } from './landscape';
-import { makeDocket } from './paper-flow';
+import { makeEffluent } from './effluent';
+import { makePaperDrift } from './paper-flow';
+import { createMobView } from './mob-models';
+import { createReviewStation } from './review-station';
 
 const sky = 0xb5cfc1;
 const TAU = Math.PI * 2;
@@ -30,7 +33,12 @@ export class FrontierView {
   yaw = 0.33;
   private pitch = 0.31;
   private distance = 15.7;
-  private dockets = new Map<string, ReturnType<typeof makeDocket>>();
+  private liquid: ReturnType<typeof makeEffluent>;
+  private papers: ReturnType<typeof makePaperDrift>;
+  private mobView: ReturnType<typeof createMobView>;
+  private reviewStation: ReturnType<typeof createReviewStation>;
+  private clearSky = new T.Color(sky);
+  private floodSky = new T.Color('#ac9f8b');
   private aim = new T.Vector3();
   private tmp = new T.Vector3();
   private buffer = new Float32Array(17 * 3);
@@ -62,6 +70,11 @@ export class FrontierView {
     this.camera.fov = 49;
     this.buildHorizon();
     this.scene.add(this.hero, this.water.mesh, this.horizon, this.rope, this.selection);
+    this.liquid = makeEffluent(world);
+    this.papers = makePaperDrift(world, this.liquid);
+    this.scene.add(this.liquid.mesh, this.papers.group);
+    this.mobView = createMobView(this.scene);
+    this.reviewStation = createReviewStation(this.scene);
     this.ropeGeometry.setAttribute(
       'position',
       new T.BufferAttribute(this.buffer, 3).setUsage(T.DynamicDrawUsage)
@@ -172,8 +185,12 @@ export class FrontierView {
       new T.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2),
       this.camera
     );
-    const hits = this.ray.intersectObjects(Array.from(this.actors.values()), true);
+    const hits = this.ray.intersectObjects(
+      [...this.actors.values(), this.mobView.root, this.papers.group, ...this.reviewStation.targets],
+      true
+    );
     for (const hit of hits) {
+      if (hit.object.userData.paperIndex !== undefined) return 'paper:' + hit.object.userData.paperIndex;
       let n: T.Object3D | null = hit.object;
       while (n) {
         if (n.userData.entityId) return n.userData.entityId as string;
@@ -181,6 +198,9 @@ export class FrontierView {
       }
     }
     return undefined;
+  }
+  get nearestPaper() {
+    return this.papers.nearest;
   }
   project(pos: Vec3, offset = 0.6) {
     this.tmp.set(pos.x, pos.y + offset, pos.z).project(this.camera);
@@ -270,24 +290,15 @@ export class FrontierView {
       const lateral = Math.hypot(e.pos.x - p.x - s * dx, e.pos.z - p.z - s * dz);
       model.visible = !(s > 0.11 && s < 1.03 && lateral < (e.kind === 'anchor' ? 0.8 : 1.45));
     }
-    const liveDockets = new Set<string>();
-    for (const e of w.entities)
-      if (e.kind === 'landmark' && e.district === 'delta' && e.siteId) {
-        liveDockets.add(e.id);
-        let flow = this.dockets.get(e.id);
-        if (!flow) {
-          flow = makeDocket(e, w);
-          this.dockets.set(e.id, flow);
-          this.scene.add(flow.mesh);
-        }
-        flow.draw(time, dt, e.state === 'repaired');
-      }
-    for (const [id, d] of this.dockets)
-      if (!liveDockets.has(id)) {
-        this.scene.remove(d.mesh);
-        d.dispose();
-        this.dockets.delete(id);
-      }
+    this.liquid.update(time);
+    this.papers.update(time);
+    this.mobView.update(w.mobs.actors, time);
+    this.reviewStation.update(w, dt, time);
+    const pressure = w.surge.phase === 'warning' ? w.surge.strength * 0.45 : w.surge.strength;
+    const fog = this.scene.fog as T.FogExp2;
+    fog.color.copy(this.clearSky).lerp(this.floodSky, pressure * 0.77);
+    fog.density = 0.0135 + pressure * 0.003;
+    this.sun.intensity = 2.35 - pressure * 0.42;
     this.sun.position.set(p.x - 17, p.y + 30, p.z + 14);
     this.sun.target.position.set(p.x, p.y, p.z);
     this.horizon.position.set(p.x, 0, p.z);
@@ -329,10 +340,11 @@ export class FrontierView {
   }
   dispose() {
     this.disposed = true;
-    for (const d of this.dockets.values()) {
-      this.scene.remove(d.mesh);
-      d.dispose();
-    }
+    this.scene.remove(this.liquid.mesh, this.papers.group);
+    this.liquid.dispose();
+    this.papers.dispose();
+    this.mobView.dispose();
+    this.reviewStation.dispose();
     for (const chunk of this.chunks.values()) chunk.userData.dispose();
     const geometries = new Set<T.BufferGeometry>(),
       materials = new Set<T.Material>();

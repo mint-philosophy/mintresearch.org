@@ -1,10 +1,11 @@
 import { FrontierWorld, WATER_LEVEL } from './world';
 import type { FrontierInput } from './types';
 import { FrontierView } from './view';
+import { notebookObjective, phaseName, plotSurge, printCredits, showManuscript } from './surge-hud';
+import { makeFloodSound } from './flood-sound';
 import sheet from './expedition.css';
 
 const sources = [
-  ['The public-comment flood', '2026-08-29/ai-generated-comments-could-flood-rulemaking-without-improvi'],
   ['An IPO and the founder votes', '2026-11-19/anthropic-raises-81-3-billion-in-ipo-as-founders-retain-61-3'],
   [
     'The trillion-dollar cost of compute',
@@ -29,9 +30,15 @@ const layout = `
  <div class="fr-shade"></div><header class="fr-title"><small>Data Dash · The Sloplands</small><h1></h1></header>
  <div class="fr-nav"><span class="fr-dial"></span><span class="fr-bearing"></span></div>
  <nav class="fr-tools" aria-label="Expedition"><button data-action="map">Map</button><button data-action="journal">Journal</button><button data-action="menu" aria-label="Pause and options">☰</button></nav>
+ <aside class="fr-flood" aria-label="Flood and dispatch">
+   <div class="fr-tide"><strong></strong><time></time></div><div class="fr-order"></div>
+   <div class="fr-ink"><span>Ink</span><meter min="0" max="1" value="0" aria-label="Ink saturation"></meter><small></small></div>
+   <div class="fr-protection" hidden></div>
+ </aside>
+ <button class="fr-radar" data-action="map" aria-label="Open the flood map"><canvas width="128" height="128"></canvas></button>
  <div class="fr-target" hidden></div>
  <div class="fr-keys"><kbd>WASD</kbd> move · <kbd>Space</kbd> jump<br><kbd>F</kbd> grapple · <kbd>R</kbd> reel in<br>Drag to orbit · <kbd>M</kbd> map</div>
- <div class="fr-bar"><button data-action="interact"></button> <button data-action="grapple" class="fr-hook"></button><p class="fr-hint"></p><p class="fr-message" role="status"></p></div>
+ <div class="fr-bar"><p class="fr-mob-cue" role="status" hidden></p><button data-action="interact"></button> <button data-action="grapple" class="fr-hook"></button><p class="fr-hint"></p><p class="fr-message" role="status"></p></div>
  <div class="fr-touch"><div class="fr-pad" aria-label="Move Minty"><span></span></div><div class="actions"><button data-action="jump">Jump</button><button data-action="grapple">Line</button><button data-action="reel">Reel in</button><button data-action="interact">Inspect</button></div></div>
  <section class="fr-call" aria-label="Learn the creature’s call" hidden><h2></h2><div class="fr-beats"></div><button data-action="callTap">Answer beat · E</button> <button data-action="replay">Replay</button></section>
  <section class="fr-sheet" aria-label="Field journal and options" hidden><header><h2></h2><button data-action="close-panel">Back to Minty</button></header><div class="fr-tabs"><button data-action="map">Map</button><button data-action="journal">Field notes</button><button data-action="menu">Options</button></div><div class="fr-content"></div></section>`;
@@ -77,6 +84,7 @@ export function startExpedition(onExit: () => void) {
     open = '',
     waypoint = '',
     tone: AudioContext | undefined;
+  let currentSound: ReturnType<typeof makeFloodSound> | undefined;
   let muted = false;
   try {
     muted = localStorage.getItem('mint-frontier-muted') === '1';
@@ -88,14 +96,23 @@ export function startExpedition(onExit: () => void) {
     lastNote = '',
     lastMode = '',
     lastBeat = -1;
+  let sampleIndex = 0,
+    lastRadar = -1,
+    priorPhase = '',
+    previousWarning = '',
+    lastInkTone = -10;
+  let previouslyProtected = false;
+  const radar = named<HTMLCanvasElement>('.fr-radar canvas').getContext('2d')!;
+  const meter = named<HTMLMeterElement>('.fr-ink meter');
+  const floodDisplay = named('.fr-flood');
   const observer = new ResizeObserver(() => view.resize());
   observer.observe(canvas);
-  const pulse = (hz: number, duration = 0.13) => {
+  const pulse = (hz: number, duration = 0.13, delay = 0, timbre: OscillatorType = 'sine') => {
     if (muted || !tone || tone.state !== 'running') return;
-    const now = tone.currentTime,
+    const now = tone.currentTime + delay,
       o = tone.createOscillator(),
       g = tone.createGain();
-    o.type = 'sine';
+    o.type = timbre;
     o.frequency.setValueAtTime(hz, now);
     o.frequency.exponentialRampToValueAtTime(hz * 1.11, now + duration * 0.28);
     g.gain.setValueAtTime(0.0001, now);
@@ -107,14 +124,14 @@ export function startExpedition(onExit: () => void) {
   };
   function wakeAudio() {
     try {
-      if (!tone) tone = new AudioContext();
+      if (!tone) {
+        tone = new AudioContext();
+        currentSound = makeFloodSound(tone);
+      }
       if (tone.state === 'suspended') void tone.resume().catch(() => {});
     } catch {}
   }
-  const currentMark = () =>
-    world.waypoints.find((w) => w.id === waypoint) ||
-    world.waypoints.find((w) => w.district && !w.repaired) ||
-    world.waypoints[0];
+  const currentMark = () => world.waypoints.find((w) => w.id === waypoint) || notebookObjective(world);
   function renderMap() {
     const c = document.createElement('canvas');
     c.className = 'fr-map';
@@ -123,7 +140,14 @@ export function startExpedition(onExit: () => void) {
     c.setAttribute('aria-label', 'Topographic map with Minty and nearby field sites');
     content.append(c);
     const ctx = c.getContext('2d')!,
-      scale = 3.5,
+      scale = Math.min(
+        3.5,
+        92 /
+          Math.max(
+            15,
+            Math.hypot(world.surge.target.x - world.player.x, world.surge.target.z - world.player.z)
+          )
+      ),
       p = world.player;
     const hues: Record<string, number[]> = {
       delta: [137, 161, 130],
@@ -168,6 +192,7 @@ export function startExpedition(onExit: () => void) {
         ctx.strokeStyle = '#f9f0d0';
       }
     }
+    plotSurge(ctx, world, scale, false);
     ctx.fillStyle = '#fff1b1';
     ctx.strokeStyle = '#303e37';
     ctx.lineWidth = 2;
@@ -180,6 +205,9 @@ export function startExpedition(onExit: () => void) {
     const list = document.createElement('div');
     list.className = 'fr-map-list';
     content.append(list);
+    const route = put(list, 'button', 'Track the flood route');
+    route.dataset.waypoint = 'surge-live';
+    route.setAttribute('aria-pressed', String(!waypoint || waypoint === 'surge-live'));
     for (const m of [...world.waypoints].sort(
       (a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)
     )) {
@@ -198,6 +226,7 @@ export function startExpedition(onExit: () => void) {
   }
   function showPanel(kind: string) {
     open = kind;
+    if (kind) currentSound?.mix(0);
     held.clear();
     joy = { x: 0, z: 0 };
     for (const key of Object.keys(edges)) delete edges[key as keyof FrontierInput];
@@ -213,20 +242,31 @@ export function startExpedition(onExit: () => void) {
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.action === kind)));
     replace(
       named('.fr-sheet h2'),
-      kind === 'map' ? 'Field map' : kind === 'journal' ? 'Field journal' : 'Expedition paused'
+      kind === 'map'
+        ? 'Flood map'
+        : kind === 'journal'
+          ? 'Field journal'
+          : kind === 'sample'
+            ? 'Manuscript from the current'
+            : 'Expedition paused'
     );
     if (kind === 'map') renderMap();
+    else if (kind === 'sample') showManuscript(content, sampleIndex);
     else if (kind === 'journal') {
-      if (!world.journal.length)
+      put(content, 'h3', 'The review desk');
+      if (!world.surge.archived)
         put(
           content,
           'p',
-          'The first page is blank. Follow tracks, fix a habitat and learn its resident’s call.'
+          'Follow Detector Fox to a field observation. Get the notebook back to its author and file the signed paper before the desk floods.'
         );
+      const sample = put(content, 'button', 'Read a paper from the flood');
+      sample.dataset.sample = String(view.nearestPaper);
       for (const note of world.journal) {
         put(content, 'h3', note.title);
         put(content, 'p', note.text);
       }
+      printCredits(content);
       const refs = document.createElement('details');
       put(refs, 'summary', 'From the 2026 YinAI archive');
       content.append(refs);
@@ -248,7 +288,11 @@ export function startExpedition(onExit: () => void) {
         'p',
         'WASD or arrows move. Space jumps. F casts or releases the line. Hold R to reel in and T to pay out. E investigates, works machinery or answers a creature. Drag to turn the camera, or use Q and C. Scroll to zoom.'
       );
-      put(content, 'p', 'Your location, friendships and changes to the landscape are saved in this browser.');
+      put(
+        content,
+        'p',
+        'The amber ring is the flood front. The dashed green circle marks the next dry reading room. Your notebook and dispatch progress save in this browser.'
+      );
       const sound = put(content, 'button', muted ? 'Sound off' : 'Sound on');
       sound.dataset.action = 'sound';
       const leave = put(content, 'button', 'Save and return to Data Dash');
@@ -264,6 +308,7 @@ export function startExpedition(onExit: () => void) {
     cancelAnimationFrame(frame);
     observer.disconnect();
     life.abort();
+    currentSound?.close();
     void tone?.close().catch(() => {});
     view.dispose();
     dialog.close();
@@ -273,6 +318,11 @@ export function startExpedition(onExit: () => void) {
   }
   function use(action: string) {
     wakeAudio();
+    if (action === 'sample') {
+      sampleIndex = view.nearestPaper;
+      showPanel('sample');
+      return;
+    }
     if (action === 'map' || action === 'journal' || action === 'menu') {
       showPanel(open === action ? '' : action);
       return;
@@ -305,6 +355,11 @@ export function startExpedition(onExit: () => void) {
     'click',
     (ev) => {
       const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (btn?.dataset.sample !== undefined) {
+        sampleIndex = Number(btn.dataset.sample);
+        showPanel('sample');
+        return;
+      }
       if (btn?.dataset.waypoint) {
         waypoint = btn.dataset.waypoint;
         showPanel('');
@@ -320,6 +375,7 @@ export function startExpedition(onExit: () => void) {
     Space: 'jump',
     KeyJ: 'journal',
     KeyM: 'map',
+    KeyV: 'sample',
     Escape: 'menu',
   };
   document.addEventListener(
@@ -346,6 +402,7 @@ export function startExpedition(onExit: () => void) {
       )
         return;
       if (open && ev.code === 'Space' && ev.target instanceof HTMLButtonElement) return;
+      if (!tone) wakeAudio();
       ev.preventDefault();
       ev.stopPropagation();
       held.add(ev.code);
@@ -419,6 +476,16 @@ export function startExpedition(onExit: () => void) {
     (e) => {
       if (drag && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7) {
         pointer = view.pick(e.clientX, e.clientY);
+        if (pointer?.startsWith('paper:')) {
+          sampleIndex = Number(pointer.slice(6));
+          showPanel('sample');
+          drag = null;
+          return;
+        }
+        if (pointer?.startsWith('mob:')) {
+          edges.actionTargetId = pointer;
+          use('interact');
+        } else if (pointer?.startsWith('surge:')) use('interact');
         const entity = world.entities.find((s) => s.id === pointer);
         if (entity) use(entity.kind === 'anchor' || entity.kind === 'cargo' ? 'grapple' : 'interact');
       }
@@ -529,7 +596,93 @@ export function startExpedition(onExit: () => void) {
     }
   }
   function drawHud() {
-    replace(named('.fr-title h1'), world.regionName);
+    const surge = world.surge;
+    const district =
+      surge.near === 'desk'
+        ? surge.target.name
+        : surge.near === 'dispatch'
+          ? surge.origin.name
+          : world.regionName;
+    replace(named('.fr-title h1'), district);
+    const ebb = surge.phase === 'ebb';
+    const clock = Math.ceil(surge.remaining);
+    const phaseLabel = world.call ? 'Taking a field call' : phaseName[surge.phase];
+    replace(named('.fr-tide strong'), phaseLabel);
+    replace(
+      named('.fr-tide time'),
+      ebb ? surge.archived + ' filed' : Math.floor(clock / 60) + ':' + String(clock % 60).padStart(2, '0')
+    );
+    const assignment = surge.awaitingDispatch
+      ? surge.state.outcome === 'spilled'
+        ? 'Notebook washed ashore. Retry at ' + surge.origin.name + '.'
+        : surge.state.outcome === 'filed'
+          ? 'Paper filed. The desk has another dispatch.'
+          : 'The survey window closed. Retry at ' + surge.origin.name + '.'
+      : !surge.notebook.verified
+        ? 'Follow Detector Fox to the ' + surge.source.name.toLowerCase() + '.'
+        : surge.notebook.written
+          ? 'File the signed paper at the desk.'
+          : surge.notebook.writing > 0
+            ? 'The author is writing up the observation.'
+            : 'Get the notebook to ' + surge.target.name + '.';
+    replace(named('.fr-order'), assignment);
+    meter.value = surge.ink;
+    replace(named('.fr-ink small'), Math.round(surge.ink * 100) + '%');
+    if (floodDisplay.dataset.phase !== surge.phase) floodDisplay.dataset.phase = surge.phase;
+    const danger = surge.ink > 0.15 ? 'soaked' : surge.phase === 'crest' ? 'crest' : surge.phase;
+    if (dialog.dataset.water !== danger) dialog.dataset.water = danger;
+    const protectedBySong = world.chorus > 0;
+    const protection = named('.fr-protection');
+    protection.hidden = !protectedBySong;
+    if (protectedBySong) replace(protection, '♫ Chorus cover · ' + Math.ceil(world.chorus) + 's');
+    if (protectedBySong && !previouslyProtected) {
+      pulse(392, 0.14);
+      pulse(494, 0.16, 0.13);
+      pulse(587, 0.29, 0.3);
+    }
+    previouslyProtected = protectedBySong;
+    if (world.time - lastRadar > 0.17 || lastRadar < 0) {
+      const span = Math.max(
+        21,
+        Math.min(
+          95,
+          surge.circle.radius * 0.82 +
+            Math.hypot(surge.circle.x - world.player.x, surge.circle.z - world.player.z)
+        )
+      );
+      plotSurge(radar, world, radar.canvas.width / (2 * span), true);
+      lastRadar = world.time;
+      const front =
+        Math.hypot(world.player.x - surge.circle.x, world.player.z - surge.circle.z) - surge.circle.radius;
+      const inBasin =
+        Math.hypot(world.player.x - surge.basin.x, world.player.z - surge.basin.z) < surge.basin.radius + 10;
+      const level = inBasin ? surge.strength * Math.min(1, Math.max(0.035, (front + 10) / 12)) : 0;
+      currentSound?.mix(muted || !!world.call ? 0 : level);
+    }
+    if (priorPhase !== surge.phase) {
+      if (priorPhase && !world.call) {
+        if (surge.phase === 'closing' || surge.phase === 'crest') {
+          pulse(174, 0.31, 0, 'triangle');
+          pulse(196, 0.33, 0.38, 'triangle');
+        } else if (ebb) {
+          pulse(330, 0.16);
+          pulse(440, 0.29, 0.17);
+        }
+      }
+      priorPhase = surge.phase;
+    }
+    if (!world.call && surge.ink > 0.6 && world.time - lastInkTone > 2.2) {
+      pulse(125, 0.14, 0, 'triangle');
+      lastInkTone = world.time;
+    }
+    const cue = named('.fr-mob-cue'),
+      warning = world.call ? '' : world.mobs.warning;
+    cue.hidden = !warning;
+    if (warning) {
+      replace(cue, warning);
+      if (warning !== previousWarning) pulse(144, 0.22, 0, 'triangle');
+    }
+    previousWarning = warning;
     const mark = currentMark(),
       p = world.player;
     const angle = mark ? Math.atan2(mark.x - p.x, -(mark.z - p.z)) + view.yaw : 0;
@@ -551,17 +704,30 @@ export function startExpedition(onExit: () => void) {
     hook.hidden = (!world.target && !world.rope) || !!world.call;
     if (!hook.hidden)
       replace(hook, world.rope ? 'F · Release line' : 'F · Hook ' + world.target!.label.toLowerCase());
-    replace(named('.fr-hint'), world.hint);
+    const idleTracking = world.hint === 'Examine the animal sign beside the path.';
+    const hint =
+      !ebb && idleTracking ? 'The green circle stays dry. Tap a drifting page to read it.' : world.hint;
+    replace(named('.fr-hint'), world.call || !surge.action ? hint : '');
     replace(named('.fr-message'), world.message);
-    const label = named('.fr-target'),
-      e = world.focus || world.target;
-    label.hidden = !e || !!world.call || !!open;
-    if (e && !label.hidden) {
-      const pos = view.project(e.pos, e.kind === 'anchor' ? 0.55 : e.kind === 'landmark' ? 2.1 : 1.1);
+    const label = named('.fr-target');
+    const fieldTarget =
+      surge.near === 'source'
+        ? surge.source
+        : surge.near === 'desk'
+          ? surge.target
+          : surge.near === 'dispatch'
+            ? surge.origin
+            : undefined;
+    const e = world.mobFocus || world.focus || world.target;
+    const targetPos = fieldTarget || e?.pos;
+    label.hidden = !targetPos || !!world.call || !!open;
+    if (targetPos && !label.hidden) {
+      const lift = fieldTarget ? 1.7 : e?.kind === 'anchor' ? 0.55 : e?.kind === 'landmark' ? 2.1 : 1.15;
+      const pos = view.project(targetPos, lift);
       label.hidden = !pos.visible;
       label.style.left = pos.x + '%';
       label.style.top = pos.y + '%';
-      replace(label, e.label);
+      replace(label, fieldTarget?.name || e?.label || '');
     }
     const note = world.journal.map((e) => e.id).join('|');
     if (lastNote !== note) {
