@@ -1,8 +1,10 @@
-import { FrontierWorld, WATER_LEVEL } from './world';
+import { FrontierWorld } from './world';
 import type { FrontierInput } from './types';
 import { FrontierView } from './view';
 import { notebookObjective, phaseName, plotSurge, printCredits, showManuscript } from './surge-hud';
 import { makeFloodSound } from './flood-sound';
+import { addRidgeProfile, drawRelief, ridgePoints } from './relief-map';
+import { ridgeNamesFor } from './ridge-route';
 import sheet from './expedition.css';
 
 const sources = [
@@ -32,6 +34,7 @@ const layout = `
  <nav class="fr-tools" aria-label="Expedition"><button data-action="map">Map</button><button data-action="journal">Journal</button><button data-action="menu" aria-label="Pause and options">☰</button></nav>
  <aside class="fr-flood" aria-label="Flood and dispatch">
    <div class="fr-tide"><strong></strong><time></time></div><div class="fr-order"></div>
+   <div class="fr-levels" aria-label="Survey elevations in metres"><span>Minty <b></b></span><span>Slop <b></b></span><span>Crest <b></b></span></div>
    <div class="fr-ink"><span>Ink</span><meter min="0" max="1" value="0" aria-label="Ink saturation"></meter><small></small></div>
    <div class="fr-protection" hidden></div>
  </aside>
@@ -131,12 +134,24 @@ export function startExpedition(onExit: () => void) {
       if (tone.state === 'suspended') void tone.resume().catch(() => {});
     } catch {}
   }
-  const currentMark = () => world.waypoints.find((w) => w.id === waypoint) || notebookObjective(world);
+  const currentMark = () => {
+    for (const key of ridgePoints) {
+      if (waypoint === 'ridge-' + key)
+        return {
+          ...world.surge.highGround[key],
+          id: waypoint,
+          label: ridgeNamesFor(world.surge.highGround)[key],
+        };
+    }
+    return world.waypoints.find((w) => w.id === waypoint) || notebookObjective(world);
+  };
+  const altitudes = named('.fr-levels').querySelectorAll('b');
   function renderMap() {
     const c = document.createElement('canvas');
     c.className = 'fr-map';
     c.width = 560;
     c.height = 235;
+    c.setAttribute('role', 'img');
     c.setAttribute('aria-label', 'Topographic map with Minty and nearby field sites');
     content.append(c);
     const ctx = c.getContext('2d')!,
@@ -145,28 +160,15 @@ export function startExpedition(onExit: () => void) {
         92 /
           Math.max(
             15,
-            Math.hypot(world.surge.target.x - world.player.x, world.surge.target.z - world.player.z)
+            ...[
+              world.surge.target,
+              world.surge.source,
+              ...ridgePoints.map((k) => world.surge.highGround[k]),
+            ].map((v) => Math.hypot(v.x - world.player.x, v.z - world.player.z))
           )
       ),
       p = world.player;
-    const hues: Record<string, number[]> = {
-      delta: [137, 161, 130],
-      canopy: [149, 170, 126],
-      uplands: [185, 170, 122],
-      compute: [153, 164, 151],
-      exchange: [191, 167, 124],
-      station: [199, 181, 137],
-    };
-    for (let v = 0; v < c.height; v += 3)
-      for (let u = 0; u < c.width; u += 3) {
-        const x = p.x + (u - c.width / 2) / scale,
-          z = p.z + (v - c.height / 2) / scale,
-          h = world.heightAt(x, z);
-        const col = h < WATER_LEVEL ? [85, 144, 151] : hues[world.biomeAt(x, z)],
-          shade = h >= WATER_LEVEL && Math.abs(h % 1) < 0.12 ? -21 : 0;
-        ctx.fillStyle = 'rgb(' + col.map((n) => Math.round(n + shade)).join(',') + ')';
-        ctx.fillRect(u, v, 3, 3);
-      }
+    drawRelief(ctx, world, scale, false);
     ctx.strokeStyle = '#f9f0d0';
     ctx.lineWidth = 1;
     ctx.font = 'bold 12px sans-serif';
@@ -202,6 +204,17 @@ export function startExpedition(onExit: () => void) {
     ctx.stroke();
     ctx.fillStyle = '#314737';
     ctx.fillText('N ↑', 11, 13);
+    addRidgeProfile(content, world);
+    const ridgeNames = ridgeNamesFor(world.surge.highGround);
+    const ridgeList = put(content, 'div', '');
+    ridgeList.className = 'fr-ridge-bearings';
+    for (const key of ridgePoints) {
+      const spot = world.surge.highGround[key];
+      const pin = put(ridgeList, 'button', ridgeNames[key]);
+      pin.dataset.waypoint = 'ridge-' + key;
+      pin.setAttribute('aria-pressed', String(waypoint === pin.dataset.waypoint));
+      put(pin, 'small', spot.y.toFixed(1) + ' m');
+    }
     const list = document.createElement('div');
     list.className = 'fr-map-list';
     content.append(list);
@@ -221,7 +234,7 @@ export function startExpedition(onExit: () => void) {
       world.visitedCount +
         ' map ' +
         (world.visitedCount === 1 ? 'sector' : 'sectors') +
-        ' explored. Select a landmark to set your bearing.'
+        ' explored. The contours are 2 m apart. Brown marks flooded ground.'
     );
   }
   function showPanel(kind: string) {
@@ -258,8 +271,10 @@ export function startExpedition(onExit: () => void) {
         put(
           content,
           'p',
-          'Follow Detector Fox to a field observation. Get the notebook back to its author and file the signed paper before the desk floods.'
+          'Follow Detector Fox to a field observation. Carry the notebook to its author on higher ground. If the pass goes under, watch for the brass rescue ring.'
         );
+      if (world.surge.survivals)
+        put(content, 'p', 'Crests weathered on high ground · ' + world.surge.survivals);
       const sample = put(content, 'button', 'Read a paper from the flood');
       sample.dataset.sample = String(view.nearestPaper);
       for (const note of world.journal) {
@@ -291,7 +306,7 @@ export function startExpedition(onExit: () => void) {
       put(
         content,
         'p',
-        'The amber ring is the flood front. The dashed green circle marks the next dry reading room. Your notebook and dispatch progress save in this browser.'
+        'Brown on the map is floodwater. Each contour rises two metres. Compare the ridge profile with the forecast crest before choosing where to climb. Your field journal saves in this browser.'
       );
       const sound = put(content, 'button', muted ? 'Sound off' : 'Sound on');
       sound.dataset.action = 'sound';
@@ -597,12 +612,22 @@ export function startExpedition(onExit: () => void) {
   }
   function drawHud() {
     const surge = world.surge;
-    const district =
-      surge.near === 'desk'
+    const relief = surge.highGround,
+      feet = world.player;
+    const ridgeNames = ridgeNamesFor(relief);
+    const onHeight = (spot: typeof relief.knoll) =>
+      Math.hypot(spot.x - feet.x, spot.z - feet.z) < 3.6 && feet.y > spot.y - 1.35;
+    const onKnoll = onHeight(relief.knoll),
+      onRidge = onHeight(relief.summit);
+    const district = onKnoll
+      ? ridgeNames.knoll
+      : surge.near === 'desk'
         ? surge.target.name
         : surge.near === 'dispatch'
           ? surge.origin.name
-          : world.regionName;
+          : onRidge
+            ? ridgeNames.summit
+            : world.regionName;
     replace(named('.fr-title h1'), district);
     const ebb = surge.phase === 'ebb';
     const clock = Math.ceil(surge.remaining);
@@ -612,19 +637,33 @@ export function startExpedition(onExit: () => void) {
       named('.fr-tide time'),
       ebb ? surge.archived + ' filed' : Math.floor(clock / 60) + ':' + String(clock % 60).padStart(2, '0')
     );
-    const assignment = surge.awaitingDispatch
+    let assignment = surge.awaitingDispatch
       ? surge.state.outcome === 'spilled'
         ? 'Notebook washed ashore. Retry at ' + surge.origin.name + '.'
         : surge.state.outcome === 'filed'
           ? 'Paper filed. The desk has another dispatch.'
-          : 'The survey window closed. Retry at ' + surge.origin.name + '.'
+          : surge.state.outcome === 'sheltered'
+            ? 'You stayed above the crest. A fresh notebook waits at ' + surge.origin.name + '.'
+            : 'The survey window closed. Retry at ' + surge.origin.name + '.'
       : !surge.notebook.verified
         ? 'Follow Detector Fox to the ' + surge.source.name.toLowerCase() + '.'
         : surge.notebook.written
           ? 'File the signed paper at the desk.'
           : surge.notebook.writing > 0
             ? 'The author is writing up the observation.'
-            : 'Get the notebook to ' + surge.target.name + '.';
+            : 'Carry the notebook uphill to ' + surge.target.name + '.';
+    if (!ebb && onKnoll) {
+      if (surge.floodHeightAt(relief.saddle.x, relief.saddle.z) > relief.saddle.y + 0.1) {
+        assignment =
+          surge.floodHeightAt(relief.knoll.x, relief.knoll.z) > relief.knoll.y - 0.35
+            ? 'Water at your feet. Hook the ' + ridgeNames.ring + '.'
+            : 'The saddle is under. The rescue ring reaches the ridge.';
+      } else {
+        assignment = 'The track dips before the taller ridge. The saddle is still open.';
+      }
+    } else if (!ebb && onRidge && !surge.notebook.verified) {
+      assignment = 'Above the predicted crest. You can wait here for the flood to pass.';
+    }
     replace(named('.fr-order'), assignment);
     meter.value = surge.ink;
     replace(named('.fr-ink small'), Math.round(surge.ink * 100) + '%');
@@ -642,21 +681,20 @@ export function startExpedition(onExit: () => void) {
     }
     previouslyProtected = protectedBySong;
     if (world.time - lastRadar > 0.17 || lastRadar < 0) {
-      const span = Math.max(
-        21,
-        Math.min(
-          95,
-          surge.circle.radius * 0.82 +
-            Math.hypot(surge.circle.x - world.player.x, surge.circle.z - world.player.z)
-        )
+      const span = Math.min(
+        96,
+        Math.max(24, Math.ceil(Math.hypot(feet.x - relief.saddle.x, feet.z - relief.saddle.z) / 12) * 12 + 12)
       );
       plotSurge(radar, world, radar.canvas.width / (2 * span), true);
       lastRadar = world.time;
-      const front =
-        Math.hypot(world.player.x - surge.circle.x, world.player.z - surge.circle.z) - surge.circle.radius;
       const inBasin =
         Math.hypot(world.player.x - surge.basin.x, world.player.z - surge.basin.z) < surge.basin.radius + 10;
-      const level = inBasin ? surge.strength * Math.min(1, Math.max(0.035, (front + 10) / 12)) : 0;
+      const local = surge.floodHeightAt(feet.x, feet.z);
+      const live = inBasin && surge.strength > 0.02 && local > -22;
+      replace(altitudes[0], feet.y.toFixed(1) + ' m');
+      replace(altitudes[1], live ? local.toFixed(1) + ' m' : '—');
+      replace(altitudes[2], surge.crestLevel.toFixed(1) + ' m');
+      const level = live ? surge.strength * Math.min(1, Math.max(0.04, (local - feet.y + 5) / 6)) : 0;
       currentSound?.mix(muted || !!world.call ? 0 : level);
     }
     if (priorPhase !== surge.phase) {
@@ -704,10 +742,14 @@ export function startExpedition(onExit: () => void) {
     hook.hidden = (!world.target && !world.rope) || !!world.call;
     if (!hook.hidden)
       replace(hook, world.rope ? 'F · Release line' : 'F · Hook ' + world.target!.label.toLowerCase());
-    const idleTracking = world.hint === 'Examine the animal sign beside the path.';
+    const baseHint = world.hint;
+    const idleTracking = baseHint === 'Examine the animal sign beside the path.';
     const hint =
-      !ebb && idleTracking ? 'The green circle stays dry. Tap a drifting page to read it.' : world.hint;
-    replace(named('.fr-hint'), world.call || !surge.action ? hint : '');
+      !ebb && idleTracking
+        ? 'Compare the two summits on the flood map. Tap a drifting page to read it.'
+        : baseHint;
+    const showHint = world.call || (!surge.action && (!onKnoll || world.rope || ebb));
+    replace(named('.fr-hint'), showHint ? hint : '');
     replace(named('.fr-message'), world.message);
     const label = named('.fr-target');
     const fieldTarget =

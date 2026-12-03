@@ -1,72 +1,73 @@
 import * as T from 'three';
 import { CHUNK_SIZE, WATER_LEVEL } from './terrain';
+import { FLOOD_STAGE_GLSL } from './surge';
 import type { FrontierWorld } from './world';
 import type { FrontierEntity } from './types';
 
-// The terrain mesh and the effluent share their triangle spacing. The crest can climb the banks
-// without sheets intersecting the bank or a sheet of water showing through an uphill refuge.
+// Exact terrain triangles let the waterline trace the actual islands and passes.
 const cells = 88;
 const pitch = CHUNK_SIZE / 16;
 const common = `
 uniform float clock;
+uniform float tide;
+uniform float stage;
 uniform vec3 eye;
 uniform vec3 basin;
-uniform float tide;
 uniform vec4 channel;
 uniform float press;
+varying vec2 field;
+varying float depth;
+varying float column;
 float wave(vec2 p) {
   return .46*sin(p.x*.61+p.y*.34-clock*1.05)+.33*sin(p.y*.91-clock*.78)+.21*sin(p.x*1.62+p.y*.73+clock*.62);
 }
-float boundary(vec2 p) {
-  return length(p-eye.xy)-eye.z + wave(p)*.57;
-}
-float outfall(vec2 p) {
+float streamAt(vec2 p) {
   vec2 axis=channel.zw-channel.xy;
   float t=clamp(dot(p-channel.xy,axis)/max(.001,dot(axis,axis)),0.,1.);
   float d=length(p-mix(channel.xy,channel.zw,t));
   return (1.-smoothstep(.32,.45+t*1.35,d))*press;
 }
-float wetness(vec2 p) {
-  float catchment=1.-smoothstep(basin.z,basin.z+15.,length(p-basin.xy));
-  return max(tide*catchment*smoothstep(-.28,1.7,boundary(p)),outfall(p));
-}
-float surfaceLift(vec2 p) {
-  float w=wetness(p), lip=exp(-abs(boundary(p)-.92)*.72)*tide;
-  return .035+w*(.32+.12*wave(p))+lip*.53;
-}
 `;
 const vertex =
-  `
-varying vec2 field;
-varying float depth;
-` +
   common +
+  FLOOD_STAGE_GLSL +
   `
 void main() {
   vec3 p=position;
   field=p.xz;
-  p.y+=surfaceLift(field);
+  float level=surgeFloodStage(field,stage,eye,basin);
+  column=level-p.y;
+  float w=wave(field);
+  #ifdef BANK
+    p.y=max(p.y,${WATER_LEVEL + 0.035})+.025+streamAt(field)*(.16+.035*w);
+  #else
+    p.y=max(level+.03+w*.065*clamp(column+.18,0.,1.),${WATER_LEVEL + 0.04});
+  #endif
   vec4 mv=viewMatrix*vec4(p,1.);
   depth=-mv.z;
   gl_Position=projectionMatrix*mv;
 }`;
 const fragment =
-  `
-varying vec2 field;
-varying float depth;
-uniform vec3 mist;
-uniform vec4 wake;
-` +
   common +
   `
+uniform vec3 mist;
+uniform vec4 wake;
+uniform float feetUnder;
 float random2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545);}
 float noise2(vec2 p){
   vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(random2(i),random2(i+vec2(1,0)),f.x),mix(random2(i+vec2(0,1)),random2(i+1.),f.x),f.y);
 }
 void main() {
-  float wet=wetness(field);
-  if(wet<.045) discard;
+  float stream=0.;
+  #ifdef BANK
+    stream=streamAt(field);
+    // A thin band of pulp catches on the ground just above the water.
+    float shoreMark=(1.-smoothstep(.015,.16,abs(column+.06)))*tide;
+    if(stream<.04 && shoreMark<.11) discard;
+  #else
+    if(tide<.01 || column<-.025) discard;
+  #endif
   vec2 dir=(field-eye.xy)/max(1.,length(field-eye.xy));
   vec2 p=field+dir*clock*.41;
   float curl=noise2(p*.17+vec2(clock*.035,-clock*.026));
@@ -79,9 +80,11 @@ void main() {
   ink=mix(ink,vec3(.40,.39,.20),smoothstep(.48,.76,curl)*.73);
   ink=mix(ink,vec3(.38,.26,.38),smoothstep(.65,.98,vein)*.54);
   ink=mix(ink,vec3(.65,.61,.36),smoothstep(.58,.76,scum)*smoothstep(.58,.87,vein)*.86);
-  float cap=1.-smoothstep(.12,1.4,abs(boundary(field)-(.65+curl*.5)));
-  float edge=max(cap*tide, (1.-smoothstep(.19,.60,wet)));
-  ink=mix(ink,vec3(.82,.77,.53),edge*(.49+.36*grit));
+  // The two broken lines of foam run around the hillside at the surface elevation.
+  float fringe=column+.055*sin(dot(field,vec2(1.65,-1.2))-clock*1.7)+.04*(curl-.5);
+  float lace=1.-smoothstep(.038,.14,abs(fringe-.06));
+  float raft=1.-smoothstep(.04,.19,abs(fringe-.39-.12*scum));
+  ink=mix(ink,vec3(.83,.79,.55),clamp(lace*(.56+.4*grit)+raft*smoothstep(.32,.75,scum)*.65,0.,.93));
   float ridge=pow(max(0.,sin(band*34.+scum*4.+clock*.55+grit*.7)),13.);
   ink+=vec3(.15,.14,.085)*ridge*(.35+grit*.65);
   float islands=smoothstep(.54,.68,scum+.22*grit-.17)+.12*grit;
@@ -92,7 +95,12 @@ void main() {
   float behind=-dot(delta,dirWake), across=abs(delta.x*dirWake.y-delta.y*dirWake.x);
   float vShape=exp(-abs(across-(.23+max(behind,0.)*.38))*8.)*smoothstep(-.2,.25,behind)*(1.-smoothstep(.5,3.3,behind));
   float foot=exp(-2.4*abs(length(delta)-(.46+.12*sin(clock*5.))))*.5;
-  ink=mix(ink,vec3(.78,.73,.50),clamp(vShape*min(1.,speed*.23)+foot*.24,0.,.93));
+  float distress=exp(-10.*abs(length(delta)-mod(clock*.92,1.65)))*smoothstep(.65,1.8,feetUnder);
+  ink=mix(ink,vec3(.78,.73,.50),clamp((vShape*min(1.,speed*.23)+foot*.24+distress*.71)
+    *smoothstep(-.22,.14,feetUnder),0.,.93));
+  #ifdef BANK
+    if(stream<.04) ink=mix(vec3(.20,.18,.12),vec3(.56,.49,.30),smoothstep(.50,.84,grit+scum*.20));
+  #endif
   ink=mix(ink,mist,smoothstep(28.,97.,depth)*.78);
   gl_FragColor=vec4(ink,.99);
 }`;
@@ -118,15 +126,21 @@ export function makeEffluent(world: FrontierWorld) {
     eye: { value: new T.Vector3() },
     basin: { value: new T.Vector3() },
     tide: { value: 0 },
+    stage: { value: WATER_LEVEL },
     channel: { value: new T.Vector4() },
     wake: { value: new T.Vector4() },
+    feetUnder: { value: 0 },
     press: { value: 0 },
     mist: { value: new T.Color(0.63, 0.68, 0.59) },
   };
-  const material = new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: fragment });
-  const mesh = new T.Mesh(geo, material);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
+  const shader = { uniforms, vertexShader: vertex, fragmentShader: fragment };
+  const pool = new T.Mesh(geo, new T.ShaderMaterial(shader));
+  const bank = new T.Mesh(geo, new T.ShaderMaterial({ ...shader, defines: { BANK: 1 } }));
+  const mesh = new T.Group();
+  pool.frustumCulled = bank.frustumCulled = false;
+  pool.renderOrder = 1;
+  bank.renderOrder = 2;
+  mesh.add(pool, bank);
   const channel = uniforms.channel.value;
   let gridX = Infinity,
     gridZ = Infinity,
@@ -141,7 +155,7 @@ export function makeEffluent(world: FrontierWorld) {
       for (let x = 0; x <= cells; x++) {
         const px = x0 + x * pitch,
           pz = z0 + z * pitch;
-        attribute.setXYZ(z * (cells + 1) + x, px, Math.max(world.heightAt(px, pz), WATER_LEVEL + 0.024), pz);
+        attribute.setXYZ(z * (cells + 1) + x, px, world.heightAt(px, pz), pz);
       }
     attribute.needsUpdate = true;
   }
@@ -177,14 +191,12 @@ export function makeEffluent(world: FrontierWorld) {
     }
     lastPress = mill;
   }
-  // The same crest profile used by the shader supports papers, bubbles and foam on the CPU.
+  // Floating paper uses the simulation's absolute water level. Only the press film follows the bed.
   function sample(x: number, z: number, time: number) {
-    const eye = world.surge.circle;
     const w =
       0.46 * Math.sin(x * 0.61 + z * 0.34 - time * 1.05) +
       0.33 * Math.sin(z * 0.91 - time * 0.78) +
       0.21 * Math.sin(x * 1.62 + z * 0.73 + time * 0.62);
-    const front = Math.hypot(x - eye.x, z - eye.z) - eye.radius + w * 0.57;
     const dx = channel.z - channel.x,
       dz = channel.w - channel.y;
     const u = T.MathUtils.clamp(
@@ -194,18 +206,16 @@ export function makeEffluent(world: FrontierWorld) {
     );
     const distance = Math.hypot(x - channel.x - u * dx, z - channel.y - u * dz);
     const outfall = (1 - T.MathUtils.smoothstep(distance, 0.32, 0.45 + u * 1.35)) * uniforms.press.value;
-    const basin = world.surge.basin;
-    const catchment =
-      1 - T.MathUtils.smoothstep(Math.hypot(x - basin.x, z - basin.z), basin.radius, basin.radius + 15);
-    const wet = Math.max(
-      uniforms.tide.value * catchment * T.MathUtils.smoothstep(front, -0.28, 1.7),
-      outfall
+    const bed = world.heightAt(x, z);
+    const level = world.surge.floodHeightAt(x, z);
+    const column = level - bed;
+    const wet = uniforms.tide.value > 0.01 ? T.MathUtils.smoothstep(column, -0.025, 0.35) : 0;
+    const film = Math.max(bed, WATER_LEVEL + 0.035) + 0.025 + outfall * (0.16 + 0.035 * w);
+    const poolY = Math.max(
+      level + 0.03 + 0.065 * w * T.MathUtils.clamp(column + 0.18, 0, 1),
+      WATER_LEVEL + 0.04
     );
-    const lip = Math.exp(-Math.abs(front - 0.92) * 0.72) * uniforms.tide.value;
-    return {
-      wet,
-      y: Math.max(world.heightAt(x, z), WATER_LEVEL + 0.024) + 0.035 + wet * (0.32 + 0.12 * w) + lip * 0.53,
-    };
+    return { wet: Math.max(wet, outfall), y: Math.max(film, poolY) };
   }
   return {
     mesh,
@@ -222,14 +232,18 @@ export function makeEffluent(world: FrontierWorld) {
       uniforms.eye.value.set(eye.x, eye.z, eye.radius);
       uniforms.basin.value.set(s.basin.x, s.basin.z, s.basin.radius);
       uniforms.clock.value = time;
+      uniforms.stage.value = s.waterLevel;
       const p = world.player;
       uniforms.wake.value.set(p.x, p.z, p.vx, p.vz);
+      uniforms.feetUnder.value = s.floodHeightAt(p.x, p.z) - p.y;
       uniforms.tide.value = s.strength;
+      pool.visible = s.strength > 0.01;
       mesh.visible = s.strength > 0.01 || !!lastPress;
     },
     dispose() {
       geo.dispose();
-      material.dispose();
+      pool.material.dispose();
+      bank.material.dispose();
     },
   };
 }

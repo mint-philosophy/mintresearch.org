@@ -46,6 +46,51 @@ function go(world, x, z, controls = {}) {
 function settle(world, n = 25) {
   for (let i = 0; i < n; i++) frame(world);
 }
+
+test('the rescue ring can carry a player off an isolated knoll and over a submerged saddle', () => {
+  const world = new FrontierWorld(null, 719);
+  const nearby = [...world.ridges.values()];
+  assert.equal(nearby.find((r) => r.ground.id === 'survey:0').anchor.label, 'Longview rescue ring');
+  assert.equal(nearby.find((r) => r.ground.id === 'survey:1').anchor.label, 'Quorum rescue ring');
+  const { knoll, saddle, summit } = world.surge.highGround;
+  go(world, knoll.x, knoll.z);
+  settle(world);
+  for (let i = 0; i < 3300 && world.surge.floodHeightAt(saddle.x, saddle.z) < saddle.y + 1.9; i++)
+    frame(world);
+  assert.ok(world.surge.floodHeightAt(saddle.x, saddle.z) > saddle.y + 1.85);
+  assert.ok(world.surge.floodHeightAt(knoll.x, knoll.z) < world.player.y);
+  assert.equal(world.target?.variant, 'ridge-ring');
+  // Keyboard and touch both send this single un-aimed action from the low summit.
+  frame(world, { grapple: true });
+  assert.equal(world.rope?.kind, 'swing');
+  const dx = summit.x - knoll.x,
+    dz = summit.z - knoll.z,
+    length = Math.hypot(dx, dz);
+  const input = { x: dx / length, z: dz / length, reel: 1 };
+  let clearance = -Infinity,
+    released = false;
+  for (let i = 0; i < 240; i++) {
+    const p = world.player;
+    const along = ((p.x - knoll.x) * dx + (p.z - knoll.z) * dz) / (length * length);
+    if (along >= 0.47 && along <= 0.57)
+      clearance = Math.max(clearance, p.y - world.surge.floodHeightAt(p.x, p.z));
+    if (along > 0.62 && !released) {
+      assert.equal(world.rope?.kind, 'swing');
+      const speed = Math.hypot(p.vx, p.vz);
+      frame(world, { ...input, jump: true });
+      assert.equal(world.rope, null);
+      assert.ok(Math.hypot(p.vx, p.vz) >= speed * 0.9);
+      released = true;
+    } else frame(world, input);
+    if (along > 0.92) break;
+  }
+  assert.ok(clearance > 0.55, 'the swing cleared the water at the centre of the pass');
+  assert.ok(released, 'the line swung far enough to release above the high shoulder');
+  go(world, summit.x, summit.z);
+  assert.ok(world.player.y > world.surge.crestLevel);
+  assert.equal(world.surge.spills, 0);
+});
+
 const entity = (w, id) => {
   const e = w.entities.find((e) => e.id === id);
   assert.ok(e, id);

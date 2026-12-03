@@ -1,6 +1,7 @@
 import type { FrontierWorld } from './world';
 import { manuscripts, printManuscript } from './manuscripts';
 import { MOB_SOURCES } from './mobs';
+import { drawRelief } from './relief-map';
 
 const TAU = Math.PI * 2;
 export const phaseName = {
@@ -24,58 +25,36 @@ export function plotSurge(c: CanvasRenderingContext2D, w: FrontierWorld, scale: 
     height = c.canvas.height;
   const x = (v: number) => width / 2 + (v - p.x) * scale,
     z = (v: number) => height / 2 + (v - p.z) * scale;
-  const circle = (cx: number, cz: number, r: number) => {
-    c.beginPath();
-    c.arc(x(cx), z(cz), Math.max(0.1, r * scale), 0, TAU);
-  };
   c.save();
-  if (mini) {
-    c.clearRect(0, 0, width, height);
-    c.fillStyle = '#1b393b';
-    c.fillRect(0, 0, width, height);
-    c.strokeStyle = '#34514b';
-    c.lineWidth = 0.8;
-    const grid = 10 * scale;
-    for (let i = x(0) % grid; i < width; i += grid) {
-      c.beginPath();
-      c.moveTo(i, 0);
-      c.lineTo(i, height);
-      c.stroke();
-    }
-    for (let j = z(0) % grid; j < height; j += grid) {
-      c.beginPath();
-      c.moveTo(0, j);
-      c.lineTo(width, j);
-      c.stroke();
-    }
-  }
-  if (s.strength > 0.02) {
-    c.save();
-    circle(s.basin.x, s.basin.z, s.basin.radius + 10);
-    c.clip();
+  if (mini) drawRelief(c, w, scale, true);
+  const { knoll, saddle, summit } = s.highGround;
+  // The broken survey line is the same transect shown in the field map's profile.
+  c.setLineDash([2, 3]);
+  c.lineWidth = mini ? 1.2 : 1.7;
+  c.strokeStyle = mini ? '#f4e9bd' : '#f5f0d9';
+  c.beginPath();
+  c.moveTo(x(knoll.x), z(knoll.z));
+  c.lineTo(x(saddle.x), z(saddle.z));
+  c.lineTo(x(summit.x), z(summit.z));
+  c.stroke();
+  c.setLineDash([]);
+  for (const point of [knoll, summit]) {
+    const px = x(point.x),
+      py = z(point.z),
+      radius = mini ? 3.6 : 5;
+    c.fillStyle = point === knoll ? '#ffdb98' : '#a7eed5';
+    c.strokeStyle = '#253e36';
+    c.lineWidth = 1.4;
     c.beginPath();
-    c.rect(0, 0, width, height);
-    c.arc(x(s.circle.x), z(s.circle.z), s.circle.radius * scale, 0, TAU, true);
-    c.fillStyle = mini ? '#916b57aa' : '#74544783';
-    c.fill('evenodd');
-    circle(s.circle.x, s.circle.z, s.circle.radius);
-    c.lineWidth = mini ? 2.5 : 2;
-    c.strokeStyle = mini ? '#f1b283' : '#944921';
+    c.moveTo(px, py - radius * 1.5);
+    c.lineTo(px + radius, py + radius * 0.6);
+    c.lineTo(px - radius, py + radius * 0.6);
+    c.closePath();
+    c.fill();
     c.stroke();
-    c.restore();
   }
   const goal = notebookObjective(w);
   if (s.phase !== 'ebb') {
-    c.setLineDash([3, 4]);
-    c.lineWidth = 1.45;
-    c.strokeStyle = mini ? '#a5eed5' : '#20675c';
-    circle(s.target.x, s.target.z, s.targetRadius);
-    c.stroke();
-    c.setLineDash([]);
-    c.beginPath();
-    c.moveTo(x(s.source.x), z(s.source.z));
-    c.lineTo(x(s.target.x), z(s.target.z));
-    c.stroke();
     // A measured notebook and a roof are distinguishable without color.
     const px = x(s.source.x),
       py = z(s.source.z);
