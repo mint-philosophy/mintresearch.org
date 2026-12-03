@@ -1,0 +1,410 @@
+.frontier-game {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #233c39;
+  color: #fff9e2;
+  overflow: hidden;
+  isolation: isolate;
+  font-family: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+  color-scheme: dark;
+}
+.frontier-game::backdrop {
+  background: #223a39;
+}
+.frontier-game *,
+.frontier-game *::before,
+.frontier-game *::after {
+  box-sizing: border-box;
+}
+.frontier-game [hidden] {
+  display: none !important;
+}
+.frontier-game canvas.frontier-world {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+.frontier-game .fr-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #1c373c63, transparent 19%, transparent 73%, #122d307a);
+}
+.frontier-game .fr-title {
+  position: absolute;
+  left: max(22px, env(safe-area-inset-left));
+  top: max(22px, env(safe-area-inset-top));
+  pointer-events: none;
+  text-shadow: 0 2px 7px #21372ebd;
+}
+.frontier-game .fr-title small {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff6d3;
+}
+.frontier-game .fr-title h1 {
+  font-family: 'DM Serif Text', Georgia, serif;
+  font-size: clamp(26px, 3.3vw, 44px);
+  line-height: 1.05;
+  font-weight: 500;
+  margin: 4px 0 0;
+  color: #fff4d4;
+}
+.frontier-game .fr-tools {
+  position: absolute;
+  right: max(19px, env(safe-area-inset-right));
+  top: max(22px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.frontier-game button {
+  font: inherit;
+  cursor: pointer;
+}
+.frontier-game button:focus-visible,
+.frontier-game a:focus-visible {
+  outline: 3px solid #f8c66e;
+  outline-offset: 3px;
+}
+.frontier-game .fr-tools button,
+.frontier-game .fr-bar button,
+.frontier-game .fr-call button,
+.frontier-game .fr-touch button {
+  color: #fff4d4;
+  border: 1px solid #eaf4c75e;
+  background: #1e3733dc;
+  border-radius: 5px;
+  padding: 8px 11px;
+}
+.frontier-game .fr-tools button:hover,
+.frontier-game .fr-bar button:hover,
+.frontier-game .fr-call button:hover {
+  background: #35574a;
+}
+.frontier-game .fr-nav {
+  position: absolute;
+  top: 27px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff3d0;
+  text-align: center;
+  text-shadow: 0 2px 5px #1b312f;
+  font-size: 11px;
+  pointer-events: none;
+}
+.frontier-game .fr-dial {
+  font-size: 15px;
+  display: block;
+  letter-spacing: 0.1em;
+}
+.frontier-game .fr-target {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  color: #fff4cf;
+  background: #1f352edc;
+  border: 1px solid #e1cb8a7d;
+  padding: 4px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+.frontier-game .fr-bar {
+  position: absolute;
+  bottom: max(25px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 610px);
+  text-align: center;
+  pointer-events: none;
+}
+.frontier-game .fr-bar button {
+  pointer-events: auto;
+  font-size: 14px;
+  font-weight: 650;
+  max-width: 100%;
+  background: #243d35ed;
+}
+.frontier-game .fr-bar .fr-hook {
+  background: #344139e8;
+  border-color: #edd19799;
+  color: #ffe4a2;
+  font-size: 12px;
+}
+.frontier-game .fr-map-list {
+  max-height: 16dvh;
+  overflow: auto;
+}
+.frontier-game .fr-hint,
+.frontier-game .fr-message {
+  margin: 7px auto 0;
+  color: #fff8dc;
+  text-shadow:
+    0 1px 7px #071714,
+    0 1px 2px #152821;
+  line-height: 1.4;
+  font-size: 12px;
+}
+.frontier-game .fr-message:not(:empty) {
+  display: table;
+  background: #182b29e0;
+  border-left: 2px solid #ecc983;
+  border-radius: 3px;
+  padding: 7px 12px;
+  max-width: 96%;
+}
+.frontier-game .fr-keys {
+  position: absolute;
+  bottom: 11px;
+  left: 16px;
+  max-width: 220px;
+  color: #fff4dd;
+  font-size: 10px;
+  line-height: 1.6;
+  text-shadow: 0 1px 5px #1c3531;
+}
+.frontier-game .fr-keys kbd,
+.frontier-game .fr-sheet kbd {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+}
+.frontier-game .fr-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(91vw, 620px);
+  max-height: 84dvh;
+  overflow: auto;
+  padding: 25px 29px 24px;
+  background: #faf1dcef;
+  color: #293d32;
+  border: 1px solid #fff6e2;
+  border-radius: 7px;
+  box-shadow: 0 15px 65px #1b312e66;
+  color-scheme: light;
+}
+.frontier-game .fr-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.frontier-game .fr-sheet h2,
+.frontier-game .fr-sheet h3,
+.frontier-game .fr-call h2 {
+  font-family: 'DM Serif Text', Georgia, serif;
+  font-weight: 500;
+  margin: 0;
+  color: inherit;
+}
+.frontier-game .fr-sheet h2 {
+  font-size: 29px;
+}
+.frontier-game .fr-sheet h3 {
+  font-size: 20px;
+  margin: 16px 0 6px;
+}
+.frontier-game .fr-sheet p,
+.frontier-game .fr-sheet li {
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  margin: 5px 0;
+}
+.frontier-game .fr-sheet details {
+  margin-top: 15px;
+  font-size: 12px;
+}
+.frontier-game .fr-sheet summary {
+  cursor: pointer;
+}
+.frontier-game .fr-sheet a {
+  color: #225b4c;
+}
+.frontier-game .fr-sheet button {
+  border: 1px solid #50675166;
+  border-radius: 4px;
+  color: #304c3c;
+  background: #f3e6c8;
+  padding: 6px 10px;
+}
+.frontier-game .fr-tabs {
+  display: flex;
+  gap: 7px;
+  margin: 14px 0;
+}
+.frontier-game .fr-tabs button[aria-pressed='true'] {
+  color: #fff6d9;
+  background: #3d6554;
+}
+.frontier-game .fr-map {
+  display: block;
+  width: 100%;
+  max-height: 34dvh;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #d2d4ae;
+}
+.frontier-game .fr-map-list {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.frontier-game .fr-map-list button {
+  font-size: 11px;
+}
+.frontier-game .fr-call {
+  position: absolute;
+  bottom: 17%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #fff1c9;
+  background: #203b35ee;
+  border: 1px solid #b7bf88;
+  padding: 17px 21px;
+  border-radius: 6px;
+  min-width: min(340px, 90vw);
+}
+.frontier-game .fr-call h2 {
+  font-size: 23px;
+}
+.frontier-game .fr-beats {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin: 13px;
+}
+.frontier-game .fr-beat {
+  display: block;
+  border: 2px solid #a5bfa0;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+}
+.frontier-game .fr-beat.on {
+  background: #f4cb76;
+  box-shadow: 0 0 8px #f4cb7690;
+  transform: scale(1.18);
+}
+.frontier-game .fr-beat.hit {
+  background: #78c2a6;
+}
+.frontier-game .fr-touch {
+  display: none;
+}
+.frontier-game .fr-pad {
+  width: 100px;
+  height: 100px;
+  border: 2px solid #f4eac17a;
+  border-radius: 50%;
+  background: #223b3559;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.frontier-game .fr-pad > span {
+  width: 38px;
+  height: 38px;
+  background: #fff5d58a;
+  border-radius: 50%;
+}
+@media (pointer: coarse) {
+  .frontier-game .fr-keys {
+    display: none;
+  }
+  .frontier-game .fr-touch {
+    position: absolute;
+    inset: auto 14px max(15px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    pointer-events: none;
+  }
+  .frontier-game .fr-touch > * {
+    pointer-events: auto;
+  }
+  .frontier-game .fr-touch .actions {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 5px;
+  }
+  .frontier-game .fr-touch button {
+    touch-action: none;
+    padding: 10px;
+  }
+  .frontier-game .fr-bar {
+    bottom: 125px;
+  }
+  .frontier-game .fr-call {
+    bottom: 130px;
+  }
+}
+@media (max-width: 680px) {
+  .frontier-game .fr-title {
+    left: 13px;
+    top: 13px;
+  }
+  .frontier-game .fr-tools {
+    right: 9px;
+    top: 10px;
+    gap: 3px;
+  }
+  .frontier-game .fr-tools button {
+    padding: 7px;
+    font-size: 10px;
+  }
+  .frontier-game .fr-nav {
+    top: 66px;
+  }
+  .frontier-game .fr-sheet {
+    padding: 18px;
+  }
+  .frontier-game .fr-keys {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  .frontier-game .fr-title h1 {
+    font-size: 24px;
+  }
+  .frontier-game .fr-nav {
+    top: 18px;
+  }
+  .frontier-game .fr-bar {
+    bottom: 14px;
+  }
+  .frontier-game .fr-keys {
+    display: none;
+  }
+  .frontier-game .fr-touch {
+    transform: scale(0.8);
+    transform-origin: center bottom;
+  }
+  .frontier-game .fr-call {
+    bottom: 14%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frontier-game .fr-beat.on {
+    transform: none;
+  }
+}

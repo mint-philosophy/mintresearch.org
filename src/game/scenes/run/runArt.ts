@@ -4,9 +4,24 @@
 //   run-outback-minty  Outback Minty: bush hat with corks, neckerchief, paper knife
 // ═══════════════════════════════════════════════════
 import Phaser from 'phaser';
+import { GLYPH_WIDTH, glyphCount, type Solid } from './runCourse';
 
 export const SLOP_TEXTURE = 'run-slop-minty';
 export const OUTBACK_TEXTURE = 'run-outback-minty';
+export const SIXTY_SEVEN_TEXTURE = 'run-rainbow-67';
+
+/** Trim the transparent margin of the sign; the landing surfaces use this same frame. */
+export function makeRainbowPad(scene: Phaser.Scene, s: Solid): Phaser.GameObjects.Container {
+  const texture = scene.textures.get(SIXTY_SEVEN_TEXTURE);
+  if (!texture.has('ink')) texture.add('ink', 0, 30, 9, GLYPH_WIDTH, 241);
+  const count = glyphCount(s), width = s.w / count;
+  const pad = scene.add.container(s.x, s.y).setDepth(s.kind === 'mover' ? 3 : 2);
+  for (let i = 0; i < count; i++) {
+    pad.add(scene.add.image(i * width, 0, SIXTY_SEVEN_TEXTURE, 'ink')
+      .setOrigin(0, 0).setScale(width / GLYPH_WIDTH));
+  }
+  return pad;
+}
 
 type Ctx = CanvasRenderingContext2D;
 

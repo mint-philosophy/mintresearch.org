@@ -4,10 +4,10 @@ import { GameStateManager } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
 import { WrenCompanion } from '../systems/WrenCompanion';
 import {
-  buildCourse, DANGER_X, RUN_FINISH, RUN_GROUND, RUN_START, SIXTY_SEVEN_X,
+  buildCourse, DANGER_X, landingY, RUN_FINISH, RUN_GROUND, RUN_START, SIXTY_SEVEN_X,
   type Course, type MonsterSpec, type Solid,
 } from './run/runCourse';
-import { makeOutbackMintyTexture, makeSlopMintyTexture, OUTBACK_TEXTURE, SLOP_TEXTURE } from './run/runArt';
+import { makeOutbackMintyTexture, makeRainbowPad, makeSlopMintyTexture, OUTBACK_TEXTURE, SIXTY_SEVEN_TEXTURE, SLOP_TEXTURE } from './run/runArt';
 
 export const RUN_UNLOCK_LEVEL = 10;
 
@@ -17,8 +17,8 @@ const GRAVITY = 1250;
 const JUMP = -500;
 const DOUBLE_JUMP = -380;
 const JUMP_CUT = -230;
-const COYOTE = 0.09;
-const BUFFER = 0.12;
+const COYOTE = 0.12;
+const BUFFER = 0.15;
 const HALF_W = 12;
 const BODY_H = 40;
 const PIT_Y = RUN_GROUND + 110;
@@ -31,7 +31,7 @@ type Monster = MonsterSpec & {
   mx: number; my: number; vy: number; dir: number; alive: boolean; clock: number;
   img: Phaser.GameObjects.Image;
 };
-type MoverState = { s: Solid; dx: number; dy: number };
+type MoverState = { s: Solid; dx: number; dy: number; art?: Phaser.GameObjects.Container };
 
 const OUTBACK_LINES = [
   "G'day, legend! You outran the whole flamin' paperwork sea!",
@@ -96,18 +96,19 @@ export class RunBonusScene extends Phaser.Scene {
   private camY = 0;
   private tipIndex = 0;
   private outbackBusy = false;
+  private pausePanel: Phaser.GameObjects.Container | null = null;
 
   constructor() { super(SCENES.RUN_BONUS); }
 
   init(data: RunData): void {
-    this.checkpoint = Math.max(0, Math.min(2, Math.floor(data?.checkpoint ?? 0)));
+    this.checkpoint = Math.max(0, Math.floor(data?.checkpoint ?? 0));
     this.elapsed = data?.elapsed ?? 0;
   }
 
   preload(): void {
-    if (!this.textures.exists('run-rainbow-67')) {
+    if (!this.textures.exists(SIXTY_SEVEN_TEXTURE)) {
       const base = document.querySelector('meta[name="base"]')?.getAttribute('content') || '';
-      this.load.svg('run-rainbow-67', `${base}/assets/run-rainbow-67.svg`);
+      this.load.svg(SIXTY_SEVEN_TEXTURE, `${base}/assets/run-rainbow-67.svg`);
     }
   }
 
@@ -123,10 +124,13 @@ export class RunBonusScene extends Phaser.Scene {
     this.state = 'running';
     this.sceneInputUsed = false;
     this.outbackBusy = false;
+    this.pausePanel = null;
+    this.time.paused = false;
     this.age = 0;
     this.crashT = -1;
     this.seaY = 2000;
     this.course = buildCourse();
+    this.checkpoint = Math.min(this.checkpoint, this.course.checkpoints.length - 1);
     const cp = this.course.checkpoints[this.checkpoint];
     this.x = cp.x;
     this.y = cp.y;
@@ -136,8 +140,12 @@ export class RunBonusScene extends Phaser.Scene {
     this.airJumps = 1;
     this.jumpPressedAt = -1;
     this.lastGrounded = 0;
-    this.waveX = this.x - 330;
-    this.dangerShown = this.checkpoint >= 1;
+    this.waveX = this.x - 370;
+    this.dangerShown = this.x >= DANGER_X;
+    if (this.x >= this.course.stage3StartX) {
+      this.crashT = CRASH_TIME;
+      this.seaY = this.y + 240;
+    }
     this.camX = Math.max(0, this.x - 300);
     this.camY = Math.min(0, this.y - 330);
     this.movers = this.course.solids.filter(s => s.kind === 'mover').map(s => ({ s, dx: 0, dy: 0 }));
@@ -149,6 +157,7 @@ export class RunBonusScene extends Phaser.Scene {
     this.dynamic = this.add.graphics().setDepth(3);
     this.front = this.add.graphics().setDepth(8);
     this.drawStaticCourse();
+    for (const m of this.movers) if (m.s.rainbow) m.art = makeRainbowPad(this, m.s);
     this.addLandmarks();
     this.spawnMonsters();
     this.minty = this.add.image(this.x, this.y, 'minty-teal').setOrigin(.5, 1).setDisplaySize(40, 44).setDepth(5);
@@ -162,18 +171,19 @@ export class RunBonusScene extends Phaser.Scene {
     this.distance = hudText(GAME_WIDTH - 24, 20, '', { color: '#a8f5e6', fontSize: '13px' }).setOrigin(1, 0);
     this.clock = hudText(GAME_WIDTH - 24, 62, '', { color: '#e3e4f5', fontSize: '11px' }).setOrigin(1, 0);
     hudText(GAME_WIDTH / 2, 480, '← →  Run  ·  ↑ / W / Space  Jump (again in mid-air: double jump)  ·  '
-      + (this.save.runCleared ? 'H  Ask Carol  ·  ' : '') + 'Esc  Menu', {
+      + (this.save.runCleared ? 'H  Ask Carol  ·  ' : '') + 'P  Pause  ·  Esc  Menu', {
       color: '#e3e4f5', fontSize: '11px', backgroundColor: '#11182bcc', padding: { left: 8, right: 8, top: 3, bottom: 3 },
     }).setOrigin(.5, .5);
 
     const keyboard = this.input.keyboard!;
     this.controls = keyboard.createCursorKeys();
     this.keys = keyboard.addKeys('A,D,W') as typeof this.keys;
-    keyboard.on('keydown-ESC', () => this.backToMenu());
+    keyboard.on('keydown-P', (event: KeyboardEvent) => { if (!event.repeat) this.togglePause(); });
+    keyboard.on('keydown-ESC', () => this.pausePanel ? this.togglePause() : this.backToMenu());
     keyboard.on('keydown-ENTER', () => this.retry(false));
     keyboard.on('keydown-R', () => this.retry(this.state === 'won'));
     keyboard.on('keydown-S', () => this.retry(true));
-    keyboard.on('keydown-H', () => { if (this.state === 'running') this.wren?.ask(); });
+    keyboard.on('keydown-H', () => { if (this.state === 'running' && !this.pausePanel) this.wren?.ask(); });
 
     this.wren = null;
     if (this.save.runCleared) {
@@ -185,7 +195,7 @@ export class RunBonusScene extends Phaser.Scene {
     }
     if (this.checkpoint > 0) {
       this.flashBanner(`CHECKPOINT: ${cp.label}`, '#a8f5e6', 1300);
-      if (this.save.runCleared) this.time.delayedCall(500, () => this.outbackShout(this.checkpoint === 1
+      if (this.save.runCleared) this.time.delayedCall(500, () => this.outbackShout(cp.x < SIXTY_SEVEN_X - 100
         ? 'Back on the horse! Show that parkour who\'s boss.'
         : 'Up ya go! Don\'t let that sea get your boots wet!'));
     }
@@ -202,6 +212,7 @@ export class RunBonusScene extends Phaser.Scene {
   }
 
   update(_time: number, elapsedMs: number): void {
+    if (this.pausePanel) return;
     this.wren?.update(elapsedMs);
     if (this.state !== 'running') return;
     // Clamp elapsed time so an unfocused tab can never cause an instant catch.
@@ -270,6 +281,7 @@ export class RunBonusScene extends Phaser.Scene {
       m.dy = ny - s.y;
       s.x = nx;
       s.y = ny;
+      m.art?.setPosition(nx, ny);
     }
   }
 
@@ -277,6 +289,7 @@ export class RunBonusScene extends Phaser.Scene {
     let nx = Math.max(RUN_START - 160, this.x + dx);
     const top = this.y - BODY_H;
     for (const s of this.course.solids) {
+      if (s.rainbow) continue; // Jump through the open digits and land on their painted crowns.
       if (this.y <= s.y + 1 || top >= s.y + s.h) continue;
       if (nx + HALF_W <= s.x || nx - HALF_W >= s.x + s.w) continue;
       nx = this.x <= s.x + s.w / 2 ? Math.min(nx, s.x - HALF_W) : Math.max(nx, s.x + s.w + HALF_W);
@@ -289,19 +302,25 @@ export class RunBonusScene extends Phaser.Scene {
     this.vy = Math.min(this.vy + GRAVITY * dt, 900);
     let ny = this.y + this.vy * dt;
     let landed: Solid | null = null;
+    let floor = Infinity;
     for (const s of this.course.solids) {
-      if (this.x + HALF_W <= s.x + 1 || this.x - HALF_W >= s.x + s.w - 1) continue;
+      const surface = landingY(s, this.x, HALF_W);
+      if (surface === null) continue;
       if (this.vy >= 0) {
         const slack = s.kind === 'mover' ? Math.abs(this.movers.find(m => m.s === s)?.dy ?? 0) + 1 : 0.5;
-        if (prevY <= s.y + slack && ny >= s.y && (!landed || s.y < landed.y)) landed = s;
-      } else if (prevY - BODY_H >= s.y + s.h - 0.5 && ny - BODY_H < s.y + s.h) {
+        const riding = s.rainbow && s === this.standing;
+        if ((riding || (prevY <= surface + slack && ny >= surface)) && surface < floor) {
+          landed = s;
+          floor = surface;
+        }
+      } else if (!s.rainbow && prevY - BODY_H >= s.y + s.h - 0.5 && ny - BODY_H < s.y + s.h) {
         ny = s.y + s.h + BODY_H;
         this.vy = 0;
       }
     }
     if (landed) {
       if (!this.standing && this.vy > 300) this.squash();
-      ny = landed.y;
+      ny = floor;
       this.vy = 0;
       this.standing = landed;
       this.lastGrounded = this.age;
@@ -385,13 +404,13 @@ export class RunBonusScene extends Phaser.Scene {
     }
     for (let i = this.checkpoint + 1; i < this.course.checkpoints.length; i++) {
       const cp = this.course.checkpoints[i];
-      if (this.x < cp.x || Math.abs(this.y - cp.y) > 120) continue;
+      if (this.x < cp.x || this.x > cp.x + 130 || Math.abs(this.y - cp.y) > 90) continue;
       this.checkpoint = i;
       this.flags[i - 1]?.setColor('#13253a').setBackgroundColor('#77ebc2');
       audioEngine.playSFX('checkpoint');
       this.flashBanner('CHECKPOINT!', '#a8f5e6', 1100, undefined, 262);
       if (this.save.runCleared) {
-        this.outbackShout(i === 1 ? 'Strewth, it gets tough from here. Go on, ya legend!'
+        this.outbackShout(cp.x < SIXTY_SEVEN_X - 100 ? 'Strewth, it gets tough from here. Go on, ya legend!'
           : 'Here comes the big one! Up and away, mate!');
       }
     }
@@ -400,10 +419,10 @@ export class RunBonusScene extends Phaser.Scene {
 
   private triggerCrash(): void {
     this.crashT = 0;
-    this.seaY = this.course.ledge.y + 95;
+    this.seaY = this.course.ledge.y + 130;
     audioEngine.playSFX('boss');
     this.cameras.main.shake(900, 0.013);
-    const pop = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, 'run-rainbow-67')
+    const pop = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, SIXTY_SEVEN_TEXTURE)
       .setScrollFactor(0).setDepth(9.8).setScale(.1).setAlpha(.95);
     this.tweens.add({
       targets: pop, scale: 1.15, duration: 420, ease: 'Back.Out',
@@ -416,8 +435,8 @@ export class RunBonusScene extends Phaser.Scene {
     if (this.crashT < 0) {
       // The paperwork wall chases; it always stays just inside the camera.
       const stage1 = this.x < this.course.stage2StartX;
-      const speed = stage1 ? 175 + 25 * Math.min(1, this.x / DANGER_X) : 165;
-      if (this.age > .65) this.waveX = Math.max(this.waveX + speed * dt, this.x - (stage1 ? 300 : 320));
+      const speed = stage1 ? 148 + 20 * Math.min(1, this.x / DANGER_X) : 142;
+      if (this.age > .85) this.waveX = Math.max(this.waveX + speed * dt, this.x - (stage1 ? 350 : 380));
       if (this.waveX + 14 >= this.x) { this.showFail('wave'); return; }
       if (this.y > PIT_Y) { this.showFail('pit'); return; }
       return;
@@ -426,8 +445,8 @@ export class RunBonusScene extends Phaser.Scene {
     if (this.crashT > CRASH_TIME * .7) {
       const s3 = this.course.stage3StartX;
       const frac = Phaser.Math.Clamp((this.x - s3) / (RUN_FINISH - s3), 0, 1);
-      const rate = 15 + 17 * frac;
-      this.seaY = Math.min(this.seaY - rate * dt, this.y + 215);
+      const rate = 12 + 14 * frac;
+      this.seaY = Math.min(this.seaY - rate * dt, this.y + 270);
     }
     if (this.y - 12 > this.seaY) this.showFail('sea');
     else if (this.y > PIT_Y + 400) this.showFail('sea');
@@ -467,7 +486,8 @@ export class RunBonusScene extends Phaser.Scene {
           g.fillStyle(0x6d7296, 1).fillRect(s.x + 5, s.y + s.h - h - 2, s.w - 10, 1);
         }
       } else if (s.kind === 'platform') {
-        this.drawPlatform(g, s);
+        if (s.rainbow) makeRainbowPad(this, s);
+        else this.drawPlatform(g, s);
       }
     }
     // Finish flag on the summit.
@@ -479,17 +499,10 @@ export class RunBonusScene extends Phaser.Scene {
     }
   }
 
-  private platformStyle(s: Solid): { body: number; top: number } {
-    if (s.x >= this.course.stage3StartX - 1) return { body: 0x24485a, top: 0x9fe8ff };
-    if (s.x >= this.course.stage2StartX) return { body: 0x3d2f62, top: 0xffb37a };
-    return { body: 0x2c3a63, top: 0xa8f5e6 };
-  }
-
   private drawPlatform(g: Phaser.GameObjects.Graphics, s: Solid): void {
-    const { body, top } = this.platformStyle(s);
     g.fillStyle(0x070b18, .45).fillRoundedRect(s.x + 3, s.y + 5, s.w, s.h, 4);
-    g.fillStyle(body, 1).fillRoundedRect(s.x, s.y, s.w, s.h, 4);
-    g.fillStyle(top, 1).fillRect(s.x + 2, s.y, s.w - 4, 3);
+    g.fillStyle(0x2c3a63, 1).fillRoundedRect(s.x, s.y, s.w, s.h, 4);
+    g.fillStyle(0xa8f5e6, 1).fillRect(s.x + 2, s.y, s.w - 4, 3);
     g.fillStyle(0xffffff, .12).fillRect(s.x + 6, s.y + 8, s.w - 12, 2);
   }
 
@@ -513,7 +526,7 @@ export class RunBonusScene extends Phaser.Scene {
     }).setOrigin(.5).setDepth(2.1);
 
     // The giant 67 over the launch ledge.
-    const sixty = this.add.image(SIXTY_SEVEN_X, this.course.ledge.y - 215, 'run-rainbow-67')
+    const sixty = this.add.image(SIXTY_SEVEN_X, this.course.ledge.y - 215, SIXTY_SEVEN_TEXTURE)
       .setScale(1.3).setDepth(1).setAlpha(.95);
     this.tweens.add({ targets: sixty, scale: 1.38, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
@@ -560,7 +573,7 @@ export class RunBonusScene extends Phaser.Scene {
     d.clear();
     for (const m of this.movers) {
       const s = m.s;
-      if (s.x > right || s.x + s.w < left) continue;
+      if (s.rainbow || s.x > right || s.x + s.w < left) continue;
       this.drawPlatform(d, s);
       d.fillStyle(0xffffff, .55);
       if (s.ax) d.fillTriangle(s.x + 5, s.y + 9, s.x + 11, s.y + 5, s.x + 11, s.y + 13)
@@ -907,7 +920,7 @@ export class RunBonusScene extends Phaser.Scene {
     for (let i = 0; i < 6; i++) {
       const phase = (i + 0.35) * Math.PI / 3;
       const start = orbit(phase);
-      const bubble = this.add.image(start.x, start.y, 'run-rainbow-67')
+      const bubble = this.add.image(start.x, start.y, SIXTY_SEVEN_TEXTURE)
         .setName(`flying-67-${i}`)
         .setScale(0.1 + (i % 3) * 0.025)
         .setRotation(Math.sin(phase) * 0.19)
@@ -938,6 +951,25 @@ export class RunBonusScene extends Phaser.Scene {
     this.sceneInputUsed = true;
     const restart = fromStart || this.state === 'won';
     this.scene.restart(restart ? { checkpoint: 0, elapsed: 0 } : { checkpoint: this.checkpoint, elapsed: this.elapsed });
+  }
+
+  private togglePause(): void {
+    if (this.state !== 'running') return;
+    if (this.pausePanel) {
+      this.pausePanel.destroy();
+      this.pausePanel = null;
+      this.time.paused = false;
+      this.tweens.resumeAll();
+      return;
+    }
+    this.time.paused = true;
+    this.tweens.pauseAll();
+    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
+    this.pausePanel = this.add.container(0, 0, [
+      this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x090c1e, .75),
+      this.add.text(cx, cy - 18, 'PAUSED', { fontFamily: FONT, fontSize: '26px', color: '#a8f5e6' }).setOrigin(.5),
+      this.add.text(cx, cy + 22, 'P / Esc  Resume', { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(.5),
+    ]).setDepth(15).setScrollFactor(0);
   }
 
   private backToMenu(): void {

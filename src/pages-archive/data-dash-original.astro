@@ -62,29 +62,122 @@ const floatingMinties = [
   <!-- Mobile blocker — replaces game on phones -->
   <div class="dd-mobile-blocker">
     <img src={`${base}/assets/minty-bandaged.png`} alt="Bandaged Minty" class="dd-mobile-minty" />
-    <p class="dd-mobile-sorry">Sorry, please try again on a desktop :)</p>
+    <p class="dd-mobile-sorry"><a href="?world=sloplands">Explore The Sloplands</a><br>The original campaign plays on desktop.</p>
   </div>
 </section>
 </main>
 
 <script>
   import { createGame } from '../game/index';
+  import { SCENES } from '../game/constants';
 
+  declare const __DATA_DASH_FRONTIER_URL__: string;
   const container = document.getElementById('game-container');
-  const mobileCheck = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (window.innerWidth <= 860 && 'ontouchstart' in window);
-  if (container && !mobileCheck) {
-    if (document.readyState === 'complete') {
-      createGame('game-container');
-    } else {
-      window.addEventListener('load', () => createGame('game-container'));
-    }
+  const compact = matchMedia('(max-width: 860px)');
+  const touchDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || matchMedia('(pointer: coarse) and (hover: none)').matches;
+  const page = document.querySelector<HTMLElement>('.data-dash-page');
+  page?.classList.toggle('dd-touch-layout', touchDevice);
+  let game: ReturnType<typeof createGame> | undefined;
+  let exploring = false;
+  let resumeCampaign: (() => void) | undefined;
+  let resumeFrame = 0;
+  let loadAttempt = 0;
+  let notice: HTMLElement | undefined;
+
+  function campaign() {
+    if (container && !touchDevice && !compact.matches && !game && !exploring) game = createGame('game-container');
   }
 
-  // Skip game initialization on mobile
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (window.innerWidth <= 860 && 'ontouchstart' in window);
-  if (isMobile) {
-    const gameContainer = document.getElementById('game-container');
-    if (gameContainer) gameContainer.style.display = 'none';
+  function suspendCampaign(current: ReturnType<typeof createGame>) {
+    const { input, loop, scene } = current;
+    const active = scene.getScenes(true);
+    const controls = [input, input.keyboard, ...active.flatMap(s => [s.input, s.input?.keyboard])]
+      .filter((control): control is NonNullable<typeof control> => !!control)
+      .map(control => ({ control, enabled: control.enabled }));
+    const wasRunning = loop.running;
+    const pastBoot = active.some(s => s.sys.settings.key !== SCENES.BOOT && s.sys.settings.key !== SCENES.PRELOAD);
+    // Phaser's keyboard manager receives DOM events independently of its sleeping game loop.
+    // Its post-step hook replaces the event queue, safely even inside a keyboard callback.
+    const keyboard = input.keyboard as (NonNullable<typeof input.keyboard> & { postUpdate(): void }) | null;
+    const clearInput = () => {
+      keyboard?.postUpdate();
+      for (const s of scene.getScenes(true)) s.input?.keyboard?.resetKeys();
+      for (const pointer of input.pointers) pointer.reset();
+    };
+    for (const { control } of controls) control.enabled = false;
+    clearInput();
+    if (wasRunning) loop.sleep();
+    return () => {
+      if (pastBoot) {
+        scene.processQueue();
+        for (const s of scene.getScenes(true)) {
+          if (s.sys.settings.key !== SCENES.MENU) scene.stop(s.sys.settings.key);
+        }
+        if (!scene.isActive(SCENES.MENU)) scene.start(SCENES.MENU);
+      }
+      clearInput();
+      for (const { control, enabled } of controls) control.enabled = enabled;
+      if (wasRunning) loop.wake();
+    };
+  }
+
+  function showLoadError(loaded: boolean) {
+    notice = document.createElement('p');
+    notice.setAttribute('role', 'alert');
+    notice.textContent = loaded
+      ? 'The 3D view could not start. The Sloplands needs WebGL 2. Check graphics acceleration or try another browser. '
+      : 'The Sloplands could not download. Check your connection and try again. ';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', explore);
+    // Let the focused button handle Enter and Space before the campaign menu can hear them.
+    retry.addEventListener('keydown', event => event.stopPropagation());
+    retry.addEventListener('keyup', event => event.stopPropagation());
+    notice.append(retry);
+    page?.append(notice);
+  }
+
+  async function explore() {
+    if (exploring) return;
+    notice?.remove();
+    notice = undefined;
+    exploring = true;
+    cancelAnimationFrame(resumeFrame);
+    if (game && !resumeCampaign) resumeCampaign = suspendCampaign(game);
+    syncSquids();
+    const url = new URL(location.href);
+    url.searchParams.set('world', 'sloplands');
+    history.replaceState(history.state, '', url);
+    let returned = false;
+    const back = () => {
+      if (returned) return;
+      returned = true;
+      exploring = false;
+      const current = new URL(location.href);
+      current.searchParams.delete('world');
+      history.replaceState(history.state, '', current);
+      syncSquids();
+      // The activating key or pointer may still be bubbling from the dialog's Return button.
+      resumeFrame = requestAnimationFrame(() => {
+        if (resumeCampaign) resumeCampaign(); else campaign();
+        resumeCampaign = undefined;
+      });
+    };
+    let loaded = false;
+    try {
+      const moduleUrl = new URL(__DATA_DASH_FRONTIER_URL__, location.href);
+      if (loadAttempt) moduleUrl.searchParams.set('retry', String(loadAttempt));
+      const { startExpedition } = await import(moduleUrl.href);
+      loaded = true;
+      startExpedition(back);
+    } catch {
+      if (!loaded) loadAttempt++;
+      back();
+      showLoadError(loaded);
+    }
   }
 
   // Bouncing Minties — frictionless vacuum physics
@@ -104,6 +197,7 @@ const floatingMinties = [
   }
 
   squids.forEach((squid) => {
+    if (touchDevice) return;
     squid.style.transition = 'none';
     const size = squid.offsetWidth || 80;
     const r = size / 2;
@@ -124,7 +218,17 @@ const floatingMinties = [
     balls.push(b);
   });
 
-  let last = performance.now();
+  let last = 0;
+  let squidFrame: number | null = null;
+  function syncSquids() {
+    if (exploring || touchDevice || compact.matches || document.hidden || !balls.length) {
+      if (squidFrame !== null) cancelAnimationFrame(squidFrame);
+      squidFrame = null;
+    } else if (squidFrame === null) {
+      last = performance.now();
+      squidFrame = requestAnimationFrame(tick);
+    }
+  }
   function tick(now: number) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
@@ -185,9 +289,29 @@ const floatingMinties = [
       b.el.style.transform = `rotate(${b.rot}deg)`;
     }
 
-    requestAnimationFrame(tick);
+    squidFrame = requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+
+  const heldInWorld = new Set<string>();
+  window.addEventListener('keydown', event => {
+    if (exploring) heldInWorld.add(event.code);
+    else if (!event.repeat) heldInWorld.delete(event.code);
+    else if (heldInWorld.has(event.code)) event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('keyup', event => heldInWorld.delete(event.code), true);
+  window.addEventListener('blur', () => heldInWorld.clear());
+  document.addEventListener('visibilitychange', syncSquids);
+  compact.addEventListener('change', () => { syncSquids(); campaign(); });
+  window.addEventListener('data-dash-explore', explore);
+  document.querySelectorAll<HTMLAnchorElement>('a[href="?world=sloplands"]').forEach(link => {
+    link.addEventListener('click', event => { event.preventDefault(); void explore(); });
+  });
+  if (new URLSearchParams(location.search).get('world') === 'sloplands') void explore();
+  else {
+    syncSquids();
+    if (document.readyState === 'complete') campaign();
+    else window.addEventListener('load', campaign, { once: true });
+  }
 </script>
 
 <style>
@@ -378,6 +502,10 @@ const floatingMinties = [
   }
 
   /* ---- Mobile: show blocker, hide game ---- */
+  .dd-touch-layout .dd-mobile-blocker { display: flex; }
+  .dd-touch-layout .dd-terminal,
+  .dd-touch-layout .dd-controls,
+  .dd-touch-layout .dd-floating-minties { display: none; }
   @media (max-width: 860px) {
     .dd-mobile-blocker { display: flex; }
     .dd-terminal { display: none; }
