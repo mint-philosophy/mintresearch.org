@@ -8,6 +8,7 @@ import { makeEffluent } from './effluent';
 import { makePaperDrift } from './paper-flow';
 import { createMobView } from './mob-models';
 import { createReviewStation } from './review-station';
+import { makeRidgeMarkers } from './ridge-markers';
 
 const sky = 0xb5cfc1;
 const TAU = Math.PI * 2;
@@ -20,6 +21,7 @@ export class FrontierView {
   private hero = createMinty();
   private chunks = new Map<string, T.Group>();
   private actors = new Map<string, T.Group>();
+  private ridges = new Map<string, ReturnType<typeof makeRidgeMarkers>>();
   private water = makeWater();
   private horizon = new T.Group();
   private ropeGeometry = new T.BufferGeometry();
@@ -33,6 +35,7 @@ export class FrontierView {
   yaw = 0.33;
   private pitch = 0.31;
   private distance = 15.7;
+  private cameraRise = 0;
   private liquid: ReturnType<typeof makeEffluent>;
   private papers: ReturnType<typeof makePaperDrift>;
   private mobView: ReturnType<typeof createMobView>;
@@ -81,6 +84,14 @@ export class FrontierView {
     );
     this.rope.frustumCulled = false;
     const p = world.player;
+    if (
+      world.surge.wave === 1 &&
+      world.surge.phase === 'warning' &&
+      Math.hypot(p.x - world.surge.origin.x, p.z - world.surge.origin.z) < 12
+    ) {
+      const summit = world.surge.highGround.summit;
+      this.yaw = Math.atan2(p.x - summit.x, p.z - summit.z) + 0.22;
+    }
     this.target.set(p.x, p.y + 0.8, p.z);
     this.resize();
     this.update(0, 0);
@@ -186,7 +197,13 @@ export class FrontierView {
       this.camera
     );
     const hits = this.ray.intersectObjects(
-      [...this.actors.values(), this.mobView.root, this.papers.group, ...this.reviewStation.targets],
+      [
+        ...this.actors.values(),
+        ...Array.from(this.ridges.values(), (ridge) => ridge.tackle),
+        this.mobView.root,
+        this.papers.group,
+        ...this.reviewStation.targets,
+      ],
       true
     );
     for (const hit of hits) {
@@ -239,7 +256,7 @@ export class FrontierView {
   private setActors(entities: readonly FrontierEntity[], time: number) {
     const keep = new Set<string>();
     for (const e of entities) {
-      if (e.state === 'hidden') continue;
+      if (e.state === 'hidden' || e.variant === 'ridge-ring') continue;
       keep.add(e.id);
       let g = this.actors.get(e.id);
       if (!g) {
@@ -259,23 +276,52 @@ export class FrontierView {
         this.scene.remove(obj);
       }
   }
+  private setRidges(time: number) {
+    for (const [id, crossing] of this.world.ridges) {
+      let props = this.ridges.get(id);
+      if (!props) {
+        props = makeRidgeMarkers(crossing);
+        this.scene.add(props.root);
+        this.ridges.set(id, props);
+      }
+      props.update(time, this.world.surge.floodHeightAt(crossing.staff.x, crossing.staff.z));
+    }
+    for (const [id, props] of this.ridges)
+      if (!this.world.ridges.has(id)) {
+        this.scene.remove(props.root);
+        props.dispose();
+        this.ridges.delete(id);
+      }
+  }
   update(dt: number, time: number) {
     if (this.disposed) return;
     const w = this.world,
       p = w.player;
     this.setChunks(p.x, p.z);
     this.setActors(w.entities, time);
+    this.setRidges(time);
     this.hero.position.set(p.x, p.y, p.z);
     this.hero.rotation.y = p.heading;
     poseMinty(this.hero, time, Math.hypot(p.vx, p.vz), !p.grounded, !!w.rope);
     this.aim.set(p.x - Math.sin(this.yaw) * 1.25, p.y + 1.25, p.z - Math.cos(this.yaw) * 1.25);
     this.target.lerp(this.aim, dt ? 1 - Math.exp(-dt * 8) : 1);
+    this.target.y = Math.max(this.target.y, w.heightAt(this.target.x, this.target.z) + 0.68);
     const radius = this.distance * Math.cos(this.pitch),
       height = this.distance * Math.sin(this.pitch);
+    const boomX = Math.sin(this.yaw) * radius,
+      boomZ = Math.cos(this.yaw) * radius;
+    // Orbiting from the saddle can otherwise put half the camera inside the taller shoulder.
+    let rise = 0;
+    for (let i = 1; i <= 9; i++) {
+      const f = i / 9;
+      const terrain = w.heightAt(this.target.x + f * boomX, this.target.z + f * boomZ);
+      rise = Math.max(rise, (terrain + 0.45 - this.target.y) / f - height);
+    }
+    this.cameraRise = Math.max(rise, this.cameraRise * Math.exp(-dt * 4.8));
     this.camera.position.set(
-      this.target.x + Math.sin(this.yaw) * radius,
-      this.target.y + height,
-      this.target.z + Math.cos(this.yaw) * radius
+      this.target.x + boomX,
+      this.target.y + height + this.cameraRise,
+      this.target.z + boomZ
     );
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
@@ -345,6 +391,11 @@ export class FrontierView {
     this.papers.dispose();
     this.mobView.dispose();
     this.reviewStation.dispose();
+    for (const props of this.ridges.values()) {
+      this.scene.remove(props.root);
+      props.dispose();
+    }
+    this.ridges.clear();
     for (const chunk of this.chunks.values()) chunk.userData.dispose();
     const geometries = new Set<T.BufferGeometry>(),
       materials = new Set<T.Material>();

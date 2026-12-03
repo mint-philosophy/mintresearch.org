@@ -1,6 +1,6 @@
 import { makeEntities } from './sites';
-import { CHUNK_SIZE, WATER_LEVEL, elevation, hash } from './terrain';
-import type { District, Point, Vec3 } from './terrain';
+import { CHUNK_SIZE, WATER_LEVEL, elevation, hash, ridgesNear } from './terrain';
+import type { District, HighGround, Point, Vec3 } from './terrain';
 
 export type SurgePhase = 'warning' | 'closing' | 'crest' | 'ebb';
 export type Refuge = Vec3 & { id: string; name: string; district: District };
@@ -25,8 +25,9 @@ export interface SurgeSave {
   rewrite: number;
   outcome: 'filed' | 'spilled' | 'late' | 'sheltered' | null;
   spills: number;
+  survivals?: number;
   chorus?: number;
-  receding?: { circle: FloodCircle; basin: FloodCircle; strength: number };
+  receding?: { circle: FloodCircle; basin: FloodCircle; strength: number; waterLevel?: number };
   archive: FiledPaper[];
 }
 
@@ -34,6 +35,27 @@ const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
+const ABSENT_STAGE = -32;
+const EYE_SHELTER = 0.48;
+const SHORE_WIDTH = 15;
+
+/** Both CPU exposure and the water shader sample this absolute surface. The eye offers a small head start. */
+export function floodStageAt(x: number, z: number, level: number, eye: FloodCircle, basin: FloodCircle) {
+  const inland = smooth(
+    clamp((basin.radius + SHORE_WIDTH - Math.hypot(x - basin.x, z - basin.z)) / SHORE_WIDTH)
+  );
+  const shelter = 1 - smooth(clamp((Math.hypot(x - eye.x, z - eye.z) - eye.radius + 3) / 8));
+  return mix(ABSENT_STAGE, Math.max(ABSENT_STAGE, level - EYE_SHELTER * shelter), inland);
+}
+export const FLOOD_STAGE_GLSL = `
+float surgeFloodStage(vec2 p, float level, vec3 eye, vec3 basin) {
+  float inland = smoothstep(0.0, ${SHORE_WIDTH.toFixed(1)}, basin.z + ${SHORE_WIDTH.toFixed(1)} - distance(p, basin.xy));
+  float shelter = 1.0 - smoothstep(-3.0, 5.0, distance(p, eye.xy) - eye.z);
+  return mix(${ABSENT_STAGE.toFixed(1)}, max(${ABSENT_STAGE.toFixed(1)}, level - ${EYE_SHELTER} * shelter), inland);
+}`;
+function wetness(depth: number) {
+  return smooth(clamp((depth - 0.06) / 1.05));
+}
 const TRANSCRIBE = 1.35;
 const phases: SurgePhase[] = ['warning', 'closing', 'crest', 'ebb'];
 const districts: District[] = ['delta', 'exchange', 'compute'];
@@ -51,10 +73,16 @@ const firstDesks = [
 /** Find level dry ground near the route. Keep signs, machinery, gantries and the resident paths clear. */
 function surveyor(seed: number) {
   const chunks = new Map<string, ReturnType<typeof makeEntities>>();
-  return (preferred: Point, exclude?: Point) => {
+  function find(preferred: Point, exclude?: Point): Vec3;
+  function find(preferred: Point, exclude: Point, crestClearance: number): Vec3 | undefined;
+  function find(preferred: Point, exclude?: Point, crestClearance?: number): Vec3 | undefined {
     let best: Vec3 | undefined;
     let bestQuality = -Infinity;
-    for (const radius of [0, 2.8, 5.5, 9, 14, 21, 32, 46, 65, 91, 125]) {
+    const radii =
+      crestClearance === undefined
+        ? [0, 2.8, 5.5, 9, 14, 21, 32, 46, 65, 91, 125]
+        : [0, 1.2, 2.3, 3.2, 4.1, 5.2, 6.4];
+    for (const radius of radii) {
       const samples = radius ? 16 : 1;
       for (let i = 0; i < samples; i++) {
         const angle = (i * Math.PI * 2) / samples + radius * 0.133;
@@ -87,11 +115,13 @@ function surveyor(seed: number) {
           bestQuality = quality;
           best = { x, y, z };
         }
-        if (low >= WATER_LEVEL + 0.67 && relief <= 1.12) return { x, y, z };
+        if (low >= (crestClearance ?? WATER_LEVEL + 0.67) && relief <= 1.12) return { x, y, z };
       }
     }
-    return best ?? { ...preferred, y: elevation(seed, preferred.x, preferred.z) };
-  };
+    if (crestClearance === undefined)
+      return best ?? { ...preferred, y: elevation(seed, preferred.x, preferred.z) };
+  }
+  return find;
 }
 
 function fresh(seed: number, position: Point): SurgeSave {
@@ -112,6 +142,7 @@ function fresh(seed: number, position: Point): SurgeSave {
     rewrite: -1,
     outcome: null,
     spills: 0,
+    survivals: 0,
     archive: [],
   };
 }
@@ -146,6 +177,7 @@ export function readSurge(value: unknown): SurgeSave | undefined {
     ![null, 'filed', 'spilled', 'late', 'sheltered'].includes(v.outcome) ||
     !Number.isSafeInteger(v.spills) ||
     v.spills < 0 ||
+    (v.survivals !== undefined && (!Number.isSafeInteger(v.survivals) || v.survivals < 0)) ||
     !Array.isArray(v.archive) ||
     (v.chorus !== undefined && !numberIn(v.chorus, 0, 12))
   )
@@ -166,7 +198,8 @@ export function readSurge(value: unknown): SurgeSave | undefined {
   if (
     v.receding &&
     (![v.receding.circle, v.receding.basin].every((p) => validPoint(p) && numberIn(p.radius, 0, 10000)) ||
-      !numberIn(v.receding.strength, 0, 1))
+      !numberIn(v.receding.strength, 0, 1) ||
+      (v.receding.waterLevel !== undefined && !numberIn(v.receding.waterLevel, -40, 40)))
   )
     return;
   return v;
@@ -174,16 +207,28 @@ export function readSurge(value: unknown): SurgeSave | undefined {
 
 /** A stale tab cannot unfile a signed paper, undo a rescue, or restart a nearly finished wave. */
 export function mergeSurge(current: SurgeSave, previous: SurgeSave): SurgeSave {
-  if (previous.archive.length !== current.archive.length)
-    return previous.archive.length > current.archive.length ? previous : current;
-  if (previous.attempt !== current.attempt) return previous.attempt > current.attempt ? previous : current;
-  const diff = phases.indexOf(previous.phase) - phases.indexOf(current.phase);
+  const sameRun = previous.archive.length === current.archive.length && previous.attempt === current.attempt;
+  const diff =
+    previous.archive.length - current.archive.length ||
+    previous.attempt - current.attempt ||
+    phases.indexOf(previous.phase) - phases.indexOf(current.phase);
   const priorWins = diff > 0 || (diff === 0 && previous.elapsed > current.elapsed + 0.001);
   let winner = priorWins ? previous : current;
+  if (sameRun && previous.phase === 'ebb' && current.phase === 'ebb') {
+    if (previous.outcome === 'sheltered' && current.outcome !== 'sheltered') winner = previous;
+    else if (current.outcome === 'sheltered' && previous.outcome !== 'sheltered') winner = current;
+  }
   const verified = current.verified || previous.verified,
     rewrite = Math.max(current.rewrite, previous.rewrite);
-  if (winner.phase !== 'ebb' && (verified !== winner.verified || rewrite !== winner.rewrite))
+  const bothSheltered = previous.outcome === 'sheltered' && current.outcome === 'sheltered';
+  if (
+    sameRun &&
+    (winner.phase !== 'ebb' || bothSheltered) &&
+    (verified !== winner.verified || rewrite !== winner.rewrite)
+  )
     winner = { ...winner, verified, rewrite };
+  const survivals = Math.max(current.survivals ?? 0, previous.survivals ?? 0);
+  if (survivals > (winner.survivals ?? 0)) winner = { ...winner, survivals };
   return winner;
 }
 
@@ -233,6 +278,7 @@ function experiment(seed: number, wave: number, district: District) {
 export class PaperSurge {
   state: SurgeSave;
   target!: Refuge;
+  highGround!: HighGround;
   source!: Vec3 & { id: string; name: string };
   readonly targetRadius = 8;
   readonly circle = { x: 0, z: 0, radius: 0 };
@@ -240,6 +286,8 @@ export class PaperSurge {
   notebook!: ReturnType<typeof experiment> & { verified: boolean; written: boolean; writing: number };
   strength = 0;
   risk = 0;
+  wadingSpeed = 1;
+  waterLevel = ABSENT_STAGE;
   private span = 0;
   private points = 0;
 
@@ -273,6 +321,12 @@ export class PaperSurge {
   get ink() {
     return this.state.ink;
   }
+  get crestLevel() {
+    return this.highGround.crestLevel;
+  }
+  get survivals() {
+    return this.state.survivals ?? 0;
+  }
   get origin() {
     return this.state.origin;
   }
@@ -291,6 +345,7 @@ export class PaperSurge {
       this.wave !== saved.archive.length + 1 ||
       distance(this.origin, saved.origin) > 0.01;
     this.state = saved;
+    this.state.origin.y = elevation(this.seed, this.origin.x, this.origin.z);
     this.points = saved.archive.reduce((sum, paper) => sum + paper.points, 0);
     if (replan) this.plan();
     else this.updateFront();
@@ -302,13 +357,33 @@ export class PaperSurge {
     const district = districts[index],
       find = surveyor(this.seed);
     this.points = this.state.archive.reduce((sum, paper) => sum + paper.points, 0);
+    // Keep the signed station's historical coordinates and name when upgrading pre-ridge saves.
+    this.state.origin.y = elevation(this.seed, this.origin.x, this.origin.z);
     const angle = hash(this.seed + 173, wave, 1) * Math.PI * 2,
       stride = 32 + 18 * hash(this.seed + 29, wave, 2);
     const preferred =
       wave <= 3
         ? { x: this.state.home.x + firstDesks[index].x, z: this.state.home.z + firstDesks[index].z }
         : { x: this.origin.x + Math.cos(angle) * stride, z: this.origin.z + Math.sin(angle) * stride };
-    const dry = find(preferred, this.origin);
+    const routeCost = (r: HighGround) =>
+      distance(preferred, r.summit) +
+      Math.max(0, distance(this.origin, r.knoll) - distance(this.origin, r.summit)) * 0.23;
+    // If an old survey installation occupies an entire upper terrace, send the expedition to the next ridge.
+    let dry: Vec3 | undefined;
+    const examined = new Set<string>();
+    for (let range = 90; !dry; range += 56) {
+      const available = ridgesNear(this.seed, preferred.x, preferred.z, range)
+        .filter((r) => !examined.has(r.id) && distance(r.summit, this.origin) > 13)
+        .sort((a, b) => routeCost(a) - routeCost(b));
+      for (const ridge of available) {
+        examined.add(ridge.id);
+        dry = find(ridge.summit, this.origin, ridge.crestLevel + 0.4);
+        if (dry) {
+          this.highGround = ridge;
+          break;
+        }
+      }
+    }
     const names = deskNames[district];
     const choice = wave <= 3 ? 0 : 1 + Math.floor(hash(this.seed + 404, wave, 0) * (names.length - 1));
     this.target = { ...dry, id: 'refuge:' + wave, name: names[choice], district };
@@ -332,30 +407,42 @@ export class PaperSurge {
     const tail = this.phase === 'ebb' ? this.state.receding : undefined;
     this.basin.x = tail?.basin.x ?? mix(this.origin.x, this.target.x, 0.5);
     this.basin.z = tail?.basin.z ?? mix(this.origin.z, this.target.z, 0.5);
-    this.basin.radius = tail?.basin.radius ?? Math.max(52, this.span / 2 + 35);
+    this.basin.radius = tail?.basin.radius ?? Math.max(23, this.span / 2 + 9);
     if (this.phase === 'ebb') {
       this.circle.x = tail?.circle.x ?? eye.x;
       this.circle.z = tail?.circle.z ?? eye.z;
       this.circle.radius = mix(tail?.circle.radius ?? this.targetRadius, this.basin.radius + 15, t);
       this.strength = (tail?.strength ?? 0.78) * (1 - t);
+      const lastLevel = tail?.waterLevel ?? this.crestLevel;
+      const low = Math.min(WATER_LEVEL - 1.8, lastLevel);
+      this.waterLevel =
+        t <= 0.78 ? mix(lastLevel, low, smooth(t / 0.78)) : mix(low, ABSENT_STAGE, smooth((t - 0.78) / 0.22));
     } else {
       this.circle.x = mix(mix(this.origin.x, this.target.x, 0.24), this.target.x, progress);
       this.circle.z = mix(mix(this.origin.z, this.target.z, 0.24), this.target.z, progress);
       this.circle.radius = mix(startR, this.targetRadius, progress);
       this.strength =
         this.phase === 'warning' ? 0.42 + 0.18 * t : this.phase === 'closing' ? 0.6 + 0.4 * t : 1;
+      const pass = this.highGround.saddle.y;
+      this.waterLevel =
+        this.phase === 'warning'
+          ? mix(pass - 1.5, pass - 0.5, smooth(t))
+          : this.phase === 'closing'
+            ? mix(pass - 0.5, this.crestLevel, progress)
+            : this.crestLevel;
     }
     this.notebook.verified = this.state.verified;
     this.notebook.writing = clamp(this.state.rewrite / TRANSCRIBE);
     this.notebook.written = this.state.rewrite >= TRANSCRIBE;
   }
 
-  /** Ground-level concentration in the named district. Ink thins past the catchment watershed. */
+  floodHeightAt(x: number, z: number) {
+    return floodStageAt(x, z, this.waterLevel, this.circle, this.basin);
+  }
+
+  /** Ground-level inundation: a naturally high bank or an unrelated rock spur can also stay dry. */
   intensityAt(x: number, z: number) {
-    const outside = Math.hypot(x - this.circle.x, z - this.circle.z) - this.circle.radius;
-    if (outside <= 0 || !this.strength) return 0;
-    const shore = this.basin.radius + 15 - Math.hypot(x - this.basin.x, z - this.basin.z);
-    return this.strength * smooth(clamp(outside / 5)) * smooth(clamp(shore / 15));
+    return wetness(this.floodHeightAt(x, z) - elevation(this.seed, x, z));
   }
 
   /** Video actors can splash the notebook or wash off ink during a live flood. */
@@ -447,7 +534,12 @@ export class PaperSurge {
 
   private ebb(outcome: Exclude<SurgeSave['outcome'], null>) {
     const s = this.state;
-    s.receding = { circle: { ...this.circle }, basin: { ...this.basin }, strength: this.strength };
+    s.receding = {
+      circle: { ...this.circle },
+      basin: { ...this.basin },
+      strength: this.strength,
+      waterLevel: this.waterLevel,
+    };
     s.phase = 'ebb';
     s.elapsed = 0;
     s.outcome = outcome;
@@ -456,6 +548,7 @@ export class PaperSurge {
       s.rewrite = -1;
     }
     if (outcome === 'spilled') s.spills++;
+    if (outcome === 'sheltered') s.survivals = this.survivals + 1;
     s.ink = 0;
     this.risk = 0;
     this.updateFront();
@@ -470,18 +563,27 @@ export class PaperSurge {
       s.rewrite = Math.min(TRANSCRIBE, s.rewrite + dt);
       this.updateFront();
     }
+    const stage = this.floodHeightAt(this.player.x, this.player.z),
+      depth = stage - this.player.y;
+    this.wadingSpeed = 1 - 0.85 * smooth(clamp((depth - 0.18) / 1.65));
     if (this.phase === 'ebb') return null;
-    const height =
-      this.player.y - Math.max(elevation(this.seed, this.player.x, this.player.z), WATER_LEVEL - 0.52);
-    this.risk = this.intensityAt(this.player.x, this.player.z) * (1 - clamp((height - 0.25) / 2.4));
-    if (s.ink < 1) this.addInk(dt * (shielded ? -0.09 : this.risk > 0 ? this.risk * 0.115 : -0.105));
+    this.risk = wetness(depth);
+    const soak = this.risk * (0.115 + 0.09 * smooth(clamp((depth - 0.8) / 1.8)));
+    if (s.ink < 1) this.addInk(dt * (shielded ? -0.09 : this.risk > 0 ? soak : -0.105));
     if (s.ink >= 1) {
       this.ebb('spilled');
       return 'spill';
     }
     if (this.remaining > 0) return null;
     if (this.phase === 'crest') {
-      const sheltered = s.verified && distance(this.player, this.target) <= this.targetRadius;
+      // At the watershed rim a natural bench can clear the local high-water mark before the valley below it.
+      const inFloodedDistrict =
+        distance(this.player, this.basin) < this.basin.radius + SHORE_WIDTH * 0.65 &&
+        stage > WATER_LEVEL + 0.16;
+      const sheltered =
+        inFloodedDistrict &&
+        this.player.y > stage + 0.06 &&
+        elevation(this.seed, this.player.x, this.player.z) > stage + 0.06;
       this.ebb(sheltered ? 'sheltered' : 'late');
       return sheltered ? 'sheltered' : 'late';
     }

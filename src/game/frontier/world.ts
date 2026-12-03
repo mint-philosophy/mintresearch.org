@@ -1,4 +1,5 @@
-import { CHUNK_SIZE, STARTER_SITES, WATER_LEVEL, biome, elevation } from './terrain';
+import { CHUNK_SIZE, STARTER_SITES, WATER_LEVEL, biome, elevation, ridgesNear } from './terrain';
+import { layOutRidge, ridgeNamesFor, type RidgeCrossing } from './ridge-route';
 import { RESEARCH, localCall, makeEntities, nextLead, siteName } from './sites';
 import { FINDINGS, encounterId, sidePrompt } from './encounters';
 import { makeSupports, resolveSupports } from './collision';
@@ -57,6 +58,7 @@ export class FrontierWorld {
   readonly mobs: MobWorld;
   chorus = 0;
   entities: FrontierEntity[] = [];
+  ridges = new Map<string, RidgeCrossing>();
   rope: Rope | null = null;
   target: FrontierEntity | null = null;
   focus: FrontierEntity | null = null;
@@ -111,6 +113,11 @@ export class FrontierWorld {
     return this.visited.size;
   }
   get regionName() {
+    for (const { ground, names } of this.ridges.values()) {
+      if (flat(this.player, ground.knoll) < 3.2) return names.knoll;
+      if (flat(this.player, ground.summit) < 3.4) return names.summit;
+      if (flat(this.player, ground.saddle) < 2.3) return names.saddle;
+    }
     const place = this.entities.find(
       (e) => e.kind === 'landmark' && e.siteId?.startsWith('outpost:') && flat(e.pos, this.player) < 13
     );
@@ -141,6 +148,13 @@ export class FrontierWorld {
       this.dirty = true;
     }
     this.entities = makeEntities(this.seed, cx, cz);
+    this.ridges.clear();
+    const ground = ridgesNear(this.seed, (cx + 0.5) * CHUNK_SIZE, (cz + 0.5) * CHUNK_SIZE, CHUNK_SIZE * 2.7);
+    for (const ridge of ground) {
+      const crossing = layOutRidge(ridge, (x, z) => this.heightAt(x, z));
+      this.ridges.set(crossing.id, crossing);
+      this.entities.push(crossing.anchor);
+    }
     this.supports = makeSupports(this.entities, (x, z) => this.heightAt(x, z));
     this.byId = new Map(this.entities.map((e) => [e.id, e]));
     this.homes = new Map(this.entities.map((e) => [e.id, { ...e.pos }]));
@@ -367,8 +381,17 @@ export class FrontierWorld {
         const length = Math.hypot(d, v);
         if (length <= (e.kind === 'anchor' ? 17 : 10.5)) {
           const facing = (dx * fx + dz * fz) / Math.max(0.1, d);
+          // At either lip the ordinary Line button should find the rescue jib, even on a phone.
+          // Deliberately pointing at any nearer object still wins, including the paper mill's cargo.
+          const crossing = this.ridges.get(e.id);
+          const atPass =
+            crossing && (flat(p, crossing.ground.knoll) < 3.1 || flat(p, crossing.ground.saddle) < 3.7);
           const score =
-            e.id === preferred ? -100 : length + (1 - facing) * 5 + (e.kind === 'cargo' && d < 4 ? -3 : 0);
+            e.id === preferred
+              ? -100
+              : atPass
+                ? -20
+                : length + (1 - facing) * 5 + (e.kind === 'cargo' && d < 4 ? -3 : 0);
           if (score < best) {
             best = score;
             this.target = e;
@@ -439,12 +462,32 @@ export class FrontierWorld {
       return this.surge.notebook.verified
         ? 'Give the scientist the notebook, then file the paper after the methods are signed.'
         : 'The scientist needs the original field measurement.';
-    if (this.surge.risk > 0.52)
-      return 'The paper is soaking through. Get inside the moving dry ring or swing above the ink.';
+    const crossing = this.rope && this.ridges.get(this.rope.targetId);
+    if (crossing) {
+      const { knoll, saddle, summit } = crossing.ground;
+      const onFarSide =
+        (this.player.x - saddle.x) * (summit.x - knoll.x) +
+          (this.player.z - saddle.z) * (summit.z - knoll.z) >
+        0;
+      return onFarSide
+        ? 'Jump toward the beacon now. Keep moving to land on ' + crossing.names.summit + '.'
+        : 'Hold Reel in and move toward the beacon. Release on the far side of the staff.';
+    }
     if (this.rope?.kind === 'swing')
       return 'Move to swing. Reel in to climb. Release to carry your momentum.';
     if (this.rope?.kind === 'haul')
       return 'Walk or reel to haul the load. Release the line when it is in place.';
+    const ridge = this.surge.highGround;
+    if (this.surge.phase !== 'ebb' && flat(this.player, ridge.knoll) < 3.4) {
+      const names = ridgeNamesFor(ridge);
+      return this.surge.floodHeightAt(ridge.saddle.x, ridge.saddle.z) > ridge.saddle.y + 0.1
+        ? names.saddle + ' is under. Cast to the ' + names.ring + ' and swing toward the beacon.'
+        : 'The path dips beyond this peak. Cross ' +
+            names.saddle +
+            ' before the water reaches its red staff.';
+    }
+    if (this.surge.risk > 0.52)
+      return 'The notebook is soaking through. Climb above the slick or reel in to lift your feet.';
     for (const e of this.entities) {
       const exhibit = encounterId(e.variant);
       if (!exhibit || flat(this.player, e.pos) > 11) continue;
@@ -698,9 +741,10 @@ export class FrontierWorld {
     this.rope = { targetId: e.id, kind: haul ? 'haul' : 'swing', length: Math.max(1.35, d) };
     if (!haul && p.grounded) {
       const planar = Math.max(0.1, flat(e.pos, p));
+      const rescue = this.ridges.has(e.id);
       p.vx += ((e.pos.x - p.x) / planar) * 3.7;
       p.vz += ((e.pos.z - p.z) / planar) * 3.7;
-      p.vy = Math.max(p.vy, 4.7);
+      p.vy = Math.max(p.vy, rescue ? 6.8 : 4.7);
       p.grounded = false;
       this.coyote = 0;
     }
@@ -725,14 +769,16 @@ export class FrontierWorld {
     const wet = this.heightAt(p.x, p.z) < WATER_LEVEL - 0.15 && p.y < WATER_LEVEL + 0.1;
     if (p.grounded) {
       const blend = 1 - Math.exp(-dt * (len > 0.06 ? 15 : 11)),
-        speed = (wet ? 3.1 : 6.2) * (this.chorus > 0 ? 1 : 1 - 0.18 * this.surge.risk);
+        speed = (wet ? 3.1 : 6.2) * (this.chorus > 0 ? 1 : this.surge.wadingSpeed);
       p.vx += (ix * speed - p.vx) * blend;
       p.vz += (iz * speed - p.vz) * blend;
     } else {
+      const carrySpeed = Math.hypot(p.vx, p.vz);
       p.vx += ix * (swinging ? 12 : 8) * dt;
       p.vz += iz * (swinging ? 12 : 8) * dt;
       const speed = Math.hypot(p.vx, p.vz),
-        cap = swinging ? 13 : 11;
+        // On releasing the line, airborne momentum bleeds off over the arc.
+        cap = swinging ? 13 : 11 + Math.max(0, carrySpeed - 11) * Math.exp(-dt * 2.8);
       if (speed > cap) {
         p.vx *= cap / speed;
         p.vz *= cap / speed;
@@ -871,7 +917,16 @@ export class FrontierWorld {
           8
         );
       } else if (outcome === 'sheltered')
-        this.say('You reached the dry ring. Finish writing and sign at the desk when you are ready.', 7);
+        this.say(
+          this.surge.notebook.verified
+            ? 'Your notes survived the crest. Take them to ' +
+                this.surge.target.name +
+                ' to finish the paper.'
+            : 'You rode out the crest. When the pass clears, collect another notebook at ' +
+                this.surge.origin.name +
+                '.',
+          7
+        );
       else if (outcome === 'late')
         this.say(
           'The desk closed with the crest. Explore during the ebb, or return to ' +

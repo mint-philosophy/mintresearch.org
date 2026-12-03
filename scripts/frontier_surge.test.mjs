@@ -64,7 +64,10 @@ function file(w, travel = position) {
   wait(w, 1.5);
   assert.equal(s.notebook.written, true);
   assert.match(w.prompt, /File/);
+  const award =
+    100 + Math.round((1 - s.ink) * 20) + (s.phase === 'warning' || s.phase === 'closing' ? 10 : 0);
   act(w);
+  return award;
 }
 
 test('original instrument, human methods and signed filing require three separate actions on a walkable first sortie', () => {
@@ -81,11 +84,11 @@ test('original instrument, human methods and signed filing require three separat
   act(w);
   assert.equal(s.archived, 0);
   assert.match(w.message, /measurement/);
-  file(w, walk);
+  const points = file(w, walk);
   assert.equal(s.phase, 'ebb');
   assert.equal(s.archived, 1);
   assert.equal(s.wave, 2);
-  assert.equal(s.score, 130);
+  assert.equal(s.score, points);
   assert.equal(s.origin.id, desk.id);
   assert.equal(s.target.district, 'exchange');
   assert.equal(
@@ -97,7 +100,7 @@ test('original instrument, human methods and signed filing require three separat
   assert.deepEqual(returned.surge.archive, s.archive);
   assert.deepEqual(returned.surge.target, s.target);
   assert.deepEqual(returned.surge.origin, desk);
-  assert.equal(returned.surge.score, 130);
+  assert.equal(returned.surge.score, points);
   wait(returned, 90);
   assert.equal(returned.surge.phase, 'ebb');
   position(returned, returned.surge.origin);
@@ -305,7 +308,8 @@ test('normal interaction joins Claudia, deliberate actor taps clean overlapping 
   act(singer);
   assert.equal(singer.chorus, 12);
   singer.surge.addInk(0.5);
-  position(singer, { x: singer.surge.basin.x - 41, z: singer.surge.basin.z });
+  // This river cut is already inundated in the warning; an upland outside the map ring can stay dry.
+  position(singer, { x: 7, z: -28 });
   wait(singer, 2);
   assert.ok(singer.surge.risk > 0);
   assert.ok(singer.surge.ink < 0.4);

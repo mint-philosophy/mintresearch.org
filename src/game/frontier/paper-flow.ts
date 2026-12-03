@@ -100,6 +100,26 @@ export function makePaperDrift(world: FrontierWorld, liquid: ReturnType<typeof m
   }));
   let nearest = 0,
     lastDraw = -1;
+  let ground: typeof world.surge.highGround | undefined;
+  let vent = { x: 0, z: 0 };
+  // A pulp column rises out of a low gully beside the pass. Its foot stays on the same
+  // patch of ground while the water climbs, and while this catchment drains after filing.
+  function locateVent(route: typeof world.surge.highGround) {
+    const { knoll, summit, saddle } = route;
+    const dx = summit.x - knoll.x,
+      dz = summit.z - knoll.z;
+    const span = Math.hypot(dx, dz) || 1;
+    let best = Infinity;
+    for (const across of [-13, -9, -6, 6, 9, 13]) {
+      const x = saddle.x + (dz / span) * across,
+        z = saddle.z - (dx / span) * across;
+      const cost = world.heightAt(x, z) + Math.abs(Math.abs(across) - 9) * 0.08;
+      if (cost < best) {
+        best = cost;
+        vent = { x, z };
+      }
+    }
+  }
   return {
     group,
     get nearest() {
@@ -113,17 +133,19 @@ export function makePaperDrift(world: FrontierWorld, liquid: ReturnType<typeof m
         ring = surge.circle,
         here = world.player,
         pipe = liquid.channel;
-      // The same rotating column carries the printed sheets and the darker ribbons of pulp.
-      const approach = -0.68 + Math.sin(time * 0.046) * 0.13;
-      const columnX = ring.x + Math.sin(approach) * (ring.radius + 2.1);
-      const columnZ = ring.z - Math.cos(approach) * (ring.radius + 2.1);
-      const columnY = liquid.sample(columnX, columnZ, time).y;
-      const spoutSize = surge.phase === 'ebb' ? surge.strength : Math.max(0.42, surge.strength);
+      if (!ground || (surge.phase !== 'ebb' && ground !== surge.highGround)) {
+        ground = surge.highGround;
+        locateVent(ground);
+      }
+      const columnX = vent.x,
+        columnZ = vent.z;
+      const foot = liquid.sample(columnX, columnZ, time);
+      const columnY = foot.y;
+      const spoutSize = surge.strength * foot.wet;
       spout.visible = spoutSize > 0.025;
       spout.position.set(columnX, columnY, columnZ);
-      spout.scale.setScalar(0.7 + spoutSize * 0.58);
+      spout.scale.setScalar((0.7 + spoutSize * 0.58) * Math.min(1, spoutSize * 2.5));
       spout.rotation.y = -time * 0.92;
-      if (surge.phase === 'ebb') spout.scale.multiplyScalar(Math.min(1, spoutSize * 2.5));
       const writes = batches.map(() => 0);
       let foamCount = 0,
         closest = Infinity;
@@ -154,7 +176,17 @@ export function makePaperDrift(world: FrontierWorld, liquid: ReturnType<typeof m
           z = columnZ + Math.sin(a) * r;
           loft = Math.max(0, columnY + u * 9.2 * k - liquid.sample(x, z, time).y);
           heading = a + Math.PI / 2;
-        } else if (i < 133) {
+        } else if (i < 63) {
+          continue;
+        } else if (i < 107) {
+          // Sheets circle the knoll, casting a moving outline around the island until it goes under.
+          if (surge.strength < 0.035) continue;
+          const a = s.a * TAU + time * (0.025 + 0.012 * s.c);
+          const r = 1.1 + 9.5 * s.b;
+          x = ground.knoll.x + Math.sin(a) * r;
+          z = ground.knoll.z + Math.cos(a) * r;
+          heading = a + Math.PI / 2 + s.d;
+        } else if (i < 148) {
           if (surge.strength < 0.035) continue;
           const angle = s.a * TAU + time * (0.005 + s.d * 0.003);
           const radius = ring.radius + 0.68 + s.b ** 1.7 * 12;
@@ -176,7 +208,7 @@ export function makePaperDrift(world: FrontierWorld, liquid: ReturnType<typeof m
             span / 2;
         }
         const hit = liquid.sample(x, z, time);
-        if (hit.wet < 0.065 && loft < 0.1) continue;
+        if (hit.wet < 0.065 && (i >= 63 || loft < 0.1)) continue;
         const flutter = time * (1 + s.d) + s.a * 30;
         o.position.set(x, hit.y + 0.11 + loft + 0.035 * Math.sin(flutter), z);
         o.rotation.set(
@@ -195,7 +227,11 @@ export function makePaperDrift(world: FrontierWorld, liquid: ReturnType<typeof m
         if (i % 3 === 0 && foamCount < 64 && hit.wet > 0.14) {
           const burst = (s.c + time * (0.35 + s.b * 0.29)) % 1;
           const radius = (0.045 + s.a * 0.19) * Math.sin(burst * Math.PI);
-          o.position.set(x + 0.41, hit.y + 0.028 + radius * 0.38, z - 0.45);
+          const bx = x + 0.41,
+            bz = z - 0.45;
+          const water = liquid.sample(bx, bz, time);
+          if (water.wet < 0.14) continue;
+          o.position.set(bx, water.y + 0.028 + radius * 0.38, bz);
           o.rotation.set(0, heading, 0);
           o.scale.set(radius * 1.3, radius * 0.72, radius);
           o.updateMatrix();

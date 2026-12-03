@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { biome, CHUNK_SIZE, elevation, hash, STARTER_SITES, WATER_LEVEL } from './terrain';
+import { biome, CHUNK_SIZE, elevation, hash, ridgesNear, STARTER_SITES, WATER_LEVEL } from './terrain';
+import type { HighGround } from './terrain';
 
 const meadow = new T.Color('#96ad71'),
   moss = new T.Color('#5f936e'),
@@ -77,12 +78,30 @@ function clearAround(x: number, z: number) {
     pathDistance(x, z) < 1.15
   );
 }
+// A scuffed footpath follows the real saddle. Its middle disappears first as water rises.
+function ridgePathDistance(x: number, z: number, ridges: readonly HighGround[]) {
+  let nearest = Infinity;
+  for (const { knoll, summit } of ridges) {
+    const dx = summit.x - knoll.x,
+      dz = summit.z - knoll.z,
+      length = Math.hypot(dx, dz);
+    const u = Math.min(1, Math.max(0, ((x - knoll.x) * dx + (z - knoll.z) * dz) / (length * length)));
+    const bend = Math.sin(2 * Math.PI * u) * 0.88;
+    const offset = Math.hypot(
+      x - (knoll.x + dx * u - (dz / length) * bend),
+      z - (knoll.z + dz * u + (dx / length) * bend)
+    );
+    nearest = Math.min(nearest, offset);
+  }
+  return nearest;
+}
 export function terrainChunk(seed: number, cx: number, cz: number) {
   const group = new T.Group(),
     startX = cx * CHUNK_SIZE,
     startZ = cz * CHUNK_SIZE,
     grid = 16,
     spacing = CHUNK_SIZE / grid;
+  const ridges = ridgesNear(seed, startX + CHUNK_SIZE * 0.5, startZ + CHUNK_SIZE * 0.5, CHUNK_SIZE * 1.12);
   const positions: number[] = [],
     shades: number[] = [],
     indices: number[] = [];
@@ -102,7 +121,8 @@ export function terrainChunk(seed: number, cx: number, cz: number) {
       if (slope > 0.32) c.lerp(stone, Math.min(0.88, (slope - 0.32) * 1.6));
       if (y < WATER_LEVEL + 1) c.lerp(shore, Math.min(0.9, Math.max(0, 1 - (y - WATER_LEVEL) * 0.75)));
       if (y > 4) c.lerp(dry, Math.min(0.55, (y - 4) * 0.1));
-      c.lerp(track, Math.max(0, 1 - pathDistance(x, z) / 1.25) * 0.67).multiplyScalar(0.93 + grit * 0.12);
+      const trodden = Math.max(1 - pathDistance(x, z) / 1.25, 1 - ridgePathDistance(x, z, ridges) / 1.45);
+      c.lerp(track, Math.max(0, trodden) * 0.67).multiplyScalar(0.93 + grit * 0.12);
       shades.push(c.r, c.g, c.b);
       if (ix < grid && iz < grid) {
         const a = iz * (grid + 1) + ix,
@@ -134,6 +154,9 @@ export function terrainChunk(seed: number, cx: number, cz: number) {
       yaw = roll(4) * Math.PI * 2,
       size = 0.65 + roll(5) * 0.8;
     if (clearAround(x, z) || y < WATER_LEVEL - 0.3) continue;
+    const pass = ridgePathDistance(x, z, ridges);
+    // Keep sightlines open from the trophy to the high beacon; sedges can still fringe the path.
+    if (pass < (n < 28 ? 3.5 : 0.64)) continue;
     if (
       n < 14 &&
       v < (land === 'canopy' ? 0.9 : land === 'delta' ? 0.46 : land === 'station' ? 0.17 : 0.36) &&
