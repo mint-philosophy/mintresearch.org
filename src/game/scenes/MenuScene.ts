@@ -177,6 +177,23 @@ export class MenuScene extends Phaser.Scene {
     });
     this.refreshRunBonus();
 
+    const frontier = this.add.text(107, 204, 'THE SLOPLANDS', {
+      fontFamily: '"JetBrains Mono", monospace', fontSize: '13px', fontStyle: 'bold',
+      color: '#182e29', backgroundColor: '#a4d9ad', padding: { x: 10, y: 7 },
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.add.text(107, 230, 'Open world · Press F', {
+      fontFamily: '"JetBrains Mono", monospace', fontSize: '10px', color: '#b4d6ab',
+    }).setOrigin(.5);
+    const explore = () => {
+      audioEngine.stopTrack();
+      window.dispatchEvent(new Event('data-dash-explore'));
+    };
+    frontier.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+      event.stopPropagation();
+      explore();
+    });
+    this.input.keyboard!.on('keydown-F', (event: KeyboardEvent) => { if (!event.repeat) explore(); });
+
     // Start prompt
     const prompt = this.add.text(GAME_WIDTH / 2, 466, '[ Press ENTER to start ]', {
       fontFamily: '"JetBrains Mono", monospace',
