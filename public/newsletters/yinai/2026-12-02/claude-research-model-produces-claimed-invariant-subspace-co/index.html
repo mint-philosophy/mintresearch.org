@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Anthropic credits Claude with a counterexample to the invariant subspace conjecture — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-02">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-02">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 2 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Anthropic credits Claude with a counterexample to the invariant subspace conjecture</h1>
+<p class="dek">An independent proof-checking service rebuilt the Lean proof from source. Tyler Orden separately compared the statement it checks with the original problem and reported that they match.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 2 December 2026</span> <span class="chip">681 words · ~3 min</span></div>
+<div class="article-body">
+<p>Anthropic says an internal Claude model found a counterexample to a conjecture about what happens to familiar matrix algebra in infinitely many dimensions. Because every complex square matrix has an eigenvector, there is always a line it maps into itself, and mathematicians have long asked whether an infinite-dimensional analogue of a matrix must preserve at least one nonzero, proper closed subspace. Claude’s five-page manuscript, <a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/paper.pdf">“A counterexample to the invariant subspace problem on ℓ²,”</a> dates its negative answer to November 14. Anthropic researchers, who <a href="https://github.com/anthropics/formal-math/pull/72">released the paper and a Lean proof on December 2</a>, say they checked the argument and worked with Claude on the exposition.</p><p>The example acts on ℓ², the space of complex sequences whose squared magnitudes have a finite sum. Its operator never increases a vector’s length. Start with any nonzero vector, apply the operator repeatedly, and take linear combinations of the vectors you obtain, including the one you started with. According to the theorem, these combinations approximate every vector in the space as closely as you like. Otherwise their closure would itself be a smaller, nonzero closed subspace preserved by the operator. One example on ℓ² therefore <a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/Solution.lean">disproves the general conjecture</a>, which asserted that every bounded operator on every separable infinite-dimensional complex Hilbert space has such a subspace.</p><p>Starting with the zero operator in one dimension, Claude’s construction at each stage takes several copies of the preceding space, applies the old operator in each copy, and introduces a small change that couples the copies together. Although each finite stage still has invariant subspaces, the operators, extended to the full space, approach a limit as the changes get smaller. To see why a subspace cannot survive in that limit, suppose one did. Choose a nonzero vector inside it and a nonzero vector perpendicular to it. Every polynomial in the operator must take the first vector somewhere perpendicular to the second, yet the coupling lets the proof build a polynomial that moves the first vector a measurable distance in the second vector’s direction, even after accounting for every later change. That gives the contradiction.</p><p>Claude drew on an earlier AI construction. On November 5, the manuscript says, the model read <a href="https://arxiv.org/abs/2610.17090">Ying Xie’s account</a> of OpenAI’s October release. Xie discussed the paper <a href="https://github.com/openai/math/blob/main/preprints/Backward-intertwiners-and-a-transitive-commutant-September-27-2026/paper.pdf">“Backward intertwiners and a transitive commutant.”</a> OpenAI had ruled out a subspace preserved simultaneously by every operator commuting with its example. OpenAI’s operator itself still preserved smaller subspaces. Claude borrowed the idea of building with blocks whose invariant subspaces form a chain, then coupled the blocks so the projections that had kept them separate in OpenAI’s construction would no longer commute with the operator. <a href="https://bsky.app/profile/pekka.bsky.social/post/3n3pui7du7k23">Pekka Lund’s Bluesky thread</a> drew attention to that acknowledgment hours after the release.</p><p>The <a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/Statement.lean">formal statement</a> defines ℓ² using Lean’s mathematical library and asks directly whether a closed subspace preserved by the constructed operator must equal zero or the whole space. The <a href="https://github.com/anthropics/formal-math/actions/runs/46938503872/job/143666838606">repository’s verification job passed</a>, including a second proof checker called nanoda. The independent proof-checking site <a href="https://isitsolved.com/lean/receipts/1e60951a9ee4">Is it solved?</a> also recorded a successful rebuild from source on December 2. It found that the main theorems used only Lean’s standard axioms and contained no placeholders for missing proofs. Readers can also inspect <a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/DEVIATIONS.md">where the two proofs differ</a>. The written argument extends each finite operator to act on copies throughout the full space and bounds the largest possible error across unit vectors. The Lean proof extends each operator by zero outside its finite space and establishes convergence for each vector. Its final error bound doubles, but the error still goes to zero.</p><p>Independent researcher <a href="https://vibemathlab.com/guide/did-ai-solve-the-invariant-subspace-problem">Tyler Orden compared the Lean statement with the original question</a> and reported that they match, though he read the verification log without rebuilding the proof. While the automated checks establish that the formal argument goes through, no independent operator theorist had publicly reviewed the full written argument by the end of December 2. The result directly contradicts the positive answers proposed separately in 2023 by <a href="https://arxiv.org/abs/2305.15442">Per Enflo</a> and <a href="https://arxiv.org/abs/2307.08176">Charles Neville</a>. Enflo’s much earlier counterexample for a different kind of Banach space had left the Hilbert-space question open.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/paper.pdf">A counterexample to the invariant subspace problem on ℓ²</a> <span class="how">— Read the complete TeX manuscript. Construction, contradiction, related work and AI usage statement.</span></li>
+<li><a href="https://github.com/anthropics/formal-math/tree/main/isp-hilbert-spaces">Anthropic’s formal mathematics repository</a> <span class="how">— Assignment source. Read the full README, theorem mapping and check instructions.</span></li>
+<li><a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/Statement.lean">Formal statement</a> <span class="how">— Read the exact Mathlib definitions and quantifiers.</span></li>
+<li><a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/Solution.lean">Proof of the general negative answer</a> <span class="how">— Read how the general proposition is contradicted by the example.</span></li>
+<li><a href="https://github.com/anthropics/formal-math/actions/runs/46938503872/job/143666838606">Verification job for the merged commit</a> <span class="how">— Confirmed success through the GitHub check-runs API.</span></li>
+<li><a href="https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/DEVIATIONS.md">Differences between the paper and Lean</a> <span class="how">— Read the record of both constructions and the final error estimates.</span></li>
+<li><a href="https://github.com/openai/math/blob/main/preprints/Backward-intertwiners-and-a-transitive-commutant-September-27-2026/paper.pdf">Backward intertwiners and a transitive commutant</a> <span class="how">— September manuscript, released in October, concerns hyperinvariance.</span></li>
+<li><a href="https://arxiv.org/abs/2610.17090">What the Machine Invented, Ying Xie</a> <span class="how">— Verified survey authorship and date. Anthropic identifies section 9.4.3 as the source Claude read.</span></li>
+<li><a href="https://arxiv.org/abs/2305.15442">On the invariant subspace problem in Hilbert spaces, Per Enflo</a> <span class="how">— Earlier positive claim.</span></li>
+<li><a href="https://arxiv.org/abs/2307.08176">A proof of the invariant subspace conjecture for separable Hilbert spaces, Charles W. Neville</a> <span class="how">— Independent earlier positive claim.</span></li>
+<li><a href="https://vibemathlab.com/guide/did-ai-solve-the-invariant-subspace-problem">Tyler Orden’s statement check</a> <span class="how">— First-person description of comparing the theorem with the Lean statement, reading the log and limits of his check.</span></li>
+<li><a href="https://bsky.app/profile/pekka.bsky.social/post/3n3pui7du7k23">Pekka Lund’s December 2 thread</a> <span class="how">— Read the fetched thread including the contribution from Joshua Zelinsky. Same-day relay.</span></li>
+<li><a href="https://github.com/anthropics/formal-math/pull/72">Publication pull request</a> <span class="how">— Merge time verified as December 2 at 18:16 UTC.</span></li>
+<li><a href="https://news.ycombinator.com/item?id=50734752">Hacker News discussion</a> <span class="how">— Read the original thread through the HN API. Context and reactions, no expert sign-off.</span></li>
+<li><a href="https://isitsolved.com/lean/receipts/1e60951a9ee4">Is it solved? — Lean receipt for the invariant subspace proof</a> <span class="how">— The site's December 2 receipt records an outside source build at the release commit and acceptance of the three main theorems with standard axioms and no placeholders.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Story selection curated by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-claude-research-model-produces-claimed-invariant-subspace-co">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-02/claude-research-model-produces-claimed-invariant-subspace-co</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
