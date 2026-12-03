@@ -50,6 +50,8 @@ export interface FrontierInput {
   reel?: number;
   /** Optional visible entity selected by a ray or pointer. Empty uses generous aim assist. */
   targetId?: string;
+  /** A deliberate tap/click on an actor. Hovering alone keeps the usual contextual action. */
+  actionTargetId?: string;
 }
 export interface Rope {
   targetId: string;

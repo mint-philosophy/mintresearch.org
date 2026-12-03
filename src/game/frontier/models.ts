@@ -42,7 +42,7 @@ function joint(parent: THREE.Group, name: string, at: V = O) {
 }
 
 // Merge each rigid piece of a character or building. Clones share its geometry and material.
-class Clay {
+export class Clay {
   private parts: THREE.BufferGeometry[] = [];
 
   put(source: THREE.BufferGeometry, col: number, at: V = O, size: V = ONE, rot: V = O) {
@@ -813,24 +813,21 @@ function anchor(bough: boolean) {
 function cargo(variant: string) {
   const root = new THREE.Group(),
     p = new Clay();
-  if (variant === 'comment-roll') {
-    // A rain-softened scroll of duplicate forms, still wound on its wooden axle.
-    p.drum([0, 0.39, 0.0], 0.32, 0.32, 0.9, c.cream, [0, 0, HALF_PI], 24);
-    for (const s of [-1, 1]) {
-      p.drum([s * 0.48, 0.39, 0], 0.345, 0.345, 0.068, c.oak, [0, 0, HALF_PI], 22);
-      p.drum([s * 0.53, 0.39, 0], 0.1, 0.1, 0.12, c.pine, [0, 0, HALF_PI]);
-      for (let i = 1; i <= 3; i++) p.rim([s * 0.454, 0.39, 0], i * 0.078, 0.009, 0xc7ad81, [0, HALF_PI, 0]);
-      p.drum([s * 0.31, 0.39, 0.0], 0.328, 0.328, 0.043, c.copper, [0, 0, HALF_PI], 20);
-    }
-    p.box([0.02, 0.16, 0.34], [0.67, 0.032, 0.34], 0xf5e9c9, [0.18, 0, -0.035]);
-    for (let i = 0; i < 4; i++)
+  if (variant === 'manuscript-bale') {
+    for (let n = 0; n < 11; n++) {
+      const skew = Math.sin(n * 2.4) * 0.09;
       p.box(
-        [-0.012, 0.192 - i * 0.006, 0.239 + i * 0.057],
-        [0.37 - i * 0.022, 0.006, 0.012],
-        0x74675b,
-        [0.18, 0, -0.035]
+        [skew, 0.084 + n * 0.06, 0.02 * Math.cos(n)],
+        [1.14, 0.061, 0.83],
+        [0xe9d7a9, 0xf5e7c6, 0xcfc49b][n % 3],
+        [0, skew * 1.6, 0]
       );
-    p.beam([-0.48, 0.4, 0.02], [-0.16, 0.56, 0.12], 0.035, c.pine);
+    }
+    for (const x of [-0.34, 0.34]) {
+      p.box([x, 0.37, 0.007], [0.057, 0.71, 0.96], c.copper);
+    }
+    p.rim([0, 0.8, 0], 0.15, 0.033, c.brass);
+    for (let n = 0; n < 3; n++) p.box([0, 0.721, -0.25 + n * 0.085], [0.43 - n * 0.05, 0.009, 0.026], c.iron);
   } else if (variant === 'vote-weight') {
     p.drum([0, 0.14, 0], 0.41, 0.53, 0.27, c.iron, O, 8);
     p.drum([0, 0.315, 0], 0.35, 0.43, 0.16, c.brass, O, 8);
@@ -1064,7 +1061,14 @@ function deltaMill() {
     w.box([Math.cos(a), Math.sin(a), -0.08], [0.11, 0.38, 0.39], i % 2 ? c.oak : c.timber, [0, 0, a]);
   }
   w.finish(rotor);
-  enamelSign(root, [0.54, 2.86, -1.76], 1.86, 'Public Comment Mill', '1,000,000 FILED · 1 SENTENCE', '#5d4a36');
+  enamelSign(
+    root,
+    [0.54, 2.86, -1.76],
+    2.14,
+    'The Paper Mill',
+    'A MILLION MANUSCRIPTS · TWO REVIEWERS',
+    '#5d4230'
+  );
   m.finish(root);
   return root;
 }
@@ -1130,7 +1134,14 @@ function bellExchange() {
     );
   }
   l.finish(lever);
-  enamelSign(root, [0, 3.26, -1.38], 2.52, 'The Float Exchange', 'IPO TODAY · VOTES SOLD SEPARATELY', '#64413c');
+  enamelSign(
+    root,
+    [0, 3.26, -1.38],
+    2.52,
+    'The Float Exchange',
+    'IPO TODAY · VOTES SOLD SEPARATELY',
+    '#64413c'
+  );
   m.finish(root);
   return root;
 }
@@ -1199,7 +1210,14 @@ function coolingWorks() {
   for (let i = 0; i < 12; i++)
     m.box([-0.27 + i * 0.211, 1.03, -1.381], [0.087, 1.23, 0.14], i % 2 ? c.iron : c.edge);
   for (const x of [-0.27, 2.06]) m.box([x, 1.86, -1.8], [0.54, 0.18, 0.83], c.copper);
-  enamelSign(root, [0.93, 1.54, -1.28], 2.24, 'Projected sales  $3.7T', 'WASHER REQUISITION PENDING', '#354d56');
+  enamelSign(
+    root,
+    [0.93, 1.54, -1.28],
+    2.24,
+    'Projected sales  $3.7T',
+    'WASHER REQUISITION PENDING',
+    '#354d56'
+  );
   for (const [i, shade] of [c.teal, c.copper].entries()) {
     const x = -2.54 + i * 0.38;
     m.tube(

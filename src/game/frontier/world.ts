@@ -2,6 +2,8 @@ import { CHUNK_SIZE, STARTER_SITES, WATER_LEVEL, biome, elevation } from './terr
 import { RESEARCH, localCall, makeEntities, nextLead, siteName } from './sites';
 import { FINDINGS, encounterId, sidePrompt } from './encounters';
 import { makeSupports, resolveSupports } from './collision';
+import { PaperSurge } from './surge';
+import { MobWorld } from './mobs';
 import type { EncounterId } from './encounters';
 import { blank, readSave, writeSave } from './save';
 import type { WorldStorage, SavedWorld, Fieldwork } from './save';
@@ -18,6 +20,7 @@ import type {
   Waypoint,
 } from './types';
 export type * from './types';
+export type { FiledPaper, Refuge, SurgePhase } from './surge';
 export { CHUNK_SIZE, WATER_LEVEL } from './terrain';
 export { RESEARCH } from './sites';
 export { FRONTIER_SAVE_KEY } from './save';
@@ -50,6 +53,9 @@ function newSeed(): number {
 export class FrontierWorld {
   readonly seed: number;
   readonly player: Player;
+  readonly surge: PaperSurge;
+  readonly mobs: MobWorld;
+  chorus = 0;
   entities: FrontierEntity[] = [];
   rope: Rope | null = null;
   target: FrontierEntity | null = null;
@@ -73,6 +79,7 @@ export class FrontierWorld {
   private coyote = 0;
   private jumpBuffer = 0;
   private quietTime = 0;
+  private aimedId?: string;
 
   constructor(storage: WorldStorage | null = browserStorage(), seed?: number) {
     this.storage = storage;
@@ -83,8 +90,12 @@ export class FrontierWorld {
     const floor = this.floor(x, z);
     const y = clamp(this.data.player.y ?? floor, floor, floor + 30);
     this.player = { x, z, y, vx: 0, vy: 0, vz: 0, heading: this.data.heading, grounded: y <= floor + 0.002 };
+    this.surge = new PaperSurge(this.seed, this.player, this.data.surge);
+    this.chorus = this.data.surge?.chorus ?? 0;
+    this.mobs = new MobWorld(this.seed);
     this.refreshArea();
     this.updateResidents();
+    this.updateMobs(0, false);
     this.select();
     this.rebuildJournal();
     this.save();
@@ -216,7 +227,12 @@ export class FrontierWorld {
   }
 
   private rebuildJournal() {
-    const entries: JournalEntry[] = [];
+    const entries: JournalEntry[] = this.surge.archive.map((n) => ({
+      id: 'surge:paper:' + n.wave,
+      kind: 'finding',
+      title: n.title,
+      text: n.observation + ' Signed and filed at ' + n.station + ' · ' + n.points + ' points.',
+    }));
     for (const id of Object.keys(FINDINGS) as EncounterId[]) {
       if (this.data.investigations[id] === 3) entries.push(FINDINGS[id]);
     }
@@ -334,6 +350,7 @@ export class FrontierWorld {
   }
 
   private select(preferred?: string) {
+    this.aimedId = preferred;
     const p = this.player,
       fx = Math.sin(p.heading),
       fz = Math.cos(p.heading);
@@ -376,6 +393,13 @@ export class FrontierWorld {
     }
   }
 
+  get mobFocus() {
+    const mob = this.mobs.focus;
+    if (!mob || this.call || this.surge.near || !this.mobs.prompt) return null;
+    if (!this.focus || this.aimedId === mob.id) return mob;
+    return flat(mob.pos, this.player) + 0.35 < flat(this.focus.pos, this.player) ? mob : null;
+  }
+
   get prompt(): string {
     if (this.call)
       return this.call.mode === 'listen'
@@ -385,6 +409,8 @@ export class FrontierWorld {
           : this.call.mode === 'retry'
             ? 'Listen again'
             : 'Field note recorded';
+    if (this.surge.action) return this.surge.action;
+    if (this.mobFocus) return this.mobs.prompt;
     const e = this.focus;
     if (!e) return '';
     if (encounterId(e.variant)) return sidePrompt(e);
@@ -407,6 +433,14 @@ export class FrontierWorld {
           : this.call.mode === 'success'
             ? 'A new friend for your field journal.'
             : 'Watch the pulses, then echo them.';
+    if (this.surge.near === 'source')
+      return 'Use the instrument to put an original reading in your notebook.';
+    if (this.surge.near === 'desk')
+      return this.surge.notebook.verified
+        ? 'Give the scientist the notebook, then file the paper after the methods are signed.'
+        : 'The scientist needs the original field measurement.';
+    if (this.surge.risk > 0.52)
+      return 'The paper is soaking through. Get inside the moving dry ring or swing above the ink.';
     if (this.rope?.kind === 'swing')
       return 'Move to swing. Reel in to climb. Release to carry your momentum.';
     if (this.rope?.kind === 'haul')
@@ -438,7 +472,7 @@ export class FrontierWorld {
     if (!progress?.tracks) return 'Examine the animal sign beside the path.';
     if (!progress.repaired)
       return near.district === 'delta'
-        ? 'Hook the comment roll and pull it clear of the intake.'
+        ? 'Hook the manuscript bale and haul it out of the submission sluice.'
         : near.district === 'exchange'
           ? 'Haul the founder votes onto the bell pad. Catch the bell during its quiet beat.'
           : 'Haul the cooling manifold to the valve, then open the nursery return.';
@@ -456,7 +490,7 @@ export class FrontierWorld {
     }
     if (e.variant === 'station') {
       this.say(
-        'Flood marks on the door read “The Slopocalypse, 2026.” A pencilled map points upstream to the paper mill, the IPO bell and a dry cooling pond.'
+        'The reviewer pencilled a question on the station map: “Where was the control?” Draft feedback caught the missing measurement. The scientist who ran the experiment writes the account.'
       );
       return;
     }
@@ -511,11 +545,66 @@ export class FrontierWorld {
     }
     this.say(
       e.district === 'delta'
-        ? 'Hook the roll of identical comments. Drag it several paces away from the blocked intake.'
+        ? 'Every draft cites the same reedskipper sighting. One observer left a real print. Hook the bale of manuscripts and drag it clear of the submission sluice to find it.'
         : e.district === 'exchange'
           ? 'IPO day. Every buyer got a paper share. The founder kept that brass block. Haul it onto the bell pad.'
           : 'The works forecast trillions in sales. The nursery pipe is waiting on a six-cent washer. Haul the spare manifold here, then vote to open the valve.'
     );
+  }
+
+  /** The walls that block Minty also interrupt a Shoggoth's sightline and a companion's next stride. */
+  private readonly clearSight = (from: Vec3, to: Vec3) => {
+    const n = Math.max(1, Math.ceil(flat(from, to) / 0.52));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const x = from.x + (to.x - from.x) * t,
+        y = from.y + (to.y - from.y) * t,
+        z = from.z + (to.z - from.z) * t;
+      if (y < this.heightAt(x, z) + 0.06) return false;
+      for (const s of this.supports) {
+        const dx = x - s.x,
+          dz = z - s.z;
+        if (Math.abs(dx) > 2.4 || Math.abs(dz) > 2.4 || y > s.top || y < s.base) continue;
+        const lx = dx * s.cos - dz * s.sin,
+          lz = dx * s.sin + dz * s.cos;
+        if (
+          s.round
+            ? lx * lx + lz * lz < (s.halfX + 0.08) ** 2
+            : Math.abs(lx) < s.halfX + 0.08 && Math.abs(lz) < s.halfZ + 0.08
+        )
+          return false;
+      }
+    }
+    return true;
+  };
+
+  private updateMobs(dt: number, interact: boolean, actionTargetId?: string) {
+    this.chorus = Math.max(0, this.chorus - dt);
+    const events = this.mobs.step(dt, {
+      player: this.player,
+      refuge: this.surge.phase === 'ebb' ? null : this.surge.target,
+      heightAt: (x, z) => this.heightAt(x, z),
+      hasLineOfSight: this.clearSight,
+      urgent: this.surge.phase === 'closing' || this.surge.phase === 'crest',
+      interact,
+      targetId: actionTargetId ?? this.aimedId,
+    });
+    for (const event of events) {
+      if (event.kind === 'chorus') this.chorus = event.seconds;
+      else if (event.kind === 'clean') this.surge.addInk(-event.amount);
+      else {
+        if (
+          flat(this.player, this.surge.target) < 3.2 ||
+          (this.surge.phase === 'ebb' && flat(this.player, this.surge.origin) < 3.2)
+        )
+          continue;
+        if (!this.chorus) this.surge.addInk(event.amount);
+        this.player.vx += event.dx;
+        this.player.vz += event.dz;
+      }
+      this.say(event.text);
+      this.dirty = true;
+    }
   }
 
   private updateCall(dt: number, input: FrontierInput) {
@@ -636,7 +725,7 @@ export class FrontierWorld {
     const wet = this.heightAt(p.x, p.z) < WATER_LEVEL - 0.15 && p.y < WATER_LEVEL + 0.1;
     if (p.grounded) {
       const blend = 1 - Math.exp(-dt * (len > 0.06 ? 15 : 11)),
-        speed = wet ? 3.1 : 6.2;
+        speed = (wet ? 3.1 : 6.2) * (this.chorus > 0 ? 1 : 1 - 0.18 * this.surge.risk);
       p.vx += (ix * speed - p.vx) * blend;
       p.vz += (iz * speed - p.vz) * blend;
     } else {
@@ -736,12 +825,61 @@ export class FrontierWorld {
       this.updateResidents(dt);
       return;
     }
-    if (input.interact) this.interact();
+    let mobAction = false;
+    if (input.interact) {
+      if (input.actionTargetId?.startsWith('mob:')) {
+        const mob = this.mobs.actors.find((actor) => actor.id === input.actionTargetId);
+        if (mob && mob.kind !== 'shoggoth' && flat(mob.pos, this.player) <= 2.85) mobAction = true;
+        else if (mob)
+          this.say(
+            mob.kind === 'shoggoth'
+              ? 'Watch the mask. The ink ring follows the wind-up.'
+              : 'Get closer to ' + mob.label + ' to interact.',
+            2.5
+          );
+      } else if (this.surge.near) {
+        const count = this.surge.archived;
+        this.say(this.surge.interact(), 6.5);
+        if (count !== this.surge.archived) this.rebuildJournal();
+        this.save();
+      } else if (this.mobFocus || (input.targetId?.startsWith('mob:') && !this.focus)) mobAction = true;
+      else this.interact();
+    }
     if (!this.call) {
       if (input.grapple) this.cast();
       if (input.jump) this.jumpBuffer = 0.135;
       const n = Math.max(1, Math.ceil(dt * 90));
       for (let i = 0; i < n; i++) this.integrate(dt / n, input);
+      const advancing =
+        this.surge.phase !== 'ebb' ||
+        this.surge.remaining > 0 ||
+        this.chorus > 0 ||
+        (this.surge.near === 'desk' && this.surge.state.rewrite >= 0 && !this.surge.notebook.written);
+      this.updateMobs(dt, mobAction, input.actionTargetId);
+      const outcome = this.surge.step(dt, this.chorus > 0);
+      if (advancing && dt > 0) this.dirty = true;
+      if (outcome === 'spill') {
+        const safe = this.surge.origin;
+        Object.assign(this.player, { x: safe.x, y: safe.y, z: safe.z, vx: 0, vy: 0, vz: 0, grounded: true });
+        this.rope = null;
+        this.coyote = 0;
+        this.jumpBuffer = 0;
+        this.say(
+          'The notebook spilled. Back at ' +
+            safe.name +
+            ', your filed papers and field journal are dry. Take a fresh notebook when ready.',
+          8
+        );
+      } else if (outcome === 'sheltered')
+        this.say('You reached the dry ring. Finish writing and sign at the desk when you are ready.', 7);
+      else if (outcome === 'late')
+        this.say(
+          'The desk closed with the crest. Explore during the ebb, or return to ' +
+            this.surge.origin.name +
+            ' for another survey.',
+          7
+        );
+      if (outcome) this.save();
     }
     this.refreshArea();
     this.updateResidents(dt);
@@ -755,7 +893,13 @@ export class FrontierWorld {
     this.data.player = { x: p.x, y: p.y, z: p.z };
     this.data.heading = p.heading;
     this.data.chunks = [...this.visited];
+    this.surge.state.chorus = this.chorus;
+    this.data.surge = this.surge.state;
     const imported = writeSave(this.storage, this.data);
+    if (imported.surge && this.data.surge) {
+      this.surge.restore(this.data.surge);
+      this.chorus = this.data.surge.chorus ?? 0;
+    }
     if (imported.notes) this.rebuildJournal();
     if (imported.cargo.length) {
       for (const id of imported.cargo) {

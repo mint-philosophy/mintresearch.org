@@ -1,5 +1,7 @@
 import type { District, Point } from './terrain';
 import type { EncounterId, Investigations } from './encounters';
+import { mergeSurge, readSurge } from './surge';
+import type { SurgeSave } from './surge';
 
 export const FRONTIER_SAVE_KEY = 'mint-data-dash-frontier-v1';
 export type WorldStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -14,6 +16,7 @@ export interface SavedWorld {
   work: Record<string, Fieldwork>;
   cargo: Record<string, CargoPosition>;
   investigations: Investigations;
+  surge?: SurgeSave;
   places: Record<string, Point & { district: District }>;
 }
 export function blank(seed: number): SavedWorld {
@@ -47,6 +50,7 @@ export function readSave(storage: WorldStorage | null): SavedWorld | null {
     const v = JSON.parse(raw);
     if (!v || v.version !== 1 || !Number.isInteger(v.seed) || v.seed < 0 || v.seed > 0xffffffff) return null;
     const result = blank(v.seed);
+    result.surge = readSurge(v.surge);
     if (point(v.player)) {
       result.player = { x: v.player.x, z: v.player.z };
       const y = (v.player as Point & { y?: number }).y;
@@ -84,11 +88,19 @@ export function readSave(storage: WorldStorage | null): SavedWorld | null {
 
 /** Discoveries compose across open tabs; a moved object's latest position wins. */
 export function writeSave(storage: WorldStorage | null, current: SavedWorld) {
-  const imported = { notes: false, cargo: [] as string[] };
+  const imported = { notes: false, surge: false, cargo: [] as string[] };
   if (!storage) return imported;
   try {
     const previous = readSave(storage);
     if (previous?.seed === current.seed) {
+      if (current.surge && previous.surge) {
+        const newest = mergeSurge(current.surge, previous.surge);
+        if (newest !== current.surge) {
+          imported.notes = newest.archive.length !== current.surge.archive.length;
+          current.surge = newest;
+          imported.surge = true;
+        }
+      }
       current.chunks = [...new Set([...previous.chunks, ...current.chunks])];
       for (const [id, place] of Object.entries(previous.places)) {
         if (!current.places[id]) {
