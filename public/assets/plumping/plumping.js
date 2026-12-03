@@ -14,6 +14,7 @@
 (function () {
   'use strict';
   var ROOT = '/assets/birds/';
+  var FAMILY_VERSION = '?v=20261202-chicks';
   var PUFF_CAP = Infinity, PUFF_STEP = 0.035, PUFF_POSE_AT = 6, DOTE_AT = 15, CHICK_CAP = 28, CHICK_DOTE = 12, BEAT = 70;
   var HEART = '<svg viewBox="-12 -14 24 20" width="100%" height="100%"><path d="M0 4C-7-2-11-7-6-11C-3-13 0-11 0-8C0-11 3-13 6-11C11-7 7-2 0 4Z" fill="#f27c95" stroke="#3a2a2a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   var CROWN = '<svg viewBox="0 0 40 26" width="100%" height="100%"><path d="M3 23 L5 7 L13 15 L20 3 L27 15 L35 7 L37 23 Z" fill="#f5c542" stroke="#3a2a2a" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="17" r="2.6" fill="#e2547a" stroke="#3a2a2a" stroke-width="1.2"/></svg>';
@@ -132,7 +133,9 @@
   var voices = {};
   var stage, birdEl, img, fx;
 
-  function src(sp, pose, big) { return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp'; }
+  function src(sp, pose, big) {
+    return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp' + (/^(chick-|egg-hatching$)/.test(pose) ? FAMILY_VERSION : '');
+  }
   function sprite(pose) {
     var r = man[S.sp].big[pose];
     return r ? { pose: pose, r: r, src: src(S.sp, pose, true) } : null;
@@ -496,6 +499,8 @@
     if (fx.querySelector('.plump-egg,.plump-chick')) return;
     var e = sprite('egg'), hch = sprite('egg-hatching');
     if (!e || !hch) return;
+    var parent = S, species = art(S.sp);
+    var motion = import(ROOT + 'chick-motion.js').then(function (m) { return m.chickGait(species); }).catch(function () { return null; });
     S.eggs++; save(); updateSheet();
     var g = geometry(), b = head(), eh = Math.max(22, b.h * 0.28), ex = Math.max(30, Math.min(g.W - 30, b.x - S.face * b.w * 0.55));
     var el = document.createElement('img'); el.className = 'plump-egg'; el.alt = ''; el.src = e.src;
@@ -507,20 +512,24 @@
       el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (g.perch - hh + 4) + 'px';
       el.style.transformOrigin = '50% 100%';
       el.style.transform = reduced() ? '' : 'rotate(' + (ms > 700 ? 14 * Math.sin((ms - 700) / 85) * Math.max(0, 1 - (ms - 700) / 1700) : 0) + 'deg)';
-      if (t >= 1) chick(ex, g.perch, eh);
+      if (t >= 1 && S === parent && el.isConnected) chick(ex, g.perch, eh, motion);
     });
   }
-  function chick(sx, sy, h0) {
+  function chick(sx, sy, h0, motion) {
     var walk = sprite('chick-walking'), preen = sprite('chick-preening'), puffd = sprite('chick-puffed');
     if (!walk) return;
     var el = document.createElement('button'), im = document.createElement('img'), c = { x: sx, y: sy, h: h0, scale: 1, puff: 0, sp: walk };
+    motion.then(function (gait) { c.gait = gait; });
     el.type = 'button'; el.className = 'plump-chick'; el.setAttribute('aria-label', 'The ' + S.info.name + ' chick. Press it to make it preen.');
     im.alt = ''; im.src = walk.src; el.appendChild(im); fx.appendChild(el);
-    var g = geometry(), x1 = g.W * (S.x < 0.5 ? 0.72 : 0.28), y1 = g.H - 8, h1 = Math.min(g.H * 0.42, 190), t0 = performance.now(), left = 0, gone = false;
-    function draw(now, rot, bob, flip) {
+    var g = geometry(), x1 = g.W * (S.x < 0.5 ? 0.72 : 0.28), y1 = g.H - 8, h1 = Math.min(g.H * 0.42, 190), t0 = performance.now(), left = 0, preenTimer = 0, gone = false;
+    var quietArrival = reduced();
+    c.face = x1 < sx ? -1 : 1;
+    function draw() {
       var h = c.h * c.scale, w = h * c.sp.r;
-      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = (c.x - w / 2) + 'px'; el.style.top = (c.y - h + (bob || 0)) + 'px';
-      el.style.transform = 'rotate(' + (rot || 0) + 'deg) scaleX(' + (flip || 1) + ')';
+      var lift = c.step ? c.step.lift * h : 0, tilt = c.step ? c.step.tilt * c.face : 0;
+      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = (c.x - w / 2) + 'px'; el.style.top = (c.y - h - lift) + 'px';
+      el.style.transform = 'rotate(' + tilt.toFixed(1) + 'deg) scaleX(' + c.face + ')';
     }
     function later() { clearTimeout(left); left = setTimeout(leave, 10000); }
     el.addEventListener('click', function (ev) {
@@ -528,24 +537,46 @@
       c.sp = preen || walk; im.src = c.sp.src;
       if (c.puff < CHICK_CAP) { c.puff++; c.scale = 1 + PUFF_STEP * c.puff; }
       if (c.puff >= CHICK_DOTE) { var b = S.box; S.box = { x: c.x, top: c.y - c.h * c.scale, w: c.h * c.sp.r, h: c.h }; hearts(c.puff === CHICK_DOTE ? 5 : 2); S.box = b; }
-      setTimeout(function () { if (gone) return; c.sp = c.puff >= PUFF_POSE_AT && puffd ? puffd : walk; im.src = c.sp.src; draw(); }, 700);
+      clearTimeout(preenTimer);
+      preenTimer = setTimeout(function () { if (gone || !el.isConnected) return; c.sp = c.puff >= PUFF_POSE_AT && puffd ? puffd : walk; im.src = c.sp.src; draw(); }, 700);
       draw();
     });
     (function f(now) {
       if (!el.isConnected || gone) return;
-      var e = now - t0, t = Math.min(1, e / 4200), k = t * t * (3 - 2 * t);
+      var e = now - t0, duration = 4200, t = Math.min(1, e / duration);
+      if (quietArrival || reduced()) {
+        quietArrival = true;
+        c.x = x1; c.y = y1; c.h = h1; c.step = null; draw();
+        el.style.opacity = Math.min(1, e / 420);
+        if (e < 420) requestAnimationFrame(f); else later();
+        return;
+      }
+      c.step = c.gait && c.gait(t, duration);
+      var travel = c.step ? c.step.travel : t, k = travel * travel * (3 - 2 * travel);
       c.x = sx + (x1 - sx) * k; c.y = sy + (y1 - sy) * k; c.h = h0 * Math.pow(h1 / h0, t);
-      if (reduced()) { c.x = x1; c.y = y1; c.h = h1; draw(); later(); return; }
-      draw(now, t < 1 ? 7 * Math.sin(e / 280 * Math.PI) : 0, t < 1 ? -Math.abs(Math.sin(e / 280 * Math.PI)) * c.h * 0.04 : 0, t < 1 && Math.floor(e / 280) % 2 ? -1 : 1);
+      draw();
       if (t < 1) requestAnimationFrame(f); else later();
     })(performance.now());
     function leave() {
-      gone = true; c.sp = walk; im.src = walk.src; c.scale = 1;
-      var W = stage.clientWidth, tx = c.x < W / 2 ? -c.h : W + c.h, fx0 = c.x, start = performance.now();
+      if (gone || !el.isConnected) return;
+      gone = true; clearTimeout(preenTimer);
+      var W = stage.clientWidth, width = c.h * c.scale * walk.r;
+      var tx = c.x < W / 2 ? -width : W + width, fx0 = c.x, start = performance.now(), fadeAt = null;
+      if (!reduced()) { c.sp = walk; im.src = walk.src; c.face = tx < fx0 ? -1 : 1; }
       (function f(now) {
-        var e = now - start, t = Math.min(1, e / 2400);
-        c.x = fx0 + (tx - fx0) * t * t * (3 - 2 * t);
-        draw(now, reduced() ? 0 : 6 * Math.sin(e / 260 * Math.PI), 0, Math.floor(e / 260) % 2 ? -1 : 1);
+        if (!el.isConnected) return;
+        if (reduced() || fadeAt !== null) {
+          if (fadeAt === null) fadeAt = now;
+          var opacity = Math.max(0, 1 - (now - fadeAt) / 500);
+          el.style.opacity = opacity;
+          if (opacity > 0) requestAnimationFrame(f); else el.remove();
+          return;
+        }
+        var duration = 2400, t = Math.min(1, (now - start) / duration);
+        c.step = c.gait && c.gait(t, duration);
+        var travel = c.step ? c.step.travel : t;
+        c.x = fx0 + (tx - fx0) * travel * travel * (3 - 2 * travel);
+        draw();
         if (t < 1) requestAnimationFrame(f); else el.remove();
       })(performance.now());
     }
@@ -575,6 +606,7 @@
       return r.json();
     });
   }
+  function catalogue(file) { return readJson(ROOT + file + FAMILY_VERSION); }
   function hasArt(a) { return a && a.big && a.big.idle && a.big.puffed && a.big.doting; }
 
   var NOTE_TITLES = { habitat: 'Where it lives', behavior: 'What it does', significance: 'Why it matters' };
@@ -706,7 +738,7 @@
   }
 
   function loadClues() {
-    readJson(ROOT + 'outlines.json').then(function (groups) {
+    catalogue('outlines.json').then(function (groups) {
       var key = 'mint-bird-clues', byKey = new Map(), legacyWeights = new Map(), current = [];
       var bitCounts = new Uint8Array(256);
       for (var i = 1; i < bitCounts.length; i++) bitCounts[i] = bitCounts[i >> 1] + (i & 1);
@@ -782,14 +814,14 @@
     }
     status.textContent = 'Opening your aviary…';
     var jobs = [], legacy = ids.filter(function (id) { return Object.hasOwn(BIRDS, id); });
-    jobs.push(readJson(ROOT + 'voices.json').then(function (lines) { voices = lines; }).catch(function () { /* calls and poses still work */ }));
+    jobs.push(catalogue('voices.json').then(function (lines) { voices = lines; }).catch(function () { /* calls and poses still work */ }));
     if (legacy.length) {
-      jobs.push(readJson(ROOT + 'manifest.json').then(function (m) {
+      jobs.push(catalogue('manifest.json').then(function (m) {
         legacy.forEach(function (id) { var a = m[art(id)]; if (hasArt(a)) man[id] = a; });
       }));
     }
     if (ids.length > legacy.length) {
-      jobs.push(Promise.all([readJson(ROOT + 'regional.json'), readJson(ROOT + 'regional-manifest.json')]).then(function (data) {
+      jobs.push(Promise.all([catalogue('regional.json'), catalogue('regional-manifest.json')]).then(function (data) {
         data[0].forEach(function (row) { if (ids.includes(row.id) && hasArt(data[1][row.id])) addRegional(row, data[1][row.id]); });
       }));
     }
@@ -806,7 +838,7 @@
       var asked = new URLSearchParams(location.search).get('bird');
       choose(mine.includes(asked) ? asked : pick(mine), false);
       requestAnimationFrame(frame);
-      readJson(ROOT + 'field-notes.json').then(function (guide) {
+      catalogue('field-notes.json').then(function (guide) {
         mine.forEach(function (id) {
           var key = art(id), entry = guide[key];
           if (entry && /^[a-z0-9-]+$/.test(entry.habitat) && Array.isArray(entry.facts)) fieldGuide[key] = entry;

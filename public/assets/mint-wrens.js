@@ -32,7 +32,9 @@
     'egg-hatching': 0.719, egg: 0.762, 'fly-belly-down': 1.455, 'fly-belly-mid': 1.818, 'fly-belly-up': 1.088,
     'fly-side-down': 1.616, 'fly-side-mid': 2.105, 'fly-side-up': 1.103, puffed: 1.067
   };
-  function sprite(n, r) { return { n: n, r: r, src: ROOT + n + '.webp' }; }
+  var FAMILY_VERSION = '?v=20261202-chicks';
+  function poseFile(n) { return n + '.webp' + (/^(chick-|egg-hatching$)/.test(n) ? FAMILY_VERSION : ''); }
+  function sprite(n, r) { return { n: n, r: r, src: ROOT + poseFile(n) }; }
   var fx = {};
   Object.keys(EXTRA).forEach(function (n) { fx[n] = sprite(n, EXTRA[n]); });
   fx.eating.tip = [0.999, 0.354];
@@ -80,7 +82,7 @@
     return k;
   }
   function birdKit(sp, m) {
-    function s(n) { return m[n] ? { n: n, r: m[n], src: BIRDS + sp + '/' + n + '.webp' } : null; }
+    function s(n) { return m[n] ? { n: n, r: m[n], src: BIRDS + sp + '/' + poseFile(n) } : null; }
     var wings = ['fly-up', 'fly-mid', 'fly-down', 'fly-mid'].map(s), k = { sp: sp, wings: { side: wings }, puffed: s('puffed'), doting: s('doting'),
       egg: s('egg'), hatch: s('egg-hatching'), 'chick-walking': s('chick-walking'), 'chick-preening': s('chick-preening'), 'chick-puffed': s('chick-puffed'), poses: {} };
     Object.keys(m).forEach(function (n) {
@@ -1073,6 +1075,7 @@
     var self = this;
     if (hatching || document.querySelector('.wren-chick')) return;
     hatching = true;
+    var motion = import(BIRDS + 'chick-motion.js').then(function (m) { return m.chickGait(b.kit.sp); }).catch(function () { return null; });
     this.speak(b, 'egg');
     var egg = document.createElementNS(NS, 'image'), eh = Math.max(12, Math.round(b.sz * 0.33)), side = b.face > 0 ? -1 : 1, ex = b.x + side * b.sz * 0.44, ey = b.y;
     function show(sp, h) { egg.setAttribute('href', sp.src); egg.setAttribute('width', (h * sp.r).toFixed(1)); egg.setAttribute('height', h); egg.setAttribute('x', (-h * sp.r / 2).toFixed(1)); egg.setAttribute('y', -h); }
@@ -1095,13 +1098,14 @@
       if (t < 1) { requestAnimationFrame(frame); return; }
       var o = self.origin();
       setTimeout(function () { holder.remove(); }, 300);
-      new Chick(self, b, ex + o.x, ey + o.y, eh);
+      new Chick(self, b, ex + o.x, ey + o.y, eh, motion);
     })(performance.now());
   };
 
-  function Chick(flock, mother, sx, sy, h0) {
+  function Chick(flock, mother, sx, sy, h0, motion) {
     var self = this;
     this.flock = flock; this.mother = mother; this.kit = mother.kit; this.puff = 0; this.scale = 1;
+    motion.then(function (gait) { self.gait = gait; });
     var el = this.el = document.createElement('button'), img = this.img = document.createElement('img');
     el.type = 'button'; el.className = 'wren-chick'; el.setAttribute('aria-label', 'A ' + SPECIES[mother.kit.sp].name + ' chick has hatched. Press to make it preen and puff up.');
     img.alt = ''; el.appendChild(img); document.body.appendChild(el);
@@ -1109,33 +1113,39 @@
     el.addEventListener('click', function (e) { e.stopPropagation(); self.poke(); });
     el.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); self.leave(); } });
     var h1 = Math.min(280, window.innerHeight * 0.42), x1 = window.innerWidth / 2, y1 = window.innerHeight - 40;
-    this.x = sx; this.y = sy; this.h = h0;
+    this.x = sx; this.y = sy; this.h = h0; this.face = x1 < sx ? -1 : 1;
     if (reduced) { this.x = x1; this.y = y1; this.h = h1; this.draw(); el.style.opacity = 0; this.fade(0, 1, 700, function () { self.ready(); }); return; }
     var t0 = 0, dur = 4600;
     function frame(now) {
-      if (!el.isConnected) return;
+      if (!el.isConnected || self.going) return;
       if (!t0) t0 = now;
-      var e = now - t0, t = Math.min(1, e / dur), k = t * t * (3 - 2 * t);
+      var t = reduced ? 1 : Math.min(1, (now - t0) / dur);
+      self.step = self.gait && self.gait(t, dur);
+      var travel = self.step ? self.step.travel : t, k = travel * travel * (3 - 2 * travel);
       self.x = sx + (x1 - sx) * k; self.y = sy + (y1 - sy) * k;
       self.h = h0 * Math.pow(h1 / h0, t);
-      self.flip = Math.floor(e / 280) % 2 ? -1 : 1;
-      self.rot = t < 1 ? 7 * Math.sin(e / 280 * Math.PI) : 0;
-      self.bob = t < 1 ? -Math.abs(Math.sin(e / 280 * Math.PI)) * self.h * 0.04 : 0;
       self.draw();
-      if (t < 1) requestAnimationFrame(frame); else { self.flip = 1; self.draw(); self.ready(); }
+      if (t < 1) requestAnimationFrame(frame); else self.ready();
     }
     requestAnimationFrame(frame);
   }
   Chick.prototype.sprite = function (sp) { if (sp) { this.sp = sp; this.img.src = sp.src; } };
   Chick.prototype.draw = function () {
     var h = this.h * this.scale, w = h * this.sp.r, el = this.el;
+    var lift = this.step ? this.step.lift * h : 0, tilt = this.step ? this.step.tilt * this.face : 0;
     el.style.width = w.toFixed(1) + 'px'; el.style.height = h.toFixed(1) + 'px';
-    el.style.left = (this.x - w / 2).toFixed(1) + 'px'; el.style.top = (this.y - h + (this.bob || 0)).toFixed(1) + 'px';
-    el.style.transform = 'rotate(' + (this.rot || 0).toFixed(1) + 'deg) scaleX(' + (this.flip || 1) + ')';
+    el.style.left = (this.x - w / 2).toFixed(1) + 'px'; el.style.top = (this.y - h - lift).toFixed(1) + 'px';
+    el.style.transform = 'rotate(' + tilt.toFixed(1) + 'deg) scaleX(' + this.face + ')';
   };
   Chick.prototype.fade = function (a, b, dur, done) {
-    var el = this.el, t0 = 0;
-    (function frame(now) { if (!t0) t0 = now; var t = Math.min(1, (now - t0) / dur); el.style.opacity = a + (b - a) * t; if (t < 1) requestAnimationFrame(frame); else if (done) done(); })(performance.now());
+    var self = this, el = this.el, t0 = performance.now();
+    cancelAnimationFrame(this.fadeFrame);
+    (function frame(now) {
+      if (!el.isConnected) return;
+      var t = Math.min(1, (now - t0) / dur);
+      el.style.opacity = a + (b - a) * t;
+      if (t < 1) self.fadeFrame = requestAnimationFrame(frame); else if (done) done();
+    })(t0);
   };
   Chick.prototype.ready = function () {
     var m = this.mother; hatching = false;
@@ -1144,16 +1154,17 @@
   };
   Chick.prototype.later = function () { var self = this; clearTimeout(this.timer); this.timer = setTimeout(function () { self.leave(); }, 8000); };
   Chick.prototype.poke = function () {
-    if (window.MintBirdSounds) window.MintBirdSounds.pop({ freq: 700 + 40 * this.puff });
     var self = this;
     if (this.going) return;
+    if (window.MintBirdSounds) window.MintBirdSounds.pop({ freq: 700 + 40 * this.puff });
     this.later();
     clearTimeout(this.preenT);
     this.sprite(this.kit['chick-preening']); this.draw();
     if (this.puff < CHICK_CAP) {
       this.puff++;
-      var from = this.scale, to = puffSize(this.puff), t0 = 0;
+      var index = this.puff, from = this.scale, to = puffSize(index), t0 = 0;
       (function frame(now) {
+        if (self.going || !self.el.isConnected || self.puff !== index) return;
         if (!t0) t0 = now;
         var t = Math.min(1, (now - t0) / (reduced ? 220 : 520));
         self.scale = from + (to - from) * (reduced ? t : spring(t)); self.draw();
@@ -1186,18 +1197,20 @@
   Chick.prototype.leave = function () {
     var self = this, el = this.el;
     if (this.going) return; this.going = true;
-    clearTimeout(this.timer);
-    if (reduced || !this.flock.alive()) { this.fade(1, 0, 700, function () { el.remove(); }); return; }
+    if (hatching) { hatching = false; this.mother.busy = !!this.mother.puff; }
+    clearTimeout(this.timer); clearTimeout(this.preenT);
+    if (reduced || !this.flock.alive()) { this.fade(el.style.opacity === '' ? 1 : Number(el.style.opacity), 0, 700, function () { el.remove(); }); return; }
     this.sprite(this.kit['chick-walking']);
     var w = this.h * this.scale * this.sp.r, tx = this.x < window.innerWidth / 2 ? -w : window.innerWidth + w, ty = this.y;
     var sx = this.x, sy = this.y, h0 = this.h * this.scale, h1 = h0 * 0.8, t0 = 0, dur = 2600;
-    this.scale = 1;
+    this.scale = 1; this.face = tx < sx ? -1 : 1;
     (function frame(now) {
       if (!t0) t0 = now;
-      var e = now - t0, t = Math.min(1, e / dur), k = t * t * (3 - 2 * t);
+      var t = Math.min(1, (now - t0) / dur);
+      if (reduced) { self.fade(1, 0, 500, function () { el.remove(); }); return; }
+      self.step = self.gait && self.gait(t, dur);
+      var travel = self.step ? self.step.travel : t, k = travel * travel * (3 - 2 * travel);
       self.x = sx + (tx - sx) * k; self.y = sy + (ty - sy) * k; self.h = h0 * Math.pow(h1 / h0, t);
-      self.flip = Math.floor(e / 260) % 2 ? -1 : 1; self.rot = 6 * Math.sin(e / 260 * Math.PI);
-      self.bob = -Math.abs(Math.sin(e / 260 * Math.PI)) * self.h * 0.03;
       self.draw();
       if (t < 1) requestAnimationFrame(frame); else el.remove();
     })(performance.now());
@@ -2290,7 +2303,7 @@
     return names.map(function (sp) { return appearance(kits[sp]); });
   }
   function birdData(file, fallback) {
-    return fetch(BIRDS + file).then(function (r) { return r.ok ? r.json() : fallback; }).catch(function () { return fallback; });
+    return fetch(BIRDS + file + FAMILY_VERSION).then(function (r) { return r.ok ? r.json() : fallback; }).catch(function () { return fallback; });
   }
   function regionalKit(row, manifest) {
     var id = row.id;

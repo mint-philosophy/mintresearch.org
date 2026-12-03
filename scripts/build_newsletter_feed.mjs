@@ -71,7 +71,7 @@ export function publishedStorySlugs(html, date) {
 
 function withBirds(html) {
   if (html.includes('/assets/mint-banner.js') || html.includes('data-no-flock')) return html;
-  return html.replace('</head>', '<script src="/assets/mint-banner.js" defer></script>\n</head>');
+  return html.replace('</head>', '<script src="/assets/mint-banner.js?v=13" defer></script>\n</head>');
 }
 
 export async function buildNewsletterFeed(directory) {
