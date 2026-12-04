@@ -1,9 +1,10 @@
 import type { TrackData } from '../../systems/AudioEngine';
+import { arrangeClassic } from '../arrangement';
 
 // Menu — Music Box Jingle
 // BPM 90, C major pentatonic (C D E G A), 4-bar loop
 // Gentle, inviting, music-box quality
-export const menuTrack: TrackData = {
+const musicBox: TrackData = {
   bpm: 90,
   loop: true,
   notes: [
@@ -50,3 +51,5 @@ export const menuTrack: TrackData = {
     ],
   ],
 };
+
+export const menuTrack = arrangeClassic(musicBox, 'water', 'field');

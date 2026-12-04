@@ -17,7 +17,8 @@
   var FLY_AREA = 2500;    /* a flying wren's drawn area, so tall and wide frames read the same size */
   var BEAT = 62;          /* ms per wingbeat frame */
   var PUFF_CAP = Infinity, PUFF_STEP = 0.035, PUFF_POSE_AT = 6, DOTE_AT = 15, CHICK_CAP = 28, CHICK_DOTE = 12;
-  var EGG_CHANCE = 0.04;  /* per puffing click; add ?egg to the address to see it every time */
+  var EGG_CHANCE = 0.003, BROOD_REST_MS = 90000;
+  var lastEggAt = 0;
   var HEART = 'M0 4C-7-2-11-7-6-11C-3-13 0-11 0-8C0-11 3-13 6-11C11-7 7-2 0 4Z';
   var STILL = /[?&]still\b/.test(location.search);
 
@@ -32,7 +33,7 @@
     'egg-hatching': 0.719, egg: 0.762, 'fly-belly-down': 1.455, 'fly-belly-mid': 1.818, 'fly-belly-up': 1.088,
     'fly-side-down': 1.616, 'fly-side-mid': 2.105, 'fly-side-up': 1.103, puffed: 1.067
   };
-  var FAMILY_VERSION = '?v=20261202-chicks';
+  var FAMILY_VERSION = '?v=20261202-chicks', CATALOG_VERSION = '?v=20261204-world';
   function poseFile(n) { return n + '.webp' + (/^(chick-|egg-hatching$)/.test(n) ? FAMILY_VERSION : ''); }
   function sprite(n, r) { return { n: n, r: r, src: ROOT + poseFile(n) }; }
   var fx = {};
@@ -423,7 +424,7 @@
     b.im.setAttribute('width', w.toFixed(1)); b.im.setAttribute('height', h.toFixed(1));
     if (b.rb) rainbowSync(b);
   };
-  /* the rainbow plumptious wren: a rainbow that slides across the drawing, keeping its outlines */
+  /* the rainbow Carolina wren: a rainbow that slides across the drawing, keeping its outlines */
   var RB_N = 0;
   function rainbowDefs(svg) {
     if (svg.querySelector('#mint-rainbow')) return;
@@ -448,7 +449,7 @@
     if (b.rb) { b.rb.img.parentNode.remove(); b.rb.rect.remove(); b.rb = null; }
     b.rainbow = !!rainbow;
     if (!b.rainbow) return;
-    b.info = { name: 'rainbow plumptious wren', h: SPECIES.wren.h };
+    b.info = { name: 'rainbow Carolina wren', h: SPECIES.wren.h };
     makeRainbow(this, b); b.cur = null; this.perched(b, b.own);
   };
   Flock.prototype.place = function (b) {
@@ -899,6 +900,55 @@
     var self = this;
     return this.birds.filter(function (b) { return !b.busy && !b.trick && !b.away && !b.puff && !b.focused && !b.stay && self.seen(b); });
   };
+  /* A visiting player borrows the actual perched bird. Its own SVG carries the same
+     wingbeats, name and colours across the edge of the canvas and back to a perch. */
+  Flock.prototype.visitGame = function (canvas) {
+    if (reduced || document.hidden) return null;
+    var f = this, rect = canvas.getBoundingClientRect(), o = f.origin();
+    if (rect.width < 1 || rect.bottom < 40 || rect.top > innerHeight - 40) return null;
+    if (f.birds.some(function (b) { return b.g.hasAttribute('data-data-dash-visitor'); })) return null;
+    var candidates = f.idle().filter(function (b) {
+      var x = o.x + b.x, y = o.y + b.y - b.sz / 2;
+      return b.perch && !b.perch.gone && !b.info.ground && !b.held && !b.pinned && !b.sleeping &&
+        (x < rect.left + 12 || x > rect.right - 12 || y < rect.top + 12 || y > rect.bottom - 12);
+    });
+    if (!candidates.length) return null;
+    var b = pick(candidates), home = b.perch, returned = false, scale = b.scale;
+    b.busy = b.flyingNow = true;
+    b.g.dataset.dataDashVisitor = b.kit.sp;
+    b.g.style.pointerEvents = 'none';
+    var hit = b.g.querySelector('.wren-hit');
+    if (hit) hit.style.pointerEvents = 'none';
+    b.g.setAttribute('tabindex', '-1');
+    /* Keep the home perch occupied so it follows a reflow and nobody takes it mid-flight. */
+    f.flowSoon();
+    return {
+      species: b.info.name, x: o.x + b.x, y: o.y + b.y - b.sz / 2,
+      move: function (x, y, time, size) {
+        if (returned) return;
+        var origin = f.origin(), nx = x - origin.x;
+        if (Math.abs(nx - b.x) > 0.35) b.face = nx > b.x ? 1 : -1;
+        b.scale = scale * size; b.x = nx; b.y = y - origin.y + b.sz * b.scale / 2;
+        b.lift = 0; b.flipY = 1;
+        f.flying(b, b.kit.wings.side[Math.floor(time / BEAT) % b.kit.wings.side.length]);
+        f.place(b);
+      },
+      leave: function () {
+        if (returned) return;
+        returned = true;
+        delete b.g.dataset.dataDashVisitor;
+        b.g.style.pointerEvents = '';
+        if (hit) hit.style.pointerEvents = '';
+        b.g.setAttribute('tabindex', '0');
+        var perch = home && !home.gone && (!home.bird || home.bird === b) ? home : f.freePerch(b);
+        if (!perch) { f.leave(b); b.busy = b.flyingNow = false; b.scale = scale; f.flyOff(b); return; }
+        f.settle(b, perch);
+        f.flight(b, { x: perch.x, y: perch.y, perch: perch }, { toScale: scale, dur: 1100 }, function () {
+          b.busy = false; f.landed(b); f.flowSoon();
+        });
+      }
+    };
+  };
   Flock.prototype.shuffle = function () {
     var self = this, puffed = this.birds.filter(function (b) { return b.puff && !b.flyingNow && !b.held && self.seen(b); });
     if (puffed.length && Math.random() < 0.5) { this.turn(pick(puffed)); return; }
@@ -1005,7 +1055,7 @@
       this.fidget();
       this.sound(b, 'puff', { level: b.puff, vol: 0.28 });
       if (b.puff === 1 && b.kit.sp !== 'chickadee') this.speak(b, 'plump');
-      if (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search)) this.layEgg(b);
+      if ((Date.now() - lastEggAt >= BROOD_REST_MS && Math.random() < EGG_CHANCE) || /[?&]egg\b/.test(location.search)) this.layEgg(b);
     } else {
       this.resize(b, b.scale + 0.06, true);
       if (b.kit.sp === 'cockatoo' && Math.random() < 0.3) this.say(b, 'SQUAWK!', true);
@@ -1075,6 +1125,7 @@
     var self = this;
     if (hatching || document.querySelector('.wren-chick')) return;
     hatching = true;
+    lastEggAt = Date.now();
     var motion = import(BIRDS + 'chick-motion.js').then(function (m) { return m.chickGait(b.kit.sp); }).catch(function () { return null; });
     this.speak(b, 'egg');
     var egg = document.createElementNS(NS, 'image'), eh = Math.max(12, Math.round(b.sz * 0.33)), side = b.face > 0 ? -1 : 1, ex = b.x + side * b.sz * 0.44, ey = b.y;
@@ -1367,7 +1418,7 @@
   };
   /* an egg out of the blue, from a bird that is not even puffed up */
   Flock.prototype.surprise = function () {
-    var idle = this.idle(); if (!idle.length || hatching || document.querySelector('.wren-chick')) return false;
+    var idle = this.idle(); if (!idle.length || hatching || Date.now() - lastEggAt < BROOD_REST_MS || document.querySelector('.wren-chick')) return false;
     this.layEgg(pick(idle));
     return true;
   };
@@ -1884,6 +1935,7 @@
       foodsBox.appendChild(btn);
     });
     function add(k) {
+      finishFieldTask('feeder');
       var s = feedLoad();
       s[k] = k === 'suet' ? 100 : Math.min(100, s[k] + 25); s.fills = (s.fills || 0) + 1; feedSave(s); flock.feedNow = s; draw();
       if (window.MintBirdSounds) window.MintBirdSounds.crack({ vol: 0.25, clicks: 5 });
@@ -1985,7 +2037,7 @@
   /* ---- the Aviary's record (2 Dec 2026): which birds you have caught (by plumping them, below).
      Kept in localStorage ("mint-bird-dex"). Some birds are rarer than others, and the rarer ones take
      far more plumping; house sparrows are common and graded A (plumptious) to D (not plump) by how far you
-     had plumped the one you caught. One wren in ten million is a rainbow plumptious wren. -------------------------------- */
+     had plumped the one you caught. The Grand Tour and the wardrobe trials open the rainbow wren’s fieldwork. -------------------------------- */
   var RARITY = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8,
     goose: 8, stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4,
     barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1 };
@@ -1999,7 +2051,42 @@
     var night = new Date().getHours(); night = night < 6 || night >= 21;
     return (h.indexOf(n) >= 0 ? 6 : 1) * (n === 'pygmyowl' && night ? 3 : 1);
   }
-  var DEX_KEY = 'mint-bird-dex', RAINBOW_ODDS = 1e-7;
+  var DEX_KEY = 'mint-bird-dex', fieldwork;
+  var fieldTasks = {
+    feeder: 'Could you fill the bird feeder on the MINT home page?',
+    habitat: 'Show a friend its natural habitat in your Aviary.',
+    map: 'Open the Corpus Map and pick a paper or a topic for me.'
+  };
+  function canMeetRainbow() { return fieldwork && fieldwork.eligible(); }
+  function finishFieldTask(key) {
+    if (fieldwork && fieldwork.complete(key) && window.MintWrens.flock) window.MintWrens.flock.toast('Wren fieldwork • 12 XP earned.');
+  }
+  function hearMapChoice(doc) {
+    if (!doc) return;
+    doc.addEventListener('click', function (event) {
+      if (event.target.closest && event.target.closest('canvas,.filter-chip,.paper-node,[data-paper],#graph svg')) finishFieldTask('map');
+    });
+  }
+  if (/^\/corpus-map(?:\/|$)/.test(location.pathname)) {
+    var mapFrame = document.querySelector('iframe[src*="paper-map"]');
+    if (mapFrame) {
+      hearMapChoice(mapFrame.contentDocument);
+      mapFrame.addEventListener('load', function () { hearMapChoice(mapFrame.contentDocument); });
+    }
+  }
+  function rainbowTrust(flock,b) {
+    if (b.caughtNow || dexAll().rainbow) return;
+    var t = fieldwork.progress(), path = location.pathname.replace(/index\.html$/, ''), previous = t.visits[path] || 0;
+    t.met = true; t.visits[path] = Math.min(6, previous + 1); fieldwork.save(t);
+    var plumps = Object.values(t.visits).reduce(function (a,n) { return a+n; }, 0);
+    var missing = Object.keys(fieldTasks).find(function (k) { return !t.tasks[k]; });
+    if (!missing && plumps >= 24) { b.caughtNow = true; flock.caught(b,'rainbow',plumps); return; }
+    if (b.puff === 1 || previous === 5) {
+      var hint = missing ? fieldTasks[missing] : 'Meet me on another MINT page for a few more plumps.';
+      flock.say(b, hint);
+      flock.toast((Math.min(24,plumps) + Object.keys(t.tasks).length * 12) + ' / 60 wren XP. ' + hint);
+    }
+  }
   function dexAll() { try { return JSON.parse(localStorage.getItem(DEX_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function dexPut(key, fn) { var d = dexAll(), r = d[key] || { first: Date.now(), count: 0 }; fn(r); d[key] = r; try { localStorage.setItem(DEX_KEY, JSON.stringify(d)); } catch (e) { /* forgets */ } return r; }
   window.MintWrens.dex = dexAll;
@@ -2008,7 +2095,7 @@
   Flock.prototype.befriend = function (b) {
     var key = b.rainbow ? 'rainbow' : b.kit.sp, isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird';
     dexPut(key, function (r) { r.count++; r.name = name; if (key === 'sparrow') r.grade = gradeOf(b.maxPuff || b.puff); });
-    if (isNew) this.toast(name + ' the ' + (b.rainbow ? 'rainbow plumptious wren' : b.info.name) + ' trusts you now, and has joined your Aviary.');
+    if (isNew) this.toast(name + ' the ' + (b.rainbow ? 'Rainbow Carolina Wren' : b.info.name) + ' trusts you now, and has joined your Aviary.');
   };
   Flock.prototype.grade = function (b) {
     var g = gradeOf(b.maxPuff || b.puff), old = (dexAll().sparrow || {}).grade;
@@ -2120,11 +2207,12 @@
   /* ---- catching (2 Dec 2026, second version): Seth dropped the secret tap rhythms. A bird joins your
      Aviary once you have plumped it far enough in one go (stop for six seconds and it starts to let
      the air out). Common birds take a couple of dozen plumps; rare ones hundreds; the condor over
-     three hundred; the rainbow wren five hundred. A bird lets you know when you are halfway and close. */
-  function catchAt(key) { if (key === 'rainbow') return 500; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARITY[key] || 6))); }
+     three hundred. The rainbow wren remembers its plumps and fieldwork across visits. */
+  function catchAt(key) { if (key === 'rainbow') return 24; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARITY[key] || 6))); }
   window.MintWrens.catchAt = catchAt;
   Flock.prototype.trust = function (b) {
-    var key = b.rainbow ? 'rainbow' : b.kit.sp, need = catchAt(key), p = b.puff;
+    if (b.rainbow) { rainbowTrust(this,b); return; }
+    var key = b.kit.sp, need = catchAt(key), p = b.puff;
     if (p >= 15) b.secretPending = true;
     if (p >= need && !b.caughtNow) { b.caughtNow = true; this.caught(b, key, need); return; }
     if (b.caughtNow) return;
@@ -2132,7 +2220,7 @@
     else if (p >= need * 0.5 && (b.told || 0) < 1) { b.told = 1; this.hearts(b, 2); this.toast((b.mem ? b.mem.name : 'This bird') + ' is halfway to joining your Aviary.'); }
   };
   Flock.prototype.caught = function (b, key, need) {
-    var isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird', what = b.rainbow ? 'rainbow plumptious wren' : b.info.name;
+    var isNew = !dexAll()[key], name = b.mem ? b.mem.name : 'This bird', what = b.rainbow ? 'Rainbow Carolina Wren' : b.info.name;
     dexPut(key, function (r) { r.count++; r.name = name; r.plumps = need; if (key === 'sparrow') r.grade = gradeOf(b.maxPuff || b.puff || 0); });
     clueSpecies.delete(key);
     this.hearts(b, 8); this.sound(b, 'call', { vol: 0.6 });
@@ -2234,10 +2322,10 @@
 
   /* Draw the region before the bird. Keeping the tickets for this tab lets a reader
      encounter both countries while moving between pages. Rarity still applies within each region. */
-  var regionCounts = { MD: 7, West: 7, AU: 6, shared: 1 }, tickets;
+  var regionCounts = { MD: 7, West: 7, AU: 6, World: 7, shared: 1 }, tickets;
   function regionOf(id) {
     var row = SPECIES[id].regional;
-    if (row) return row.region === 'AU' || row.region === 'MD' ? row.region : 'West';
+    if (row) return row.region === 'World' || row.region === 'AU' || row.region === 'MD' ? row.region : 'West';
     if (AUSSIE[id] || id === 'egoldfinch') return 'AU';
     if (['sparrow', 'goose', 'chicken'].includes(id)) return 'shared';
     if (['condor', 'pygmyowl', 'stellersjay', 'canyonwren'].includes(id)) return 'West';
@@ -2247,7 +2335,7 @@
   function chooseRegion(available, occupied) {
     if (!tickets) {
       try { tickets = JSON.parse(sessionStorage.getItem('mint-bird-regions')); } catch (e) { /* in memory */ }
-      if (!Array.isArray(tickets) || tickets.length > 21 || !tickets.every(function (r) { return Object.hasOwn(regionCounts, r); })) tickets = [];
+      if (!Array.isArray(tickets) || tickets.length > 28 || !tickets.every(function (r) { return Object.hasOwn(regionCounts, r); })) tickets = [];
     }
     if (!tickets.length) Object.keys(regionCounts).forEach(function (r) {
       for (var i = 0; i < regionCounts[r]; i++) tickets.push(r);
@@ -2279,10 +2367,16 @@
     });
   }
   function drawSpecies(kits, excluded) {
-    var names = Object.keys(kits).filter(function (id) { return !excluded.has(id); });
+    var rarityRoll = Math.random();
+    if (rarityRoll < 1/6500 && kits.lammergeier && !excluded.has('lammergeier')) return kits.lammergeier;
+    if (rarityRoll >= 1/6500 && rarityRoll < 1/6500 + 1/2200 && kits.condor && !excluded.has('condor')) return kits.condor;
+    var names = Object.keys(kits).filter(function (id) { return id !== 'lammergeier' && id !== 'condor' && !excluded.has(id); });
     if (!names.length) return null;
     var region = chooseRegion(new Set(names.map(regionOf)), excluded);
     names = names.filter(function (id) { return regionOf(id) === region; });
+    // One draw in four is uniform inside its region. Even in the 98-bird pool,
+    // its least frequent ordinary visitor can still turn up more often than the condor.
+    if (Math.random() < 0.25) return kits[pick(names)];
     var weights = names.map(function (id) { return (RARITY[id] || 6) * habitatWeight(id) * (clueSpecies.has(id) ? 2.5 : 1); });
     var roll = Math.random() * weights.reduce(function (sum, weight) { return sum + weight; }, 0);
     for (var i = 0; i < names.length - 1; i++) { roll -= weights[i]; if (roll < 0) break; }
@@ -2291,10 +2385,16 @@
   function appearance(kit) {
     var sp = kit.sp;
     var own = sp === 'wren' ? kit.poses[pick(WRENS)[0]] : kit.poses[pick(SPECIES[sp].sit)] || kit.poses.idle;
-    return { kit: kit, own: own, rainbow: sp === 'wren' && (Math.random() < RAINBOW_ODDS || /[?&]rainbow\b/.test(location.search)) };
+    var rainbow = sp === 'wren' && canMeetRainbow() && (!dexAll().rainbow || Math.random() < 0.004);
+    return { kit: kit, own: own, rainbow: rainbow };
   }
   function chooseCast(kits, count, requested) {
-    var names = requested.filter(function (sp) { return Object.hasOwn(kits, sp); }).slice(0, 6), chosen = new Set(names);
+    var names = requested.filter(function (sp) { return Object.hasOwn(kits, sp); }).slice(0, 6);
+    if (!names.length && kits.wren && canMeetRainbow() && !dexAll().rainbow) {
+      var trail = fieldwork.progress();
+      if (trail.met || Math.random() < 0.16) names.push('wren');
+    }
+    var chosen = new Set(names);
     while (names.length < count) {
       var next = drawSpecies(kits, chosen);
       if (!next) break;
@@ -2303,7 +2403,7 @@
     return names.map(function (sp) { return appearance(kits[sp]); });
   }
   function birdData(file, fallback) {
-    return fetch(BIRDS + file + FAMILY_VERSION).then(function (r) { return r.ok ? r.json() : fallback; }).catch(function () { return fallback; });
+    return fetch(BIRDS + file + CATALOG_VERSION).then(function (r) { return r.ok ? r.json() : fallback; }).catch(function () { return fallback; });
   }
   function regionalKit(row, manifest) {
     var id = row.id;
@@ -2368,8 +2468,8 @@
       document.head.appendChild(style);
     }
     birdData('voices.json', {}).then(function (lines) { voices = lines; });
-    Promise.all([birdData('manifest.json', {}), birdData('regional.json', []), birdData('regional-manifest.json', {})]).then(function (data) {
-      var man = data[0], catalog = data[1], regionalArt = data[2];
+    Promise.all([birdData('manifest.json', {}), birdData('regional.json', []), birdData('regional-manifest.json', {}), import(BIRDS + 'wren-fieldwork.js').catch(function () { return null; })]).then(function (data) {
+      var man = data[0], catalog = data[1], regionalArt = data[2]; fieldwork = data[3];
       Object.keys((man.wren && man.wren.small) || {}).forEach(function (pose) {
         if (fx[pose] && man.wren.small[pose] > 0) fx[pose].r = man.wren.small[pose];
       });

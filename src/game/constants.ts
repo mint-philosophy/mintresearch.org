@@ -127,6 +127,18 @@ export const LEVEL_THEMES = {
   19: { name: 'Synthetic Media Studio', color: 0xec4899, bg: '#130612' },
   20: { name: 'War Claude', color: 0xb91c1c, bg: '#110707' },
   21: { name: 'The Weights', color: 0xa855f7, bg: '#05050b' },
+  22: { name: 'Yosemite Valley', color: 0x91c6ab, bg: '#16232a' },
+  23: { name: 'Yellowstone Geyser Run', color: 0xffbf6e, bg: '#16232a' },
+  24: { name: 'Kakadu Billabong', color: 0x91d4c5, bg: '#16232a' },
+  25: { name: 'Blue Mountains Echo', color: 0xacb9f4, bg: '#16232a' },
+  26: { name: 'Backyard Roo Rally', color: 0xf2b37c, bg: '#16232a' },
+  27: { name: 'Person of Interest', color: 0xe6c867, bg: '#16232a' },
+  28: { name: 'Hugging Face', color: 0xffcf56, bg: '#16232a' },
+  29: { name: 'Manuscript High Tide', color: 0xa7ce73, bg: '#16232a' },
+  30: { name: 'The 200,000-Page Proof', color: 0xc4a4e1, bg: '#16232a' },
+  31: { name: 'Recursive Self-Improvement', color: 0x7ce7bd, bg: '#16232a' },
+  32: { name: 'Judgment Day', color: 0xee9c8e, bg: '#16232a' },
+  33: { name: 'The Singularity', color: 0xe7b6ff, bg: '#16232a' },
 } as const;
 
 // Minty sprite colors for power-up cycling
@@ -195,6 +207,7 @@ export const SCENES = {
   PAUSE: 'PauseScene',
   GAMEOVER: 'GameOverScene',
   RUN_BONUS: 'RunBonusScene',
+  WARDROBE: 'WardrobeScene',
   CREDITS: 'Credits',
 } as const;
 
@@ -205,7 +218,8 @@ export type PowerUpType = keyof typeof POWERUP_DURATION | 'wren';
 export type PowerDownType = keyof typeof POWERDOWN_DURATION | 'dataLeak';
 export type LevelNumber =
   1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-  11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
+  11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |
+  22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33;
 
 export interface PlatformData {
   x: number;

@@ -7,11 +7,11 @@ export class GameOverScene extends Phaser.Scene {
     super({ key: SCENES.GAMEOVER });
   }
 
-  create(data: { score: number; papers: number; level: number; won: boolean }): void {
+  create(data: { score: number; papers: number; level: number; won: boolean; tour?: boolean }): void {
     this.cameras.main.setBackgroundColor(COLORS.bg0);
     const totalLevels = getTotalLevels();
 
-    const title = data.won ? 'LEVEL COMPLETE!' : 'GAME OVER';
+    const title = data.tour && data.won ? 'GRAND TOUR COMPLETE!' : data.won ? 'LEVEL COMPLETE!' : 'GAME OVER';
     const titleColor = data.won ? '#2ec4b6' : '#e06c75';
 
     this.add.text(GAME_WIDTH / 2, 100, title, {
@@ -32,6 +32,7 @@ export class GameOverScene extends Phaser.Scene {
     this.add.text(GAME_WIDTH / 2, 205, `Papers Collected: ${data.papers}`, style).setOrigin(0.5);
     this.add.text(GAME_WIDTH / 2, 230, `Level: ${data.level}`, style).setOrigin(0.5);
 
+    if (data.won && data.level === 26) this.add.text(GAME_WIDTH / 2, 263, 'Bush hats unlocked for Minty and Carol! Equip them in the Wardrobe.', { ...style, color: '#ffdb81' }).setOrigin(.5);
     if (data.won && data.level < totalLevels) {
       const next = this.add.text(GAME_WIDTH / 2, 300, '[ ENTER — Next Level ]', {
         ...style, color: '#2ec4b6',
@@ -46,13 +47,15 @@ export class GameOverScene extends Phaser.Scene {
       });
     } else if (data.won && data.level === totalLevels) {
       const levelName = LEVEL_THEMES[data.level]?.name.toUpperCase() || 'THE FINAL STAGE';
-      this.add.text(GAME_WIDTH / 2, 80, `YOU PASSED ${levelName}!`, {
+      this.add.text(GAME_WIDTH / 2, 66, data.tour ? 'ALL 34 COURSES CLEARED' : `YOU PASSED ${levelName}!`, {
         ...style, fontSize: '14px', color: '#e5c07b',
       }).setOrigin(0.5);
 
-      this.add.text(GAME_WIDTH / 2, 110, 'You crossed the whole stack, from the feeds to the fabs to the weights.', {
+      this.add.text(GAME_WIDTH / 2, 143, data.tour ? 'Press B in a course to become a Carolina Wren. Carol has earned her puffed plumage.' : 'Grand Tour unlocked! Find it on the title screen.', {
         ...style, fontSize: '11px', color: '#5c6370',
       }).setOrigin(0.5);
+
+      if (data.tour) this.add.text(GAME_WIDTH / 2, 163, 'Win the three wardrobe games, then listen to the wrens around MINT.', { ...style, color: '#b8d9ba' }).setOrigin(.5);
 
       // Credits sequence — starts after 2s
       this.time.delayedCall(2000, () => {
@@ -115,11 +118,12 @@ export class GameOverScene extends Phaser.Scene {
     menu.on('pointerdown', () => this.scene.start(SCENES.MENU));
     this.input.keyboard!.on('keydown-M', () => this.scene.start(SCENES.MENU));
 
+    if (data.tour && data.won) return;
     // Retry option
     const retry = this.add.text(GAME_WIDTH / 2, 405, '[ R — Retry Level ]', {
       ...style, fontSize: '10px', color: '#5c6370',
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    retry.on('pointerdown', () => this.scene.start(SCENES.LEVEL, { level: data.level }));
-    this.input.keyboard!.on('keydown-R', () => this.scene.start(SCENES.LEVEL, { level: data.level }));
+    retry.on('pointerdown', () => this.scene.start(SCENES.LEVEL, { level: data.level, tour: data.tour }));
+    this.input.keyboard!.on('keydown-R', () => this.scene.start(SCENES.LEVEL, { level: data.level, tour: data.tour }));
   }
 }

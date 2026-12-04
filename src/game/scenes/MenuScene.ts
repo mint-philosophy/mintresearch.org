@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { SCENES, COLORS, GAME_WIDTH, GAME_HEIGHT, LEVEL_THEMES } from '../constants';
 import type { LevelNumber } from '../constants';
-import { GameStateManager } from '../state/GameStateManager';
+import { GameStateManager, PARK_ENTRANCE, ARCADE_ENTRANCE, tourRoute } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
 import { RUN_UNLOCK_LEVEL } from './RunBonusScene';
 import { menuTrack } from '../audio/tracks/menu';
@@ -12,6 +12,7 @@ export class MenuScene extends Phaser.Scene {
   private static readonly LEVEL_ROW_HEIGHT = 24;
   private static readonly LEVEL_VISIBLE_ROWS = 6;
   private stateManager!: GameStateManager;
+  private leaving = false;
   private selectedLevel: number = 1;
   private levelTexts: Phaser.GameObjects.Text[] = [];
   private levelListContainer!: Phaser.GameObjects.Container;
@@ -26,12 +27,13 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     this.stateManager = new GameStateManager();
+    this.leaving = false;
+    audioEngine.setMuted(this.stateManager.muted);
+    this.selectedLevel = this.stateManager.canEnter(this.selectedLevel) ? this.selectedLevel : 1;
     this.levelTexts = [];
     this.konamiBuffer = [];
     this.cameras.main.setBackgroundColor(COLORS.bg0);
     this.drawRainbowBackdrop();
-    const totalLevels = getTotalLevels();
-
     // Title
     const title = this.add.text(GAME_WIDTH / 2, 60, 'DATA DASH', {
       fontFamily: '"JetBrains Mono", monospace',
@@ -63,7 +65,6 @@ export class MenuScene extends Phaser.Scene {
     }
 
     // Level select
-    const maxUnlocked = Math.min(this.stateManager.maxLevelUnlocked, totalLevels);
     const levelNames = this.getLevelNames();
 
     this.add.text(GAME_WIDTH / 2, 230, '── SELECT LEVEL ──', {
@@ -74,13 +75,13 @@ export class MenuScene extends Phaser.Scene {
 
     this.levelListContainer = this.add.container(GAME_WIDTH / 2, MenuScene.LEVEL_LIST_TOP);
 
-    const listMask = this.make.graphics({ x: 0, y: 0, add: false });
+    const listMask = this.make.graphics({ x: 0, y: 0 }, false);
     listMask.fillRect(GAME_WIDTH / 2 - 180, MenuScene.LEVEL_LIST_TOP - 12, 360, MenuScene.LEVEL_ROW_HEIGHT * MenuScene.LEVEL_VISIBLE_ROWS);
     this.levelListContainer.setMask(listMask.createGeometryMask());
 
     levelNames.forEach((name, i) => {
       const level = i + 1;
-      const unlocked = level <= maxUnlocked;
+      const unlocked = this.stateManager.canEnter(level);
       const y = i * MenuScene.LEVEL_ROW_HEIGHT;
 
       const text = this.add.text(0, y, unlocked ? name : `${level}. ????`, {
@@ -157,7 +158,8 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: '"JetBrains Mono", monospace', fontSize: '9px', color: '#e3dfeb',
     }).setOrigin(0.5);
     this.startRunBonus = () => {
-      if (this.stateManager.maxLevelUnlocked < RUN_UNLOCK_LEVEL) return;
+      if (this.leaving || this.stateManager.maxLevelUnlocked < RUN_UNLOCK_LEVEL) return;
+      this.leaving = true;
       audioEngine.stopTrack();
       this.scene.start(SCENES.RUN_BONUS);
     };
@@ -177,22 +179,32 @@ export class MenuScene extends Phaser.Scene {
     });
     this.refreshRunBonus();
 
-    const frontier = this.add.text(107, 204, 'THE SLOPLANDS', {
-      fontFamily: '"JetBrains Mono", monospace', fontSize: '13px', fontStyle: 'bold',
-      color: '#182e29', backgroundColor: '#a4d9ad', padding: { x: 10, y: 7 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    this.add.text(107, 230, 'Open world · Press F', {
-      fontFamily: '"JetBrains Mono", monospace', fontSize: '10px', color: '#b4d6ab',
-    }).setOrigin(.5);
-    const explore = () => {
-      audioEngine.stopTrack();
-      window.dispatchEvent(new Event('data-dash-explore'));
+    const shortcut = (x: number, y: number, label: string, hint: string, key: string, enabled: boolean, action: () => void) => {
+      const g = this.add.graphics();
+      g.fillStyle(0x14282c, .97).fillRoundedRect(x-87, y-16, 174, 49, 6);
+      g.lineStyle(1, enabled ? 0x84bfae : 0x647076).strokeRoundedRect(x-87, y-16, 174, 49, 6);
+      this.add.text(x, y, label, {fontFamily:'monospace',fontSize:'14px',fontStyle:'bold',color: enabled ? '#d4f6de' : '#adbbb8'}).setOrigin(.5);
+      this.add.text(x, y+20, hint, {fontFamily:'monospace',fontSize:'10px',color:'#b2c7c8'}).setOrigin(.5);
+      if (!enabled) return;
+      this.add.zone(x,y+8,174,49).setInteractive({useHandCursor:true}).on('pointerdown', action);
+      this.input.keyboard!.on('keydown-' + key, (ev: KeyboardEvent) => { if (!ev.repeat) action(); });
     };
-    frontier.on('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      explore();
+    shortcut(107,207,'NATIONAL PARKS','P · Start in Yosemite','P',true,() => this.startLevel(PARK_ENTRANCE));
+    shortcut(107,272,'ARCADE CIRCUIT','A · Start at Hugging Face','A',true,() => this.startLevel(ARCADE_ENTRANCE));
+    shortcut(GAME_WIDTH-107,207,'THE WARDROBE','T · Play for outfits','T',true,() => {
+      if (this.leaving) return;
+      this.leaving = true; audioEngine.stopTrack(); this.scene.start(SCENES.WARDROBE);
     });
-    this.input.keyboard!.on('keydown-F', (event: KeyboardEvent) => { if (!event.repeat) explore(); });
+    const savedTour = this.stateManager.tour;
+    const tourHint = !this.stateManager.tourAvailable ? 'Clear The Singularity' : savedTour ?
+      `G · Resume ${savedTour.leg+1}/${tourRoute.length}` : 'G · All courses in order';
+    shortcut(GAME_WIDTH-107,272,'GRAND TOUR',tourHint,'G',this.stateManager.tourAvailable,() => {
+      const progress = this.stateManager.beginTour();
+      if (!progress || this.leaving) return;
+      this.leaving = true; audioEngine.stopTrack();
+      const level = tourRoute[progress.leg];
+      this.scene.start(level === 0 ? SCENES.RUN_BONUS : SCENES.LEVEL, {level,tour:true});
+    });
 
     // Start prompt
     const prompt = this.add.text(GAME_WIDTH / 2, 466, '[ Press ENTER to start ]', {
@@ -210,10 +222,15 @@ export class MenuScene extends Phaser.Scene {
     });
 
     // Start music on first interaction
-    this.input.once('pointerdown', () => {
+    const playMenu = () => {
+      if (this.leaving || !this.scene.isActive()) return;
       audioEngine.init();
       audioEngine.playTrack(menuTrack);
-    });
+      this.input.off('pointerdown', playMenu);
+      this.input.keyboard!.off('keydown', playMenu);
+    };
+    this.input.on('pointerdown', playMenu);
+    this.input.keyboard!.on('keydown', playMenu);
 
     // Keyboard controls
     this.input.keyboard!.on('keydown-ENTER', () => this.startLevel(this.selectedLevel));
@@ -265,16 +282,16 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private changeSelection(dir: number): void {
-    const maxUnlocked = Math.min(this.stateManager.maxLevelUnlocked, getTotalLevels());
-    this.selectedLevel = Phaser.Math.Clamp(this.selectedLevel + dir, 1, maxUnlocked);
+    let next = this.selectedLevel + dir;
+    while (next >= 1 && next <= getTotalLevels() && !this.stateManager.canEnter(next)) next += dir;
+    if (this.stateManager.canEnter(next)) this.selectedLevel = next;
     this.updateLevelHighlight();
   }
 
   private updateLevelHighlight(): void {
-    const maxUnlocked = Math.min(this.stateManager.maxLevelUnlocked, getTotalLevels());
     this.levelTexts.forEach((text, i) => {
       const level = i + 1;
-      if (level <= maxUnlocked) {
+      if (this.stateManager.canEnter(level)) {
         text.setColor(level === this.selectedLevel ? '#2ec4b6' : '#abb2bf');
       }
     });
@@ -282,14 +299,14 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private syncLevelListScroll(): void {
-    const maxUnlocked = Math.min(this.stateManager.maxLevelUnlocked, getTotalLevels());
-    const maxStart = Math.max(0, maxUnlocked - MenuScene.LEVEL_VISIBLE_ROWS);
+    const maxStart = Math.max(0, getTotalLevels() - MenuScene.LEVEL_VISIBLE_ROWS);
     const desiredStart = Phaser.Math.Clamp(
       this.selectedLevel - 1 - Math.floor(MenuScene.LEVEL_VISIBLE_ROWS / 2),
       0,
       maxStart
     );
     this.levelListContainer.y = MenuScene.LEVEL_LIST_TOP - desiredStart * MenuScene.LEVEL_ROW_HEIGHT;
+    this.levelTexts.forEach((item,i) => item.setVisible(i >= desiredStart && i < desiredStart + MenuScene.LEVEL_VISIBLE_ROWS));
   }
 
   private activateKonami(): void {
@@ -356,6 +373,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private startLevel(level: number): void {
+    if (this.leaving || !this.stateManager.canEnter(level)) return;
+    this.leaving = true;
     audioEngine.stopTrack();
     this.scene.start(SCENES.LEVEL, { level });
   }

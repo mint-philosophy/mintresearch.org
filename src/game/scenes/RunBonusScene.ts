@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, PLAYER_SPEED, SCENES } from '../constants';
-import { GameStateManager } from '../state/GameStateManager';
+import { GameStateManager, tourRoute } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
+import { oncePerPress } from '../campaign/touch';
+import { getRunScore } from '../audio/campaignScore';
+import { dress, outfitNames } from '../campaign/outfits';
+import { PageBirdVisits, type VisitSpot } from '../campaign/visits';
 import { WrenCompanion } from '../systems/WrenCompanion';
 import {
   buildCourse, DANGER_X, landingY, RUN_FINISH, RUN_GROUND, RUN_START, SIXTY_SEVEN_X,
@@ -26,7 +30,7 @@ const WAVE_COLOURS = [0xe3e4ff, 0xffecc4, 0xffd4df, 0xd2f2ef];
 const CRASH_TIME = 1.5;
 
 type FailReason = 'wave' | 'slop' | 'pit' | 'sea';
-type RunData = { checkpoint?: number; elapsed?: number };
+type RunData = { checkpoint?: number; elapsed?: number; tour?: boolean };
 type Monster = MonsterSpec & {
   mx: number; my: number; vy: number; dir: number; alive: boolean; clock: number;
   img: Phaser.GameObjects.Image;
@@ -53,6 +57,10 @@ const GENERAL_TIPS = [
 ];
 
 export class RunBonusScene extends Phaser.Scene {
+  private touring = false;
+  private wrenForm = false;
+  private costume!: Phaser.GameObjects.Graphics;
+  private carolHat?: Phaser.GameObjects.Graphics;
   private course!: Course;
   private bg!: Phaser.GameObjects.Graphics;
   private world!: Phaser.GameObjects.Graphics;
@@ -71,6 +79,7 @@ export class RunBonusScene extends Phaser.Scene {
   private movers: MoverState[] = [];
   private flags: Phaser.GameObjects.Text[] = [];
   private wren: WrenCompanion | null = null;
+  private visitors?: PageBirdVisits;
   private save!: GameStateManager;
 
   private x = RUN_START;
@@ -101,6 +110,9 @@ export class RunBonusScene extends Phaser.Scene {
   constructor() { super(SCENES.RUN_BONUS); }
 
   init(data: RunData): void {
+    this.touring = !!data?.tour;
+    this.wrenForm = false;
+    this.carolHat = undefined;
     this.checkpoint = Math.max(0, Math.floor(data?.checkpoint ?? 0));
     this.elapsed = data?.elapsed ?? 0;
   }
@@ -114,7 +126,7 @@ export class RunBonusScene extends Phaser.Scene {
 
   create(): void {
     this.save = new GameStateManager();
-    if (this.save.maxLevelUnlocked < RUN_UNLOCK_LEVEL) {
+    if (this.touring && (!this.save.tour || tourRoute[this.save.tour.leg] !== 0) || !this.touring && this.save.maxLevelUnlocked < RUN_UNLOCK_LEVEL) {
       this.scene.start(SCENES.MENU);
       return;
     }
@@ -146,6 +158,9 @@ export class RunBonusScene extends Phaser.Scene {
       this.crashT = CRASH_TIME;
       this.seaY = this.y + 240;
     }
+    audioEngine.setMuted(this.save.muted);
+    audioEngine.playTrack(getRunScore(this.x >= SIXTY_SEVEN_X ? 'crest' : this.dangerShown ? 'parkour' : 'chase'));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audioEngine.stopAll());
     this.camX = Math.max(0, this.x - 300);
     this.camY = Math.min(0, this.y - 330);
     this.movers = this.course.solids.filter(s => s.kind === 'mover').map(s => ({ s, dx: 0, dy: 0 }));
@@ -160,26 +175,45 @@ export class RunBonusScene extends Phaser.Scene {
     for (const m of this.movers) if (m.s.rainbow) m.art = makeRainbowPad(this, m.s);
     this.addLandmarks();
     this.spawnMonsters();
+    this.visitors = new PageBirdVisits(this, () => ({x:this.x, y:this.y - 24}), () => this.visitorSpot(), true);
     this.minty = this.add.image(this.x, this.y, 'minty-teal').setOrigin(.5, 1).setDisplaySize(40, 44).setDepth(5);
+
+    this.applyOutfit();
 
     // HUD
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(9.5);
     const hudText = (x: number, y: number, text: string, style: Phaser.Types.GameObjects.Text.TextStyle) =>
       this.add.text(x, y, text, { fontFamily: FONT, ...style }).setScrollFactor(0).setDepth(9.6);
     hudText(25, 14, 'RUN!', { color: '#ffdc80', fontSize: '26px', fontStyle: 'bold' });
+    const musicLabel = (muted: boolean) => muted ? '♪ OFF [M]' : '♪ ON [M]';
+    const musicButton = hudText(116, 22, musicLabel(this.save.muted), { color: '#cfdae6', fontSize: '11px' })
+      .setInteractive({ useHandCursor: true });
+    const toggleSound = () => {
+      const muted = this.save.toggleMute();
+      audioEngine.setMuted(muted);
+      musicButton.setText(musicLabel(muted));
+    };
+    musicButton.on('pointerdown', toggleSound);
     this.subtitle = hudText(25, 48, '', { color: '#f3dfef', fontSize: '11px' });
     this.distance = hudText(GAME_WIDTH - 24, 20, '', { color: '#a8f5e6', fontSize: '13px' }).setOrigin(1, 0);
     this.clock = hudText(GAME_WIDTH - 24, 62, '', { color: '#e3e4f5', fontSize: '11px' }).setOrigin(1, 0);
     hudText(GAME_WIDTH / 2, 480, '← →  Run  ·  ↑ / W / Space  Jump (again in mid-air: double jump)  ·  '
-      + (this.save.runCleared ? 'H  Ask Carol  ·  ' : '') + 'P  Pause  ·  Esc  Menu', {
+      + (this.save.tourWon ? 'B  Wren  ·  ' : '') + (this.save.runCleared ? 'H  Ask Carol  ·  ' : '') + 'P  Pause  ·  Esc  Menu', {
       color: '#e3e4f5', fontSize: '11px', backgroundColor: '#11182bcc', padding: { left: 8, right: 8, top: 3, bottom: 3 },
     }).setOrigin(.5, .5);
 
     const keyboard = this.input.keyboard!;
     this.controls = keyboard.createCursorKeys();
+    keyboard.on('keydown-B', oncePerPress(() => {
+      if (!this.save.tourWon || this.state !== 'running' || this.pausePanel) return;
+      this.wrenForm = !this.wrenForm;
+      this.standing = null; this.vy = 0;
+      this.minty.setTexture(this.wrenForm ? 'minty-wren' : 'minty-teal').setDisplaySize(40,44);
+    }));
     this.keys = keyboard.addKeys('A,D,W') as typeof this.keys;
-    keyboard.on('keydown-P', (event: KeyboardEvent) => { if (!event.repeat) this.togglePause(); });
-    keyboard.on('keydown-ESC', () => this.pausePanel ? this.togglePause() : this.backToMenu());
+    keyboard.on('keydown-M', oncePerPress(toggleSound));
+    keyboard.on('keydown-P', oncePerPress(() => this.togglePause()));
+    keyboard.on('keydown-ESC', oncePerPress(() => this.pausePanel ? this.togglePause() : this.backToMenu()));
     keyboard.on('keydown-ENTER', () => this.retry(false));
     keyboard.on('keydown-R', () => this.retry(this.state === 'won'));
     keyboard.on('keydown-S', () => this.retry(true));
@@ -188,7 +222,7 @@ export class RunBonusScene extends Phaser.Scene {
     this.wren = null;
     if (this.save.runCleared) {
       this.wren = new WrenCompanion(this, () => ({ x: this.x, y: this.y - 30, facing: this.facing }),
-        () => this.runAdvice(), 12);
+        () => this.runAdvice(), 12, this.save.tourWon ? 1.32 : 1);
       if (this.checkpoint === 0) {
         this.time.delayedCall(700, () => this.wren?.say('Hi, I\'m Carol! Click me or press H for tips.', 3800));
       }
@@ -214,6 +248,7 @@ export class RunBonusScene extends Phaser.Scene {
   update(_time: number, elapsedMs: number): void {
     if (this.pausePanel) return;
     this.wren?.update(elapsedMs);
+    this.wren?.plump(0, this.save.tourWon);
     if (this.state !== 'running') return;
     // Clamp elapsed time so an unfocused tab can never cause an instant catch.
     const dt = Math.min(elapsedMs, 50) / 1000;
@@ -253,8 +288,15 @@ export class RunBonusScene extends Phaser.Scene {
     }
     if (!jumpHeld && this.vy < JUMP_CUT) this.vy = JUMP_CUT;
 
-    this.moveHorizontal(direction * RUN_SPEED * dt);
-    this.moveVertical(dt);
+    if (this.wrenForm) {
+      this.standing = null;
+      this.vy = (Number(this.controls.down.isDown) - Number(jumpHeld)) * 230;
+      this.x = Math.max(RUN_START - 160,this.x + direction * RUN_SPEED * dt);
+      this.y = Phaser.Math.Clamp(this.y + this.vy * dt, this.course.ledge.y - 360, RUN_GROUND);
+    } else {
+      this.moveHorizontal(direction * RUN_SPEED * dt);
+      this.moveVertical(dt);
+    }
     this.updateMonsters(dt);
     if (this.state !== 'running') return;
 
@@ -264,6 +306,7 @@ export class RunBonusScene extends Phaser.Scene {
     if (this.state !== 'running') return;
 
     this.updateCamera(dt);
+    this.visitors?.update(elapsedMs);
     this.render();
     if (this.x >= RUN_FINISH) this.showWin();
   }
@@ -398,6 +441,7 @@ export class RunBonusScene extends Phaser.Scene {
   private updateMilestones(): void {
     if (!this.dangerShown && this.x >= DANGER_X - 280) {
       this.dangerShown = true;
+      audioEngine.cueTrack(getRunScore('parkour'));
       audioEngine.playSFX('boss');
       this.cameras.main.shake(450, 0.008);
       this.flashBanner('!! DANGER !!', '#ff4d5e', 2400, 'HARD PARKOUR AHEAD. ONE SLIP AND YOU\'RE IN THE PIT.');
@@ -420,6 +464,7 @@ export class RunBonusScene extends Phaser.Scene {
   private triggerCrash(): void {
     this.crashT = 0;
     this.seaY = this.course.ledge.y + 130;
+    audioEngine.cueTrack(getRunScore('crest'));
     audioEngine.playSFX('boss');
     this.cameras.main.shake(900, 0.013);
     const pop = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, SIXTY_SEVEN_TEXTURE)
@@ -605,6 +650,11 @@ export class RunBonusScene extends Phaser.Scene {
       if (p < 1) this.drawCrash(f, p, left, top, bottom);
       if (p > .55) this.drawSea(f, left, right, bottom, Math.min(1, (p - .55) / .45));
     }
+    this.costume.setPosition(this.x, this.y-35).setScale(this.facing, 1);
+    if (this.carolHat && this.wren) {
+      const bird = this.wren.sprite;
+      this.carolHat.setPosition(bird.x, bird.y-bird.displayHeight*.37).setScale(bird.flipX ? -.55 : .55,.55);
+    }
     this.minty.setPosition(this.x, this.y).setFlipX(this.facing < 0)
       .setRotation(this.standing ? 0 : Phaser.Math.Clamp(this.vy / 2400, -.18, .18) * this.facing);
 
@@ -757,6 +807,42 @@ export class RunBonusScene extends Phaser.Scene {
     });
   }
 
+  private visitorSpot(): VisitSpot | undefined {
+    if (this.state !== 'running' || this.pausePanel) return;
+    const monster = this.monsters.filter(m => m.alive && m.mx > this.x - 36 && m.mx < this.x + 340 && Math.abs(m.my - this.y) < 160)
+      .sort((a,b) => Math.abs(a.mx - this.x - 74) - Math.abs(b.mx - this.x - 74))[0];
+    if (monster) {
+      return { x: monster.mx, y: monster.my - 33, touch: () => {
+        if (!monster.alive) return;
+        monster.alive = false;
+        this.puff(monster.mx, monster.my - 26, 0xb6ce72);
+        this.tweens.add({ targets:monster.img, x:monster.mx + 24, y:monster.my - 57, angle:-16,
+          scaleX:monster.img.scaleX * .38, scaleY:monster.img.scaleY * .38, alpha:0, duration:480,
+          onComplete:()=>monster.img.setVisible(false) });
+      } };
+    }
+    const here = this.standing;
+    // The authored order matters in the two towers: the next safe 67 can be to the left.
+    const nextStep = here?.rainbow ? this.course.solids[this.course.solids.indexOf(here) + 1] : undefined;
+    const ledge = nextStep || this.course.solids
+      .filter(s => s !== here && s.x > this.x + 24 && s.x < this.x + 440 && Math.abs(s.y - this.y) < 160)
+      .sort((a,b) => a.x - b.x)[0];
+    if (!ledge) return;
+    const offset = Math.min(38, ledge.w * .25);
+    const x = ledge.x + offset;
+    const top = landingY(ledge, x, HALF_W);
+    if (top === null || x < this.camX + 16 || x > this.camX + GAME_WIDTH - 16 || top < this.camY + 30 || top > this.camY + GAME_HEIGHT) return;
+    return { x, y:top - 7, touch:() => {
+      const ring = this.add.ellipse(x,top - 1,32,7,0xffdf88,.28).setStrokeStyle(2,0xffdd85).setDepth(5);
+      const mark = this.add.text(x,top - 22,'LAND HERE',{fontFamily:FONT,fontSize:'10px',fontStyle:'bold',color:'#ffecae',stroke:'#263947',strokeThickness:3})
+        .setOrigin(.5).setDepth(6);
+      this.tweens.add({ targets:[ring,mark],alpha:0,delay:650,duration:650,
+        onUpdate:()=>{ const nextX = ledge.x + offset, nextY = landingY(ledge,nextX,HALF_W) ?? ledge.y;
+          ring.setPosition(nextX,nextY - 1); mark.setPosition(nextX,nextY - 22); },
+        onComplete:()=>{ring.destroy();mark.destroy();} });
+    } };
+  }
+
   private runAdvice(): string {
     const ahead = (x: number) => x > this.x - 10 && x < this.x + 650;
     if (this.crashT >= 0) {
@@ -793,8 +879,10 @@ export class RunBonusScene extends Phaser.Scene {
   // ── Results ──
 
   private showFail(reason: FailReason): void {
+    this.visitors?.release();
     this.state = 'caught';
     this.retryAt = this.time.now + 300;
+    audioEngine.stopTrack();
     audioEngine.playSFX('death');
     this.wren?.setHidden(true);
     this.overlay();
@@ -843,16 +931,23 @@ export class RunBonusScene extends Phaser.Scene {
   }
 
   private showWin(): void {
+    this.visitors?.release();
     this.state = 'won';
     this.retryAt = this.time.now + 300;
     const firstWin = !this.save.runCleared;
     const newBest = this.save.recordRunWin(this.elapsed);
+    if (this.touring && this.save.tour) {
+      const leg = this.save.tour.leg + 1;
+      this.save.setTour({ ...this.save.tour, leg });
+      this.scene.start(SCENES.LEVEL, { level: tourRoute[leg], tour: true });
+      return;
+    }
     this.wren?.destroy();
     this.wren = null;
     this.cameras.main.setScroll(0, 0);
     this.overlay(.95);
     this.addFlying67s();
-    audioEngine.playSFX('victory');
+    audioEngine.playTrack(getRunScore('finish'));
     this.add.text(GAME_WIDTH / 2, 36, 'YOU OUTRAN THE PAPERWORK!', {
       fontFamily: FONT, color: '#fff1c3', fontSize: '25px', fontStyle: 'bold',
     }).setOrigin(.5).setDepth(11);
@@ -950,7 +1045,15 @@ export class RunBonusScene extends Phaser.Scene {
     if (this.state === 'running' || this.sceneInputUsed || this.time.now < this.retryAt) return;
     this.sceneInputUsed = true;
     const restart = fromStart || this.state === 'won';
-    this.scene.restart(restart ? { checkpoint: 0, elapsed: 0 } : { checkpoint: this.checkpoint, elapsed: this.elapsed });
+    this.scene.restart({ tour: this.touring, checkpoint: restart ? 0 : this.checkpoint, elapsed: restart ? 0 : this.elapsed });
+  }
+
+  private applyOutfit(): void {
+    this.costume?.destroy();
+    this.carolHat?.destroy();
+    const outfit = this.save.outfitFor(0);
+    this.costume = dress(this, outfit).setDepth(5.5);
+    this.carolHat = outfit === 'bush' && this.save.runCleared ? dress(this,'bush').setDepth(12.2) : undefined;
   }
 
   private togglePause(): void {
@@ -960,16 +1063,29 @@ export class RunBonusScene extends Phaser.Scene {
       this.pausePanel = null;
       this.time.paused = false;
       this.tweens.resumeAll();
+      audioEngine.resumeTrack();
       return;
     }
+    this.visitors?.release();
     this.time.paused = true;
     this.tweens.pauseAll();
+    audioEngine.pauseTrack();
     const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     this.pausePanel = this.add.container(0, 0, [
       this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x090c1e, .75),
       this.add.text(cx, cy - 18, 'PAUSED', { fontFamily: FONT, fontSize: '26px', color: '#a8f5e6' }).setOrigin(.5),
-      this.add.text(cx, cy + 22, 'P / Esc  Resume', { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(.5),
+      this.add.text(cx, cy + 22, 'Resume  [P / Esc]', { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(.5)
+        .setInteractive({useHandCursor:true}).on('pointerdown',() => this.togglePause()),
+      this.add.text(cx,cy+104,'Return to menu',{fontFamily:FONT,fontSize:'13px',color:'#eab4ba'}).setOrigin(.5)
+        .setInteractive({useHandCursor:true}).on('pointerdown',() => this.backToMenu()),
     ]).setDepth(15).setScrollFactor(0);
+    if (this.save.hasOutfits) {
+      const label = () => 'Outfit for RUN! · ' + outfitNames[this.save.outfitFor(0)];
+      const change = this.add.text(cx,cy+63,label(),{fontFamily:FONT,fontSize:'13px',color:'#ffe3b4',backgroundColor:'#20382e',padding:{x:8,y:6}})
+        .setOrigin(.5).setInteractive({useHandCursor:true});
+      change.on('pointerdown',() => {this.save.cycleOutfit(0);this.applyOutfit();change.setText(label());});
+      this.pausePanel.add(change);
+    }
   }
 
   private backToMenu(): void {

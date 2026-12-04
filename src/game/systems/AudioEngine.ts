@@ -1,48 +1,75 @@
-// ═══════════════════════════════════════════════════
-// Data Dash — Web Audio Chiptune Engine
-// ═══════════════════════════════════════════════════
+import { compileScore, firstEventAt, ScoreSynth, type TrackData } from '../audio/synth';
+export type { NoteData, TrackData } from '../audio/synth';
 
-export interface NoteData {
-  freq: number;
-  duration: number;
-  type?: OscillatorType;
-  volume?: number;
-}
+type EffectNote = [start: number, frequency: number, seconds: number, wave: OscillatorType, volume: number];
+const arpeggio = (pitches: number[], step: number, length: number): EffectNote[] =>
+  pitches.map((pitch, i) => [i * step, pitch, length, 'square', .32]);
+const EFFECTS: Record<string, EffectNote[]> = {
+  jump: [[0, 200, .08, 'square', .27], [.04, 400, .08, 'square', .27]],
+  shoot: [[0, 800, .05, 'sawtooth', .32], [.03, 600, .05, 'sawtooth', .32]],
+  collect: [[0, 523, .08, 'square', .28], [.06, 659, .08, 'square', .28], [.12, 784, .10, 'square', .32]],
+  hit: [[0, 150, .15, 'sawtooth', .36], [0, 100, .20, 'square', .28]],
+  death: [[0, 400, .15, 'square', .32], [.15, 300, .15, 'square', .32], [.30, 200, .15, 'square', .28], [.45, 100, .30, 'square', .25]],
+  powerup: arpeggio([523, 659, 784, 1047], .08, .10),
+  powerdown: arpeggio([784, 659, 523, 392], .08, .10),
+  boss: [[0, 100, .30, 'sawtooth', .34], [.20, 80, .40, 'sawtooth', .30]],
+  victory: arpeggio([523, 659, 784, 1047, 784, 1047, 1319], .10, .15),
+  checkpoint: [[0, 523, .13, 'triangle', .39], [.08, 784, .18, 'triangle', .39]],
+};
 
-export interface TrackData {
-  bpm: number;
-  notes: NoteData[][];  // Array of channels, each with notes
-  loop?: boolean;
-}
+type Score = ReturnType<typeof compileScore>;
+type Playback = {
+  track: TrackData;
+  score: Score;
+  origin: number;
+  rendered: number;
+  elapsed: number;
+  bus?: GainNode;
+  channels: AudioNode[];
+  voices: Set<AudioScheduledSourceNode>;
+};
+const LOOK_AHEAD = .125;
+const MASTER_VOLUME = .54;
+const PANS = [-.08, .24, 0, -.30, .04, .19];
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
-  private muted: boolean = false;
-  private currentTrack: number[] = [];  // timeout IDs
-  private sfxQueue: number[] = [];
+  private master: GainNode | null = null;
+  private synth: ScoreSynth | null = null;
+  private muted = false;
+  private paused = false;
+  private timer: number | undefined;
+  private playback: Playback | null = null;
+  private cued: { track: TrackData; at: number } | null = null;
+  private compiled = new WeakMap<TrackData, Score>();
+  private effects = new Set<AudioScheduledSourceNode>();
 
   init(): void {
     if (this.ctx) return;
     try {
-      this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.15;
-      this.masterGain.connect(this.ctx.destination);
-    } catch (_) {}
-  }
-
-  private ensureContext(): AudioContext | null {
-    if (!this.ctx) this.init();
-    if (this.ctx?.state === 'suspended') this.ctx.resume();
-    return this.ctx;
+      const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Audio) return;
+      const ctx = new Audio();
+      this.ctx = ctx;
+      this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : MASTER_VOLUME;
+      this.master.connect(ctx.destination);
+      this.synth = new ScoreSynth(ctx);
+      // A scene may be entered using a key, a touch, or a saved-game deep link.
+      // A blocked first attempt stays queued until the browser grants audio.
+      const unlock = () => {
+        if (ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) void ctx.resume().catch(() => {});
+      };
+      for (const event of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(event, unlock, { capture: true, passive: true });
+      ctx.addEventListener('statechange', () => this.syncTransport());
+      document.addEventListener('visibilitychange', () => this.syncTransport());
+      if (navigator.userActivation?.hasBeenActive) unlock();
+    } catch { /* Audio is optional when a browser has no output device. */ }
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.masterGain) {
-      this.masterGain.gain.value = muted ? 0 : 0.15;
-    }
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, this.ctx.currentTime, .008);
   }
 
   toggleMute(): boolean {
@@ -50,126 +77,174 @@ export class AudioEngine {
     return this.muted;
   }
 
-  // Play a single note
-  playNote(freq: number, duration: number, type: OscillatorType = 'square', volume: number = 0.5): void {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-
-    osc.type = type;
-    osc.frequency.value = freq;
-
-    const t = ctx.currentTime;
-    gain.gain.setValueAtTime(volume * 0.15, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
-
-    osc.start(t);
-    osc.stop(t + duration);
+  playSFX(name: string): void {
+    this.playEffect(EFFECTS[name] ?? []);
   }
 
-  // SFX: short sound effects
-  playSFX(name: string): void {
-    switch (name) {
-      case 'jump':
-        this.playNote(200, 0.08, 'square', 0.3);
-        setTimeout(() => this.playNote(400, 0.08, 'square', 0.3), 40);
-        break;
-      case 'shoot':
-        this.playNote(800, 0.05, 'sawtooth', 0.4);
-        setTimeout(() => this.playNote(600, 0.05, 'sawtooth', 0.3), 30);
-        break;
-      case 'collect':
-        this.playNote(523, 0.08, 'square', 0.4);
-        setTimeout(() => this.playNote(659, 0.08, 'square', 0.4), 60);
-        setTimeout(() => this.playNote(784, 0.1, 'square', 0.5), 120);
-        break;
-      case 'hit':
-        this.playNote(150, 0.15, 'sawtooth', 0.5);
-        this.playNote(100, 0.2, 'square', 0.3);
-        break;
-      case 'death':
-        this.playNote(400, 0.15, 'square', 0.5);
-        setTimeout(() => this.playNote(300, 0.15, 'square', 0.4), 150);
-        setTimeout(() => this.playNote(200, 0.15, 'square', 0.3), 300);
-        setTimeout(() => this.playNote(100, 0.3, 'square', 0.2), 450);
-        break;
-      case 'powerup':
-        [523, 659, 784, 1047].forEach((f, i) => {
-          setTimeout(() => this.playNote(f, 0.1, 'square', 0.4), i * 80);
-        });
-        break;
-      case 'powerdown':
-        [784, 659, 523, 392].forEach((f, i) => {
-          setTimeout(() => this.playNote(f, 0.1, 'sawtooth', 0.3), i * 80);
-        });
-        break;
-      case 'boss':
-        this.playNote(100, 0.3, 'sawtooth', 0.5);
-        setTimeout(() => this.playNote(80, 0.4, 'sawtooth', 0.4), 200);
-        break;
-      case 'victory':
-        [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => {
-          setTimeout(() => this.playNote(f, 0.15, 'square', 0.5), i * 100);
-        });
-        break;
-      case 'checkpoint':
-        this.playNote(523, 0.1, 'triangle', 0.4);
-        setTimeout(() => this.playNote(784, 0.15, 'triangle', 0.5), 80);
-        break;
+  playNote(freq: number, seconds: number, wave: OscillatorType = 'square', volume = .4): void {
+    if (freq > 0 && seconds > 0 && volume > 0) this.playEffect([[0, freq, seconds, wave, volume]]);
+  }
+
+  private playEffect(notes: EffectNote[]): void {
+    this.init();
+    if (!this.ctx || !this.synth || !this.master || this.muted || document.hidden || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    for (const [delay, freq, length, type, volume] of notes) {
+      const voice = this.synth.play({ freq, duration: length, type, volume, instrument: 'pluck' },
+        now + delay, length, this.master, ended => this.effects.delete(ended));
+      this.effects.add(voice);
     }
   }
 
-  // Play a chiptune track (looping)
+  private makePlayback(track: TrackData): Playback {
+    let score = this.compiled.get(track);
+    if (!score) {
+      score = compileScore(track);
+      this.compiled.set(track, score);
+    }
+    return { track, score, origin: 0, rendered: 0, elapsed: 0, channels: [], voices: new Set() };
+  }
+
   playTrack(track: TrackData): void {
+    this.init();
     this.stopTrack();
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    this.playback = this.makePlayback(track);
+    this.syncTransport();
+  }
 
-    const beatDuration = 60 / track.bpm;
+  /** The next downbeat carries straight into a new arrangement at the same pulse. */
+  cueTrack(track: TrackData): void {
+    const cur = this.playback;
+    if (!cur?.bus || !this.ctx) { this.playTrack(track); return; }
+    if (cur.track === track || this.cued?.track === track) return;
+    const beat = 60 / cur.track.bpm;
+    this.cued = { track, at: Math.ceil(Math.max(cur.rendered, this.ctx.currentTime - cur.origin + .025) / beat) * beat };
+  }
 
-    const playChannel = (channel: NoteData[], channelIndex: number) => {
-      let time = 0;
-      channel.forEach((note, noteIndex) => {
-        const id = window.setTimeout(() => {
-          this.playNote(
-            note.freq,
-            note.duration * beatDuration,
-            note.type || (channelIndex === 0 ? 'square' : 'triangle'),
-            note.volume || (channelIndex === 0 ? 0.5 : 0.3)
-          );
-        }, time * 1000);
-        this.currentTrack.push(id);
-        time += note.duration * beatDuration;
-      });
+  pauseTrack(): void { this.paused = true; this.syncTransport(); }
+  resumeTrack(): void { this.paused = false; this.syncTransport(); }
 
-      // Loop
-      if (track.loop !== false) {
-        const totalTime = time * 1000;
-        const loopId = window.setTimeout(() => {
-          this.playTrack(track);
-        }, totalTime);
-        this.currentTrack.push(loopId);
+  private startVoices(state: Playback, when: number): void {
+    const ctx = this.ctx!;
+    state.origin = when - state.elapsed;
+    state.rendered = state.elapsed;
+    const bus = ctx.createGain();
+    bus.connect(this.master!);
+    state.bus = bus;
+    state.channels = state.track.notes.map((_, i) => {
+      if (typeof ctx.createStereoPanner !== 'function') return bus;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = PANS[i % PANS.length];
+      pan.connect(bus);
+      return pan;
+    });
+  }
+
+  private retireVoices(state: Playback, when: number): void {
+    const bus = state.bus;
+    if (!bus) return;
+    state.bus = undefined;
+    const channels = state.channels;
+    const voices = state.voices;
+    state.channels = [];
+    state.voices = new Set();
+    bus.gain.setValueAtTime(1, when);
+    bus.gain.linearRampToValueAtTime(0, when + .012);
+    const disconnect = () => { channels.forEach(channel => channel.disconnect()); bus.disconnect(); };
+    if (voices.size === 0) { disconnect(); return; }
+    for (const source of voices) {
+      const previous = source.onended;
+      source.onended = event => {
+        previous?.call(source, event);
+        voices.delete(source);
+        if (!voices.size) disconnect();
+      };
+      try { source.stop(when + .013); } catch { /* Already stopped. */ }
+    }
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== undefined) window.clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  private syncTransport(): void {
+    const state = this.playback;
+    const ctx = this.ctx;
+    if (!state || !ctx || !this.synth || !this.master) return;
+    if (this.paused || document.hidden || ctx.state !== 'running') {
+      this.clearTimer();
+      if (state.bus) {
+        state.elapsed = Math.max(0, ctx.currentTime - state.origin);
+        this.retireVoices(state, ctx.currentTime);
       }
-    };
+      return;
+    }
+    if (!state.bus) this.startVoices(state, ctx.currentTime + .018);
+    if (this.timer === undefined) this.timer = window.setInterval(() => this.pump(), 32);
+    this.pump();
+  }
 
-    track.notes.forEach((channel, i) => playChannel(channel, i));
+  private renderUntil(state: Playback, from: number, to: number, now: number): void {
+    const { events, length } = state.score;
+    if (!events.length || length <= 0 || !this.synth) return;
+    const last = state.track.loop === false ? 0 : Math.floor(to / length);
+    for (let cycle = Math.floor(from / length); cycle <= last; cycle++) {
+      const offset = cycle * length;
+      const low = Math.max(0, from - offset);
+      for (let index = firstEventAt(events, low); index < events.length; index++) {
+        const e = events[index];
+        if (offset + e.time >= to) break;
+        const start = Math.max(now, state.origin + offset + e.time);
+        const voices = state.voices;
+        voices.add(this.synth.play(e.note, start, e.length, state.channels[e.channel], voice => voices.delete(voice)));
+      }
+    }
+    state.rendered = to;
+  }
+
+  private pump(): void {
+    const state = this.playback;
+    const ctx = this.ctx;
+    if (!ctx || !state?.bus) return;
+    const now = ctx.currentTime;
+    const position = now - state.origin;
+    if (state.score.length <= 0 || (state.track.loop === false && position >= state.score.length)) {
+      this.stopTrack();
+      return;
+    }
+    // After a stalled frame, start at the current beat instead of playing the missed notes in a burst.
+    const from = Math.max(0, state.rendered, position - .003);
+    const to = position + LOOK_AHEAD;
+    const cue = this.cued;
+    if (cue && cue.at <= to) {
+      this.renderUntil(state, from, cue.at, now);
+      const change = Math.max(now, state.origin + cue.at);
+      this.retireVoices(state, change);
+      this.cued = null;
+      this.playback = this.makePlayback(cue.track);
+      this.startVoices(this.playback, change);
+      this.renderUntil(this.playback, 0, now + LOOK_AHEAD - change, now);
+    } else {
+      this.renderUntil(state, from, to, now);
+    }
   }
 
   stopTrack(): void {
-    this.currentTrack.forEach(id => window.clearTimeout(id));
-    this.currentTrack = [];
+    this.clearTimer();
+    if (this.playback && this.ctx) this.retireVoices(this.playback, this.ctx.currentTime);
+    this.cued = null;
+    this.playback = null;
+    this.paused = false;
   }
 
   stopAll(): void {
     this.stopTrack();
-    this.sfxQueue.forEach(id => window.clearTimeout(id));
-    this.sfxQueue = [];
+    for (const source of this.effects) {
+      try { source.stop(); } catch { /* Already stopped. */ }
+    }
+    this.effects.clear();
   }
 }
 
-// Singleton
 export const audioEngine = new AudioEngine();

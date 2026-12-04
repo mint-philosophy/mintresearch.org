@@ -55,8 +55,8 @@
   };
   BIRDS.sparrow = { name: 'house sparrow', cls: 'Commoner', size: 0.92, song: 'cheep cheep cheep', snack: 'seed', stats: [5, 5, 6, 8, 6, 5, 1],
     fact: 'Followed people almost everywhere on Earth. The commonest bird here, and the only one graded, from A (plumptious) to D (not plump), by how far you plumped it when you caught it.' };
-  BIRDS.rainbow = { name: 'rainbow plumptious wren', cls: 'Mythic Minstrel', size: 1.05, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [10, 10, 10, 10, 10, 10, 10], art: 'wren',
-    fact: 'One wren in ten million. Its colours ripple through the whole rainbow at once. Nobody knows where it goes when it leaves.' };
+  BIRDS.rainbow = { name: 'Rainbow Carolina Wren', cls: 'Mythic Minstrel', size: 1.05, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [10, 10, 10, 10, 10, 10, 10], art: 'wren',
+    fact: 'A Carolina wren whose cinnamon feathers shimmer through the rainbow. It remembers the little errands you did together around MINT.' };
   /* the second wave (2 Dec 2026) */
   var MORE = {
     pygmyowl: ['northern pygmy owl', 'Assassin', 0.78, 'too-too-too', 'bug', [7, 4, 8, 6, 2, 6, 2], 'Smaller than a starling, but hunts by day and takes birds its own size. The two black spots on the back of its head are false eyes, so attackers think it is watching them.'],
@@ -82,11 +82,12 @@
   var RARE_N = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8, goose: 8,
     stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4, barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1, rainbow: 0 };
   function rarity(sp) {
+    if (sp === 'lammergeier') return 'Rarest wild visitor';
     var n = RARE_N[sp];
     return n >= 20 ? 'Very common' : n >= 10 ? 'Common' : n >= 6 ? 'Fairly common' : n >= 4 ? 'Uncommon' : n >= 3 ? 'Rare' : n >= 2 ? 'Very rare' : sp === 'rainbow' ? 'Legendary' : 'Exceedingly rare';
   }
   /* how many plumps in one go it takes to catch each bird on the site (matches mint-wrens.js) */
-  function catchAt(k) { if (k === 'rainbow') return 500; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARE_N[k]))); }
+  function catchAt(k) { if (k === 'rainbow') return 24; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARE_N[k]))); }
   var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
   function dex() {
     try { return JSON.parse(localStorage.getItem('mint-bird-dex') || '{}') || {}; } catch (e) { return {}; }
@@ -98,7 +99,7 @@
     { k: 'song', name: 'SONG', hint: 'volume', lines: ['Has taken a vow of silence.', 'Hums, mostly to itself.', 'Sings on the hour.', 'The neighbours have opinions.', 'Audible from the Inner Harbor.'] },
     { k: 'swagger', name: 'SWAGGER', hint: 'self-regard', lines: ['Apologises to branches.', 'Modest. Polite. Forgettable.', 'Walks like it owns part of the branch.', 'Struts. Has been told about the strutting.', 'Crowned. By whom is unclear.'] },
     { k: 'appetite', name: 'APPETITE', hint: 'snacks', lines: ['Photosynthesises, apparently.', 'Pecks at a salad.', 'Never says no to a snack.', 'Snacks arrive. Snacks vanish.', 'Has eaten the menu.'] },
-    { k: 'romance', name: 'ROMANCE', hint: 'hearts, eggs', lines: ['Married to the work.', 'Open to a nuzzle.', 'Sends the occasional heart.', 'Hopelessly smitten with you.', 'Writing you a sonnet. Eggs likely.'] },
+    { k: 'romance', name: 'ROMANCE', hint: 'hearts, eggs', lines: ['Married to the work.', 'Open to a nuzzle.', 'Sends the occasional heart.', 'Hopelessly smitten with you.', 'Writing you a sonnet. An egg is possible.'] },
     { k: 'chaos', name: 'CHAOS', hint: 'entropy', lines: ['Lawful. Files its receipts.', 'Mild mischief.', 'Unpredictable before breakfast.', 'Do not leave it alone with the bins.', 'An agent of pure entropy.'] },
     { k: 'buoyancy', name: 'BUOYANCY', hint: 'lift', lines: ['Firmly grounded.', 'Light on its feet.', 'Hovers when excited.', 'Needs a string.', 'Technically now a balloon.'] }
   ];
@@ -131,14 +132,14 @@
   }
   var man = Object.create(null), recordings = Object.create(null), fieldGuide = Object.create(null), S = null;
   var voices = {};
-  var stage, birdEl, img, fx;
+  var stage, birdEl, img, fx, branch, branchMetrics, habitatMetrics;
 
   function src(sp, pose, big) {
     return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp' + (/^(chick-|egg-hatching$)/.test(pose) ? FAMILY_VERSION : '');
   }
   function sprite(pose) {
-    var r = man[S.sp].big[pose];
-    return r ? { pose: pose, r: r, src: src(S.sp, pose, true) } : null;
+    var drawings = man[S.sp], r = drawings.big[pose];
+    return r ? { pose: pose, r: r, src: src(S.sp, pose, true), perch: drawings.perches && drawings.perches[pose] } : null;
   }
   function preload(sp) {
     Object.keys(man[sp].big).forEach(function (p) { if (!/^(egg|chick)/.test(p)) { var i = new Image(); i.src = src(sp, p, true); } });
@@ -173,6 +174,7 @@
     STATS.forEach(function (st, i) { S.stats[st.k] = saved && saved.stats && saved.stats[st.k] != null ? saved.stats[st.k] : info.stats[i]; });
     S.points = saved && saved.points != null ? saved.points : 0;
     S.eggs = saved && saved.eggs || 0;
+    S.lastEggAt = saved && saved.lastEggAt || 0;
     S.habitat = store('mint-aviary-habitat:' + sp) === true;
     Array.prototype.forEach.call(document.querySelectorAll('.plump-pick'), function (b) {
       var on = b.dataset.sp === sp; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
@@ -190,7 +192,7 @@
     talk('hello');
     if (user && history.replaceState) history.replaceState(null, '', '?bird=' + sp);
   }
-  function save() { if (S) store('plump:' + S.sp, { stats: S.stats, points: S.points, eggs: S.eggs }); }
+  function save() { if (S) store('plump:' + S.sp, { stats: S.stats, points: S.points, eggs: S.eggs, lastEggAt: S.lastEggAt }); }
 
   /* ---- the character sheet ------------------------------------------------------------------------ */
   function buildStats() {
@@ -338,7 +340,7 @@
     else if (S.puff === DOTE_AT) talk('trust');
     if (S.puff >= DOTE_AT) { if (!S.dote) { S.dote = true; hearts(6); if (S.sp !== 'chickadee') snd('call', { vol: 0.5 }); } else if (S.puff % 3 === 0) hearts(2); }
     if (S.pose === 'peck' || S.pose) S.pose = null;
-    if (Math.random() < 0.02 + 0.015 * S.stats.romance) egg();
+    if (Date.now() - S.lastEggAt >= 90000 && Math.random() < 0.003 + 0.001 * Math.min(4, S.stats.romance)) egg();
     plumpMeter();
   }
   function deflate() {
@@ -358,6 +360,64 @@
     var W = stage.clientWidth, H = stage.clientHeight, perch = H - 70;
     var base = Math.min(H * 0.34, 165) * S.info.size * (W < 420 ? 0.85 : 1);
     return { W: W, H: H, perch: perch, base: base };
+  }
+  // Toe contact along the foreground log, rock or ground, in original painting
+  // coordinates. The end points mark where the painted surface actually ends.
+  var habitatPerches = {
+    'indian-open-grove': [[.04,.79],[.30,.743],[.50,.735],[.70,.704],[.93,.627]],
+    'himalayan-conifer-woods': [[.015,.819],[.16,.788],[.32,.805],[.48,.775],[.575,.735]],
+    'african-savanna': [[.07,.912],[.30,.912],[.50,.928],[.72,.940],[.96,.930]],
+    'indian-wetland': [[.04,.694],[.17,.751],[.30,.809],[.49,.790],[.67,.758]],
+    'new-zealand-forest-floor': [[.04,.840],[.30,.803],[.50,.793],[.70,.777],[.94,.752]],
+    'new-zealand-alpine-tussock': [[.06,.833],[.30,.761],[.50,.728],[.70,.682],[.88,.717]],
+    'south-american-palm-savanna': [[.07,.944],[.30,.857],[.50,.861],[.70,.842],[.93,.770]],
+    'south-american-dry-valley': [[.06,.956],[.30,.883],[.50,.867],[.70,.867],[.94,.882]],
+    'tropical-american-river': [[.045,.773],[.30,.858],[.50,.856],[.70,.908],[.94,.850]],
+    'neotropical-canopy': [[.07,.869],[.30,.873],[.50,.879],[.70,.850],[.94,.799]],
+    'neotropical-cloud-forest': [[.06,.822],[.30,.846],[.50,.831],[.70,.818],[.95,.776]],
+    'asian-evergreen-hill-forest': [[.06,.889],[.30,.855],[.50,.835],[.70,.819],[.94,.771]],
+    'african-broadleaf-forest': [[.06,.866],[.30,.809],[.50,.793],[.70,.758],[.94,.714]],
+    'high-mountain-crags': [[.06,.835],[.30,.769],[.50,.742],[.70,.725],[.90,.715]],
+    'european-field-mosaic': [[.07,.838],[.30,.879],[.50,.825],[.70,.792],[.93,.711]],
+    'northern-eurasian-coast': [[.06,.833],[.28,.705],[.50,.713],[.68,.690],[.81,.637]],
+    'australian-open-woodland': [[.10,.889],[.30,.831],[.49,.771],[.65,.830],[.79,.809]],
+    'eastern-wooded-swamp': [[.21,.858],[.33,.825],[.50,.801],[.66,.778],[.81,.788]]
+  };
+  function habitatSurface(g) {
+    if (!stage.classList.contains('in-habitat')) return null;
+    var image = $('scenery').firstElementChild, points = image && habitatPerches[image.dataset.habitat];
+    if (!points || !image.naturalWidth) return null;
+    if (habitatMetrics && habitatMetrics.image === image && habitatMetrics.W === g.W && habitatMetrics.H === g.H) return habitatMetrics;
+    // Match the scenery's cover fit and its centre / 80% object position.
+    var scale = Math.max(g.W / image.naturalWidth, g.H / image.naturalHeight);
+    var w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    habitatMetrics = { image: image, W: g.W, H: g.H, w: w, h: h, left: (g.W - w) / 2,
+      top: (g.H - h) * 0.8, points: points };
+    return habitatMetrics;
+  }
+  function supportedX(fit, x) {
+    if (!fit) return x;
+    var p = fit.points;
+    return Math.max(fit.left + p[0][0] * fit.w, Math.min(fit.left + p[p.length - 1][0] * fit.w, x));
+  }
+  function perchedY(g, x, fit) {
+    if (fit) {
+      var u = (supportedX(fit, x) - fit.left) / fit.w, p = fit.points, i = 1;
+      while (i < p.length - 1 && p[i][0] < u) i++;
+      var a = p[i - 1], b = p[i], t = (u - a[0]) / (b[0] - a[0]);
+      return fit.top + (a[1] + (b[1] - a[1]) * t) * fit.h;
+    }
+    if (stage.classList.contains('in-habitat')) return g.perch;
+    if (!branchMetrics || branchMetrics.width !== g.W || branchMetrics.height !== g.H) {
+      var matrix = new DOMMatrixReadOnly(getComputedStyle(branch).transform);
+      branchMetrics = { width: g.W, height: g.H, x: branch.offsetLeft + branch.offsetWidth / 2,
+        y: branch.offsetTop + branch.offsetHeight * 0.4, slope: matrix.b / matrix.a };
+    }
+    return branchMetrics.y + (x - branchMetrics.x) * branchMetrics.slope;
+  }
+  function spriteLeft(x, w, anchor, face) {
+    // Keep the visible picture centred on x when it turns about off-centre toes.
+    return x - w / 2 + (face < 0 ? (1 - 2 * anchor) * w : 0);
   }
   function target() { return (0.8 + 0.06 * S.stats.fluff) * (1 + PUFF_STEP * S.puff); }
   function frame(now) {
@@ -405,11 +465,15 @@
     if (S.spin) { if (!S.spinT) S.spinT = now; var k = (now - S.spinT) / 700; if (k >= 1) { S.spin = 0; S.spinT = 0; } else rot += 360 * k; }
     var flip = S.upside > now ? -1 : 1;
     var x = w > g.W - 12 ? g.W / 2 : Math.max(w / 2 + 6, Math.min(g.W - w / 2 - 6, S.x * g.W + S.dx));
-    var top = g.perch - h + lift - bob + 3 + (isFly ? h * 0.2 : 0);
+    var foot = !flying && sp.perch, px = foot && flip > 0 ? foot[0] : 0.5, py = foot ? foot[1] : 1;
+    var surface = foot && habitatSurface(g), footOffset = foot ? S.face * (foot[0] - 0.5) * w : 0;
+    if (surface && w < g.W) x = supportedX(surface, x + footOffset) - footOffset;
+    var support = foot ? perchedY(g, x + footOffset, surface) : g.perch + 3;
+    var top = support - py * h + lift - bob + (isFly ? h * 0.2 : 0);
     S.box = { x: x, top: top, w: w, h: h };
     birdEl.style.width = w.toFixed(1) + 'px'; birdEl.style.height = h.toFixed(1) + 'px';
-    birdEl.style.transform = 'translate(' + (x - w / 2).toFixed(1) + 'px,' + top.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(' + S.face + ',' + flip + ')';
-    birdEl.style.transformOrigin = flip < 0 ? '50% 50%' : '50% 100%';
+    birdEl.style.transform = 'translate(' + spriteLeft(x, w, px, S.face).toFixed(1) + 'px,' + top.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(' + S.face + ',' + flip + ')';
+    birdEl.style.transformOrigin = flip < 0 ? '50% 50%' : px * 100 + '% ' + py * 100 + '%';
     /* the crown */
     var crown = $('crown');
     if (st.swagger >= 10) {
@@ -501,18 +565,21 @@
     if (!e || !hch) return;
     var parent = S, species = art(S.sp);
     var motion = import(ROOT + 'chick-motion.js').then(function (m) { return m.chickGait(species); }).catch(function () { return null; });
-    S.eggs++; save(); updateSheet();
+    S.eggs++; S.lastEggAt = Date.now(); save(); updateSheet();
     var g = geometry(), b = head(), eh = Math.max(22, b.h * 0.28), ex = Math.max(30, Math.min(g.W - 30, b.x - S.face * b.w * 0.55));
+    var fit = man[S.sp].perches && habitatSurface(g);
+    ex = supportedX(fit, ex);
+    var surface = man[S.sp].perches ? perchedY(g, ex, fit) : g.perch;
     var el = document.createElement('img'); el.className = 'plump-egg'; el.alt = ''; el.src = e.src;
     talk('egg');
     anim(el, 2600, function (t) {
       var ms = t * 2600, sp = t > 0.72 ? hch : e, hh = t > 0.72 ? eh * 1.35 : eh;
       if (el.getAttribute('src') !== sp.src) { el.src = sp.src; if (sp === hch) snd('crack', { vol: 0.5 }); }
       el.style.height = hh + 'px'; el.style.width = hh * sp.r + 'px';
-      el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (g.perch - hh + 4) + 'px';
+      el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (surface - hh + (man[parent.sp].perches ? 1 : 4)) + 'px';
       el.style.transformOrigin = '50% 100%';
       el.style.transform = reduced() ? '' : 'rotate(' + (ms > 700 ? 14 * Math.sin((ms - 700) / 85) * Math.max(0, 1 - (ms - 700) / 1700) : 0) + 'deg)';
-      if (t >= 1 && S === parent && el.isConnected) chick(ex, g.perch, eh, motion);
+      if (t >= 1 && S === parent && el.isConnected) chick(ex, surface, eh, motion);
     });
   }
   function chick(sx, sy, h0, motion) {
@@ -528,7 +595,9 @@
     function draw() {
       var h = c.h * c.scale, w = h * c.sp.r;
       var lift = c.step ? c.step.lift * h : 0, tilt = c.step ? c.step.tilt * c.face : 0;
-      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = (c.x - w / 2) + 'px'; el.style.top = (c.y - h - lift) + 'px';
+      var px = c.sp.perch ? c.sp.perch[0] : 0.5, py = c.sp.perch ? c.sp.perch[1] : 1;
+      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = spriteLeft(c.x, w, px, c.face) + 'px'; el.style.top = (c.y - h * py - lift) + 'px';
+      el.style.transformOrigin = px * 100 + '% ' + py * 100 + '%';
       el.style.transform = 'rotate(' + tilt.toFixed(1) + 'deg) scaleX(' + c.face + ')';
     }
     function later() { clearTimeout(left); left = setTimeout(leave, 10000); }
@@ -606,7 +675,7 @@
       return r.json();
     });
   }
-  function catalogue(file) { return readJson(ROOT + file + FAMILY_VERSION); }
+  function catalogue(file) { return readJson(ROOT + file + (file === 'regional-manifest.json' ? '?v=20261204-perches' : '?v=20261204-world')); }
   function hasArt(a) { return a && a.big && a.big.idle && a.big.puffed && a.big.doting; }
 
   var NOTE_TITLES = { habitat: 'Where it lives', behavior: 'What it does', significance: 'Why it matters' };
@@ -753,7 +822,7 @@
         });
       });
       function refresh() {
-        var caught = dex(), unavailable = new Set(), saved = store(key), counts = [0, 0, 0], targets = [3, 4, 3], picks = [];
+        var caught = dex(), unavailable = new Set(), saved = store(key), counts = [0, 0, 0, 0], targets = [2, 3, 2, 3], picks = [];
         Object.keys(caught).forEach(function (id) { if (caught[id] && caught[id].count > 0) unavailable.add(clueToken(id)); });
         function add(row) {
           picks.push(row);
@@ -856,7 +925,7 @@
 
   /* ---- start -------------------------------------------------------------------------------------- */
   function init() {
-    stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx');
+    stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx'); branch = stage.querySelector('.plump-branch');
     var openingDex = JSON.stringify(dex());
     function reopenChangedCollection() {
       var latest = JSON.stringify(dex());
@@ -870,6 +939,9 @@
     $('habitatSwitch').addEventListener('click', function () {
       if (!S || !fieldGuide[art(S.sp)]) return;
       S.habitat = !S.habitat; store('mint-aviary-habitat:' + S.sp, S.habitat); showHabitat();
+      if (S.habitat) import(ROOT + 'wren-fieldwork.js').then(function (trail) {
+        if (trail.complete('habitat')) toast('Wren fieldwork • 12 XP earned.');
+      }).catch(function () {});
     });
     birdEl.addEventListener('click', function (e) { e.preventDefault(); if (S) plump(); });
     $('btnPlump').addEventListener('click', function () { if (S) plump(); });

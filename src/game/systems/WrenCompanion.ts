@@ -22,6 +22,8 @@ export class WrenCompanion {
   private y: number;
   private age = 0;
   private facing = 1;
+  private puff = 0;
+  private plush = false;
   private hidden = false;
   private readonly fallback: boolean;
 
@@ -50,6 +52,8 @@ export class WrenCompanion {
     if (this.hidden) return;
     audioEngine.playSFX('collect');
     this.say(this.advice());
+    const note = this.scene.add.text(this.x+10, this.y-8, '♫', {fontFamily:'sans-serif',fontSize:'16px',color:'#fff0b4',stroke:'#603e2d',strokeThickness:2}).setDepth(this.depth + 1);
+    this.scene.tweens.add({ targets: note, x: note.x+20, y: note.y-27, alpha:0, duration:850, onComplete: () => note.destroy() });
   }
 
   say(text: string, ms = 5200): void {
@@ -104,7 +108,7 @@ export class WrenCompanion {
     if (!this.fallback) {
       const singing = this.scene.time.now < this.singingUntil;
       const fast = Math.abs(vx) > 60;
-      const key = singing ? SING
+      const key = (this.puff > .08 || this.plush && !fast) && this.scene.textures.exists('companion-puffed') ? 'companion-puffed' : singing ? SING
         : FLY_FRAMES[Math.floor(this.age * (fast ? 14 : 7)) % FLY_FRAMES.length];
       if (this.sprite.texture.key !== key) {
         this.sprite.setTexture(key);
@@ -121,6 +125,13 @@ export class WrenCompanion {
     }
   }
 
+  plump(charge: number, plush: boolean): void {
+    if (!this.sprite.active || this.puff === charge && this.plush === plush) return;
+    this.puff = charge;
+    this.plush = plush;
+    this.sizeSprite();
+  }
+
   destroy(): void {
     this.bubble?.destroy();
     this.bubble = null;
@@ -130,7 +141,7 @@ export class WrenCompanion {
 
   private sizeSprite(): void {
     const key = this.sprite.texture.key;
-    const width = (key === SING || key === PERCH ? 30 : key === 'minty-wren' ? 26 : 38) * this.size;
+    const width = (key === SING || key === PERCH ? 30 : key === 'minty-wren' ? 26 : 38) * this.size * (1 + this.puff * .37);
     const src = this.sprite.texture.getSourceImage() as { width: number; height: number };
     this.sprite.setDisplaySize(width, width * src.height / Math.max(1, src.width));
   }

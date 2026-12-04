@@ -12,42 +12,28 @@ import { SCENES, COLORS, GAME_WIDTH, GAME_HEIGHT, PLAYER_SPEED, PLAYER_JUMP,
   NPC_SCALE, LEVEL_PLATFORM_KEYS, DEATH_TEXTS, LEVEL_THEMES,
   MINTY_COLORS, POWERUP_DURATION, POWERDOWN_DURATION } from '../constants';
 import type { LevelConfig, LevelNumber, EnemyTier, EnemySpawn } from '../constants';
-import { getLevelConfig, getTotalLevels } from '../levels/LevelRegistry';
+import { getLevelConfig } from '../levels/LevelRegistry';
 import { StateMachine } from '../systems/StateMachine';
 import { GameStateManager } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
 import { WrenCompanion } from '../systems/WrenCompanion';
-import { level1Track } from '../audio/tracks/level1';
-import { level2Track } from '../audio/tracks/level2';
-import { level3Track } from '../audio/tracks/level3';
-import { level4Track } from '../audio/tracks/level4';
-import { level5Track } from '../audio/tracks/level5';
-import { level6Track } from '../audio/tracks/level6';
-import { level7Track } from '../audio/tracks/level7';
-import { level8Track } from '../audio/tracks/level8';
-import { level9Track } from '../audio/tracks/level9';
-import { level10Track } from '../audio/tracks/level10';
-import {
-  level11Track,
-  level12Track,
-  level13Track,
-  level14Track,
-  level15Track,
-  level16Track,
-  level17Track,
-  level18Track,
-  level19Track,
-  level20Track,
-  level21Track,
-} from '../audio/tracks/lateCampaign';
-import { bossTrack } from '../audio/tracks/boss';
-import type { TrackData } from '../systems/AudioEngine';
+import { getCourseScore } from '../audio/campaignScore';
+import { tourRoute, type TourProgress } from '../state/GameStateManager';
+import { createParkCourse, preloadParkScenery } from '../campaign/parks';
+import { createSatireCourse } from '../campaign/satire';
+import type { CourseContext, CourseRuntime } from '../campaign/course';
+import { outfitNames } from '../campaign/outfits';
+import { oncePerPress } from '../campaign/touch';
+import { FieldCompanions } from '../campaign/companions';
 
 type ControlAction = 'left' | 'right' | 'jump' | 'fire';
 
 export class LevelScene extends Phaser.Scene {
   // State
   private levelNum: LevelNumber = 1;
+  private tour: TourProgress | null = null;
+  private course?: CourseRuntime;
+  private field?: FieldCompanions;
   private config!: LevelConfig;
   private gsm!: GameStateManager;
   private fsm!: StateMachine;
@@ -174,12 +160,15 @@ export class LevelScene extends Phaser.Scene {
     super({ key: SCENES.LEVEL });
   }
 
-  init(data: { level: number }): void {
-    this.levelNum = (data.level || 1) as LevelNumber;
+  init(data: { level: number; tour?: boolean }): void {
+    this.gsm = new GameStateManager();
+    this.tour = data.tour ? this.gsm.tour : null;
+    this.levelNum = (this.tour ? tourRoute[this.tour.leg] : data.level || 1) as LevelNumber;
   }
 
+  preload(): void { preloadParkScenery(this, this.levelNum); }
+
   create(): void {
-    this.gsm = new GameStateManager();
     this.config = getLevelConfig(this.levelNum);
     this.maxPlayerHealth = PLAYER_MAX_HEALTH;
     this.playerHealth = this.maxPlayerHealth;
@@ -210,7 +199,9 @@ export class LevelScene extends Phaser.Scene {
     this.appleMelting = false;
     this.appleMeltTimer?.remove();
     this.appleMeltTimer = null;
-    this.playerLives = PLAYER_LIVES;
+    this.playerLives = this.tour?.lives ?? PLAYER_LIVES;
+    this.playerHealth = this.tour?.health ?? this.maxPlayerHealth;
+    this.paperAmmo = this.tour?.ammo ?? 0;
     this.activeEffects.clear();
     this.lastCheckpoint = null;
     this.shieldGlow = null;
@@ -281,7 +272,7 @@ export class LevelScene extends Phaser.Scene {
     const ps = this.config.playerStart;
     this.player = this.physics.add.sprite(ps.x, ps.y, 'minty-teal');
     this.player.setCollideWorldBounds(true);
-    this.resizePlayerVisual();
+    this.resizePlayerVisual(1, false);
     this.applyLevelStartBuffs();
     this.applyLevelEnvironmentSetup();
 
@@ -291,7 +282,7 @@ export class LevelScene extends Phaser.Scene {
     this.wrenBuddy = this.gsm.runCleared
       ? new WrenCompanion(this, () => this.player?.active
         ? { x: this.player.x, y: this.player.y - this.player.displayHeight / 2, facing: this.player.flipX ? -1 : 1 }
-        : null, () => this.wrenBuddyAdvice(), 110)
+        : null, () => this.wrenBuddyAdvice(), 110, this.gsm.tourWon ? 1.32 : 1)
       : null;
     if (this.wrenBuddy) this.input.keyboard!.on('keydown-H', () => this.wrenBuddy?.ask());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.wrenBuddy = null; });
@@ -335,6 +326,7 @@ export class LevelScene extends Phaser.Scene {
     this.keyX = this.input.keyboard!.addKey('X');
     const keyboard = this.input.keyboard!;
     const clearWrenCommand = () => { this.wrenCommand = ''; };
+    keyboard.on('keydown-B', oncePerPress(() => this.toggleWren()));
     keyboard.on('keydown', this.readWrenCommand, this);
     this.events.on(Phaser.Scenes.Events.PAUSE, clearWrenCommand);
     this.game.events.on(Phaser.Core.Events.BLUR, clearWrenCommand);
@@ -361,6 +353,9 @@ export class LevelScene extends Phaser.Scene {
       level: this.levelNum,
       levelName: this.config.name,
       invincibleMinty: this.gsm.invincibleMinty,
+      wrenBooster: this.gsm.tourWon,
+      muted: this.gsm.muted,
+      toggleMute: () => { const muted = this.gsm.toggleMute(); audioEngine.setMuted(muted); return muted; },
     });
 
     // State machine
@@ -383,7 +378,7 @@ export class LevelScene extends Phaser.Scene {
     this.fsm.setState('playing');
 
     this.reinforcementTimer = this.time.addEvent({
-      delay: 30000,
+      delay: this.tour ? 30000 - this.tour.leg * 490 : 30000,
       loop: true,
       callback: () => {
         if (!this.fsm.isState('playing')) return;
@@ -394,16 +389,29 @@ export class LevelScene extends Phaser.Scene {
     // Spawn boss at end of level
     this.spawnBoss();
 
-    // Start level music
-    const tracks: Record<number, TrackData> = {
-      1: level1Track, 2: level2Track, 3: level3Track,
-      4: level4Track, 5: level5Track, 6: level6Track, 7: level7Track, 8: level8Track, 9: level9Track, 10: level10Track,
-      11: level11Track, 12: level12Track, 13: level13Track, 14: level14Track, 15: level15Track,
-      16: level16Track, 17: level17Track, 18: level18Track, 19: level19Track, 20: level20Track, 21: level21Track,
+    const ctx: CourseContext = {
+      scene: this, level: this.levelNum, config: this.config, player: this.player, enemies: this.enemies,
+      platforms: this.platforms, papers: this.papers, boss: this.boss!,
+      hurt: amount => this.takeDamage(amount), banner: (message, color) => this.showStatusBanner(message, color),
+      damageEnemy: (target, amount) => this.damageEnemy(target, amount, 'clawd'),
+      finish: () => { if (!this.bossDefeated && !this.fsm.isState('dead')) { this.bossDefeated = true; this.fsm.setState('victory'); } },
     };
+    this.course = createParkCourse(ctx) ?? createSatireCourse(ctx);
+    this.field = new FieldCompanions(ctx, this.wrenBuddy, this.gsm);
     audioEngine.init();
-    const track = tracks[this.levelNum];
-    if (track) audioEngine.playTrack(track);
+    audioEngine.setMuted(this.gsm.muted);
+    audioEngine.playTrack(getCourseScore(this.levelNum, 'field'));
+    this.events.on(Phaser.Scenes.Events.PAUSE, audioEngine.pauseTrack, audioEngine);
+    this.events.on(Phaser.Scenes.Events.RESUME, audioEngine.resumeTrack, audioEngine);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PAUSE, audioEngine.pauseTrack, audioEngine);
+      this.events.off(Phaser.Scenes.Events.RESUME, audioEngine.resumeTrack, audioEngine);
+      audioEngine.stopTrack();
+      this.field?.destroy();
+      this.course?.destroy?.();
+      this.field = undefined;
+      this.course = undefined;
+    });
 
     this.events.emit('levelStarted', { level: this.levelNum, name: this.config.name });
 
@@ -418,7 +426,7 @@ export class LevelScene extends Phaser.Scene {
     const themeName = LEVEL_THEMES[this.levelNum]?.name || '';
     this.levelNameText = this.add.text(
       GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20,
-      `LEVEL ${this.levelNum} — ${themeName.toUpperCase()}`,
+      (this.tour ? `GRAND TOUR  ${this.tour.leg + 1}/${tourRoute.length}\n` : '') + `LEVEL ${this.levelNum} — ${themeName.toUpperCase()}`,
       {
         fontFamily: '"JetBrains Mono", monospace',
         fontSize: '22px',
@@ -440,13 +448,50 @@ export class LevelScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.fsm.update(delta);
     this.wrenBuddy?.update(delta);
+    if (this.fsm.isState('playing') || this.fsm.isState('bossFight')) {
+      this.course?.update?.(_time, delta);
+      this.field?.update(delta);
+    } else { this.field?.releaseVisit(); }
+  }
+
+  get hasOutfits(): boolean { return this.gsm.hasOutfits; }
+
+  courseOutfit(change = false): string {
+    const outfit = change ? this.gsm.cycleOutfit(this.levelNum) : this.gsm.outfitFor(this.levelNum);
+    if (change) this.field?.changeOutfit();
+    return outfitNames[outfit];
+  }
+
+  private toggleWren(): void {
+    if (!this.gsm.tourWon || !this.player?.active || this.appleMelting || !this.fsm.isState('playing') && !this.fsm.isState('bossFight')) return;
+    if (this.wrenUnlocked) {
+      this.endWrenFlight();
+      this.wrenUnlocked = false;
+      this.setPlayerVisual('minty-teal');
+    } else {
+      this.wrenUnlocked = true;
+      this.setPlayerVisual('minty-wren');
+      this.endGoldenGateRide(true);
+      this.endFlightMode(true);
+      this.wrenFlying = true;
+      const body = this.player.body as Phaser.Physics.Arcade.Body;
+      body.setAllowGravity(false).setVelocityY(-60);
+    }
+    this.emitWrenHint();
+    this.showStatusBanner(this.wrenUnlocked ? 'Carolina Wren • fly with the arrows • B to turn back' : 'Minty is back!');
   }
 
   private wrenBuddyAdvice(): string {
     if (this.wrenUnlocked) return 'You\'re a wren! Type F-L-Y to take off and F-A-L-L to land.';
-    if (this.playerHealth < this.maxPlayerHealth * 0.4) return 'You look hurt! Papers heal you, so grab a few.';
-    if (this.paperAmmo <= 0) return 'No paper to throw. Collect papers, then fire them with Z or X.';
-    if (this.boss && !this.bossDefeated) return 'Boss time! Keep moving and pelt it with paper from a safe distance.';
+    if (this.playerHealth < this.maxPlayerHealth * .4) {
+      const near = this.papers.getChildren().filter(obj => obj.active).map(obj => obj as Phaser.Physics.Arcade.Sprite)
+        .sort((a,b) => Math.hypot(a.x-this.player.x,a.y-this.player.y)-Math.hypot(b.x-this.player.x,b.y-this.player.y))[0];
+      if (near) return 'You look hurt. There’s a healing paper ' + (near.y < this.player.y - 55 ? 'up on the ledge.' : near.x < this.player.x ? 'back to our left.' : 'ahead to our right.');
+    }
+    const tip = this.course?.advice?.() || this.field?.advice();
+    if (tip) return tip;
+    if (this.paperAmmo <= 0) return 'Find a loose paper and we can throw it with Z or X. I’ll cover you until then.';
+    if (this.boss?.active && !this.bossDefeated && Math.abs(this.player.x - this.boss.x) < 390) return 'The boss is just ahead. Get above it or throw from the next platform.';
     return Phaser.Utils.Array.GetRandom([
       'Press jump again in mid-air for a double jump.',
       'Every five papers you collect make your throws reach further.',
@@ -894,7 +939,7 @@ export class LevelScene extends Phaser.Scene {
 
   private emitWrenHint(): void {
     const hud = this.scene.get(SCENES.HUD);
-    hud?.events.emit('wrenFlightUpdate', { flying: this.wrenFlying });
+    hud?.events.emit('wrenFlightUpdate', { flying: this.wrenFlying, form: this.wrenUnlocked });
   }
 
   private startFlightMode(): void {
@@ -1147,7 +1192,7 @@ export class LevelScene extends Phaser.Scene {
     }
 
     // Check boss trigger
-    if (this.boss && !this.bossDefeated && !this.fsm.isState('bossFight') && !this.fsm.isState('bossIntro')) {
+    if (this.boss?.active && !this.bossDefeated && !this.fsm.isState('bossFight') && !this.fsm.isState('bossIntro')) {
       const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.boss.x, this.boss.y);
       if (dist < 300) {
         this.fsm.setState('bossIntro');
@@ -1166,7 +1211,7 @@ export class LevelScene extends Phaser.Scene {
     const proj = this.paperGroup.create(
       this.player.x + this.facing * 16, this.player.y, 'paper-projectile'
     ) as Phaser.Physics.Arcade.Sprite;
-    proj.body!.allowGravity = false;
+    (proj.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     proj.setData('sourceKind', 'paper');
     proj.setVelocityX(this.facing * PAPER_PROJECTILE_SPEED);
     audioEngine.playSFX('shoot');
@@ -1226,6 +1271,7 @@ export class LevelScene extends Phaser.Scene {
   private spawnEnemy(enemyData: EnemySpawn, options: { x?: number; y?: number; fromSky?: boolean } = {}): Phaser.Physics.Arcade.Sprite {
     const tier = enemyData.tier || 'peach';
     const tierData = ENEMY_TIERS[tier];
+    const tourPace = 1 + (this.tour?.leg || 0) * 0.012;
     const x = options.x ?? enemyData.x;
     const y = options.y ?? enemyData.y;
     const fromSky = options.fromSky ?? false;
@@ -1238,7 +1284,7 @@ export class LevelScene extends Phaser.Scene {
     enemy.setData('type', enemyData.type);
     enemy.setData('tier', tier);
     enemy.setData('hp', tierData.hp);
-    enemy.setData('speed', tierData.speed);
+    enemy.setData('speed', tierData.speed * tourPace);
     enemy.setData('score', tierData.score);
     enemy.setData('patrolRange', enemyData.patrolRange || 100);
     enemy.setData('originX', x);
@@ -1299,7 +1345,7 @@ export class LevelScene extends Phaser.Scene {
     const candidates = this.config.enemies.filter((enemy) => enemy.type !== 'cloudflareWall');
     if (candidates.length === 0) return;
 
-    const waveSize = 2;
+    const waveSize = 2 + Math.floor((this.tour?.leg || 0) / 11);
     const left = Math.max(80, this.cameras.main.scrollX + 40);
     const right = Math.min(this.config.width - 80, this.cameras.main.scrollX + GAME_WIDTH - 40);
 
@@ -1451,7 +1497,7 @@ export class LevelScene extends Phaser.Scene {
     const speed = enemy.getData('tier') === 'red' ? 240 : 200;
 
     trap.setData('sourceType', 'meanCommentTrap');
-    trap.body!.allowGravity = false;
+    (trap.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     trap.setTint(0xff6666);
     trap.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     this.tweens.add({
@@ -1517,7 +1563,7 @@ export class LevelScene extends Phaser.Scene {
 
     const speed = 180;
     slop.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed - 50);
-    slop.body!.allowGravity = true;
+    (slop.body as Phaser.Physics.Arcade.Body).setAllowGravity(true);
     this.time.delayedCall(3000, () => { if (slop.active) slop.destroy(); });
   }
 
@@ -1529,7 +1575,7 @@ export class LevelScene extends Phaser.Scene {
     const angle = Phaser.Math.Angle.Between(from.x, from.y, this.player.x, this.player.y);
     const spread = Phaser.Math.FloatBetween(-0.12, 0.12);
     const speed = 240;
-    money.body!.allowGravity = false;
+    (money.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     money.setVelocity(Math.cos(angle + spread) * speed, Math.sin(angle + spread) * speed);
     this.tweens.add({
       targets: money,
@@ -1546,7 +1592,7 @@ export class LevelScene extends Phaser.Scene {
     const peace = this.slopGroup.create(from.x, from.y - 10, 'peace-projectile') as Phaser.Physics.Arcade.Sprite;
     const dir = this.player.x >= from.x ? 1 : -1;
     peace.setData('sourceType', 'peaceSign');
-    peace.body!.allowGravity = false;
+    (peace.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     peace.setVelocity(dir * 260, 0);
     peace.setAngularVelocity(dir * 140);
     this.time.delayedCall(2600, () => {
@@ -1563,7 +1609,7 @@ export class LevelScene extends Phaser.Scene {
     const aimY = body.velocity.y < -30 ? this.player.y + 26 : this.player.y - 8;
     const angle = Phaser.Math.Angle.Between(from.x, from.y - 14, this.player.x, aimY);
     shot.setData('sourceType', 'datacenterOctopus');
-    shot.body!.allowGravity = false;
+    (shot.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     shot.setVelocity(Math.cos(angle) * 270, Math.sin(angle) * 270);
     shot.setAngularVelocity(from.flipX ? -220 : 220);
     this.time.delayedCall(2600, () => {
@@ -1576,7 +1622,7 @@ export class LevelScene extends Phaser.Scene {
     const angle = Phaser.Math.Angle.Between(from.x, from.y, this.player.x, this.player.y);
     const speed = 200;
     bomb.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed - 40);
-    bomb.body!.allowGravity = true;
+    (bomb.body as Phaser.Physics.Arcade.Body).setAllowGravity(true);
     this.time.delayedCall(3000, () => { if (bomb.active) bomb.destroy(); });
   }
 
@@ -1802,7 +1848,7 @@ export class LevelScene extends Phaser.Scene {
     this.config.papers.forEach(p => {
       const key = p.isGold ? 'paper-gold' : 'paper';
       const paper = this.papers.create(p.x, p.y, key) as Phaser.Physics.Arcade.Sprite;
-      paper.body!.allowGravity = false;
+      (paper.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       paper.setData('isGold', !!p.isGold);
       paper.setData('origX', p.x);
       paper.setData('origY', p.y);
@@ -1822,7 +1868,7 @@ export class LevelScene extends Phaser.Scene {
       const bcx = this.config.width - 200;
       const bcy = 60;
       const blueCheck = this.papers.create(bcx, bcy, 'paper-gold') as Phaser.Physics.Arcade.Sprite;
-      blueCheck.body!.allowGravity = false;
+      (blueCheck.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       blueCheck.setData('isBlueCheck', true);
       blueCheck.setTint(0x1DA1F2);
       this.tweens.add({
@@ -1847,7 +1893,7 @@ export class LevelScene extends Phaser.Scene {
     const spawnPickup = (x: number, y: number, type: string) => {
       const tex = textureMap[type] || 'pu-shield';
       const item = this.powerUps.create(x, y, tex) as Phaser.Physics.Arcade.Sprite;
-      item.body!.allowGravity = false;
+      (item.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       item.setData('puType', type);
       if (type === 'wren') {
         item.setData('pickupLabel', this.add.text(x, y - 27, 'WREN POWER-UP', {
@@ -1947,7 +1993,7 @@ export class LevelScene extends Phaser.Scene {
     this.boss = this.enemies.create(bc.x, bossY, texKey) as Phaser.Physics.Arcade.Sprite;
     this.boss.setCollideWorldBounds(true);
     if (flyingBosses.has(bc.type)) {
-      this.boss.body!.allowGravity = false;
+      (this.boss.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     }
 
     // Orbital particles for L1 boss
@@ -1984,7 +2030,7 @@ export class LevelScene extends Phaser.Scene {
     this.bossType = bc.type;
     this.boss.setData('isBoss', true);
     this.boss.setData('type', bc.type);
-    const bossHp = Math.max(1, Math.ceil(bc.hp * 0.8));
+    const bossHp = Math.max(1, Math.ceil(bc.hp * (0.8 + (this.tour?.leg || 0) * 0.009)));
     this.boss.setData('hp', bossHp);
     this.boss.setData('maxHp', bossHp);
     this.boss.setData('phases', bc.phases);
@@ -2273,7 +2319,7 @@ export class LevelScene extends Phaser.Scene {
             Phaser.Math.Between(-100, 100),
             Phaser.Math.Between(-100, 100)
           );
-          swarmMinty.body!.allowGravity = false;
+          (swarmMinty.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
           this.physics.add.collider(this.player, swarmMinty);
           this.physics.add.overlap(swarmMinty, this.enemies, (_swarm, enemy) => {
             const e = enemy as Phaser.Physics.Arcade.Sprite;
@@ -2321,7 +2367,7 @@ export class LevelScene extends Phaser.Scene {
             Phaser.Math.Between(-40, 40),
             Phaser.Math.Between(-40, 40)
           );
-          lobster.body!.allowGravity = false;
+          (lobster.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
           this.physics.add.collider(this.player, lobster);
           this.physics.add.overlap(this.player, lobster, () => {
             if (this.playerProtected || !this.player?.active) return;
@@ -2393,7 +2439,7 @@ export class LevelScene extends Phaser.Scene {
           const proj = this.clawdProjectiles.create(
             this.clawd.x, this.clawd.y, 'clawd-projectile'
           ) as Phaser.Physics.Arcade.Sprite;
-          proj.body!.allowGravity = false;
+          (proj.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
           proj.setData('sourceKind', 'clawd');
           const angle = Phaser.Math.Angle.Between(
             this.clawd.x, this.clawd.y,
@@ -2717,7 +2763,7 @@ export class LevelScene extends Phaser.Scene {
         score: this.score,
         papers: this.papersCollected,
         level: this.levelNum,
-        won: false,
+        won: false, tour: !!this.tour,
       });
     });
   }
@@ -2725,9 +2771,10 @@ export class LevelScene extends Phaser.Scene {
   private startBossFight(): void {
     audioEngine.stopTrack();
     audioEngine.playSFX('boss');
-    audioEngine.playTrack(bossTrack);
+    audioEngine.playTrack(getCourseScore(this.levelNum, 'boss'));
     this.cameras.main.stopFollow();
     this.cameras.main.pan(this.boss!.x, GAME_HEIGHT / 2, 1000, 'Power2');
+    this.wrenBuddy?.say(this.course?.advice?.() || 'Watch its first move. I’ll puff up and throw feathers when it comes close.', 3500);
 
     this.time.delayedCall(1500, () => {
       this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
@@ -2987,7 +3034,7 @@ export class LevelScene extends Phaser.Scene {
       const fx = this.player.x + Phaser.Math.Between(-100, 100);
       const fy = this.player.y - Phaser.Math.Between(40, 80);
       const fakePaper = this.papers.create(fx, fy, 'paper') as Phaser.Physics.Arcade.Sprite;
-      fakePaper.body!.allowGravity = false;
+      (fakePaper.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       fakePaper.setTint(0x666666);
       fakePaper.setData('isFakePaper', true);
       fakePaper.setData('isGold', false);
@@ -3849,7 +3896,7 @@ export class LevelScene extends Phaser.Scene {
 
   private spawnFakePaperDecoy(x: number, y: number, tint: number = 0xff44aa): void {
     const fakePaper = this.papers.create(x, y, 'paper') as Phaser.Physics.Arcade.Sprite;
-    fakePaper.body!.allowGravity = false;
+    (fakePaper.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     fakePaper.setTint(tint);
     fakePaper.setData('isFakePaper', true);
     fakePaper.setData('isGold', false);
@@ -3901,7 +3948,7 @@ export class LevelScene extends Phaser.Scene {
     proj.setData('sourceType', 'boss');
     const angle = Phaser.Math.Angle.Between(fromX, fromY, toX, toY);
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
-    proj.body!.allowGravity = false;
+    (proj.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     this.time.delayedCall(4000, () => { if (proj.active) proj.destroy(); });
   }
 
@@ -3910,7 +3957,7 @@ export class LevelScene extends Phaser.Scene {
     proj.setData('sourceType', 'pauseGlue');
     const angle = Phaser.Math.Angle.Between(fromX, fromY, toX, toY);
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed - 10);
-    proj.body!.allowGravity = false;
+    (proj.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     this.tweens.add({
       targets: proj,
       scaleX: { from: 0.9, to: 1.15 },
@@ -3930,7 +3977,7 @@ export class LevelScene extends Phaser.Scene {
     proj.setData('sourceType', 'boss');
     const angle = Phaser.Math.Angle.Between(fromX, fromY, toX, toY);
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
-    proj.body!.allowGravity = false;
+    (proj.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     proj.setAngularVelocity(90);
 
     const yearLabel = this.add.text(fromX, fromY - 20, `${year}`, {
@@ -3959,7 +4006,7 @@ export class LevelScene extends Phaser.Scene {
     proj.setData('sourceType', 'boss');
     const angle = Phaser.Math.Angle.Between(fromX, fromY, toX, toY);
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
-    proj.body!.allowGravity = false;
+    (proj.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     proj.setAngularVelocity(240);
     this.time.delayedCall(3600, () => {
       if (proj.active) proj.destroy();
@@ -3970,7 +4017,7 @@ export class LevelScene extends Phaser.Scene {
     const reflected = this.slopGroup.create(enemy.x, enemy.y - 10, projectile.texture.key) as Phaser.Physics.Arcade.Sprite;
     const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
     reflected.setData('sourceType', 'boss');
-    reflected.body!.allowGravity = false;
+    (reflected.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     reflected.setVelocity(Math.cos(angle) * 320, Math.sin(angle) * 320);
     this.tweens.add({
       targets: reflected,
@@ -3993,14 +4040,14 @@ export class LevelScene extends Phaser.Scene {
       hudScene.events.emit('bossHealthUpdate', {
         hp: this.bossHealth,
         maxHp: this.bossMaxHealth,
-        name: this.bossType,
+        name: this.boss?.getData('displayName') || this.bossType,
       });
     }
   }
 
   private onVictory(): void {
     audioEngine.stopTrack();
-    audioEngine.playSFX('victory');
+    audioEngine.playTrack(getCourseScore(this.levelNum, 'finish'));
     this.gsm.updateHighScore(this.score);
     this.gsm.addPapers(this.papersCollected);
     this.despawnClawd();
@@ -4008,8 +4055,18 @@ export class LevelScene extends Phaser.Scene {
     this.endGoldenGateRide(true);
     this.clearShockSources();
 
-    if (this.levelNum < getTotalLevels()) {
-      this.gsm.unlockLevel(this.levelNum + 1);
+    this.gsm.recordClear(this.levelNum);
+    const nextLeg = this.tour ? this.tour.leg + 1 : 0;
+    if (this.tour) {
+      const progress = { leg: nextLeg, score: this.tour.score + this.score, papers: this.tour.papers + this.papersCollected,
+        health: Math.min(this.maxPlayerHealth, this.playerHealth + 25), lives: this.playerLives, ammo: this.paperAmmo };
+      if (nextLeg < tourRoute.length) this.gsm.setTour(progress);
+      else {
+        this.gsm.finishTour();
+        this.score = progress.score;
+        this.papersCollected = progress.papers;
+        this.gsm.updateHighScore(this.score);
+      }
     }
 
     // LinkedIn victory easter egg
@@ -4038,13 +4095,18 @@ export class LevelScene extends Phaser.Scene {
     // Fade-out transition
     this.cameras.main.fadeOut(800, 0, 0, 0);
 
-    this.time.delayedCall(2000, () => {
+    this.time.delayedCall(this.tour ? 1000 : 2000, () => {
       this.scene.stop(SCENES.HUD);
+      if (this.tour && nextLeg < tourRoute.length) {
+        const level = tourRoute[nextLeg];
+        this.scene.start(level === 0 ? SCENES.RUN_BONUS : SCENES.LEVEL, { level, tour: true });
+        return;
+      }
       this.scene.start(SCENES.GAMEOVER, {
         score: this.score,
         papers: this.papersCollected,
         level: this.levelNum,
-        won: true,
+        won: true, tour: !!this.tour,
       });
     });
   }

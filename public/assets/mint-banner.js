@@ -133,7 +133,7 @@
   try {
     if (new URL(scriptUrl).origin === root.location.origin && root.top === root && !document.documentElement.hasAttribute('data-no-flock') && !document.querySelector('script[data-mint-wrens]')) {
       var wrens = document.createElement('script');
-      wrens.src = defaultAssetRoot + 'mint-wrens.js?v=13';
+      wrens.src = defaultAssetRoot + 'mint-wrens.js?v=14';
       wrens.defer = true;
       wrens.setAttribute('data-mint-wrens', '');
       document.head.appendChild(wrens);
