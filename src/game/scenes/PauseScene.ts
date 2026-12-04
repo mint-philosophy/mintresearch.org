@@ -37,6 +37,15 @@ export class PauseScene extends Phaser.Scene {
     quit.on('pointerdown', () => this.quitToMenu());
     const course = this.scene.get(SCENES.LEVEL) as LevelScene;
     if (course.hasOutfits) this.outfitButton(course);
+    if (course.inNationalPark) {
+      const title = (on:boolean) => on ? 'Park practice · No damage  [I]' : 'Park challenge · Damage on  [I]';
+      const mode = this.add.text(GAME_WIDTH/2, GAME_HEIGHT/2 + (course.hasOutfits ? 121 : 79),
+        title(course.parkPractice()), {fontFamily:'monospace',fontSize:'13px',color:'#ddf4ba',
+          backgroundColor:'#25372e',padding:{x:12,y:9}}).setOrigin(.5).setInteractive({useHandCursor:true});
+      const toggle = () => mode.setText(title(course.parkPractice(true)));
+      mode.on('pointerdown',toggle);
+      this.input.keyboard!.on('keydown-I',oncePerPress(toggle));
+    }
 
     this.input.keyboard!.on('keydown-ESC', () => this.resume());
     this.input.keyboard!.on('keydown-Q', () => this.quitToMenu());

@@ -138,7 +138,7 @@ export class MenuScene extends Phaser.Scene {
     const refreshAssist = () => {
       const on = this.stateManager.invincibleMinty;
       assistBtn.setText(invincibleLabel()).setBackgroundColor(on ? '#7ee5d6' : '#abb2bf');
-      assistHint.setText(on ? 'No damage • I to toggle' : 'Standard • I to toggle');
+      assistHint.setText(on ? 'Campaign assist • I to toggle' : 'Standard • I to toggle');
     };
     const toggleAssist = () => {
       this.stateManager.toggleInvincibleMinty();
@@ -190,7 +190,7 @@ export class MenuScene extends Phaser.Scene {
       this.add.zone(x,y+8,174,49).setInteractive({useHandCursor:true}).on('pointerdown', action);
       this.input.keyboard!.on('keydown-' + key, (ev: KeyboardEvent) => { if (!ev.repeat) action(); });
     };
-    shortcut(107,207,'NATIONAL PARKS','P · Start in Yosemite','P',true,() => this.startLevel(PARK_ENTRANCE));
+    shortcut(107,207,'NATIONAL PARKS',this.stateManager.parkPractice?'P · Yosemite · Practice':'P · Yosemite · Challenge','P',true,() => this.startLevel(PARK_ENTRANCE));
     shortcut(107,272,'ARCADE CIRCUIT','A · Start at Hugging Face','A',true,() => this.startLevel(ARCADE_ENTRANCE));
     shortcut(GAME_WIDTH-107,207,'THE WARDROBE','T · Play for outfits','T',true,() => {
       if (this.leaving) return;

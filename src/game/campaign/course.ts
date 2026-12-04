@@ -13,10 +13,18 @@ export interface CourseContext {
   hurt(amount: number): void;
   damageEnemy(enemy: Phaser.Physics.Arcade.Sprite, amount: number): void;
   banner(message: string, color?: string): void;
+  startBossFight(): void;
   finish(): void;
 }
 
+export type EnemyHit = 'stomp' | 'projectile' | 'clawd';
+
 export interface CourseRuntime {
+  boss?: {
+    update(time: number, delta: number): void;
+    acceptsHit(source: EnemyHit): boolean;
+    retry(): void;
+  };
   update?(time: number, delta: number): void;
   advice?(): string | undefined;
   destroy?(): void;

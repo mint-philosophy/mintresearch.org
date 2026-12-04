@@ -4,6 +4,7 @@ import { audioEngine } from '../systems/AudioEngine';
 import { GAME_HEIGHT } from '../constants';
 import { actorTexture, type ParkActor } from './parksArt';
 import { parkObjectives } from './parksLayouts';
+import { fieldReports, geyserPhase, mistakenLabels, parkCases } from './parksSurvey';
 
 export interface TrailActivity {
   update(time:number,delta:number):void;
@@ -22,6 +23,8 @@ export function caption(scene:Phaser.Scene,x:number,y:number,text:string,color='
 interface Station {
   x:number; y:number; name:string; done:boolean; label:Phaser.GameObjects.Text;
   subject?:Phaser.GameObjects.Image;
+  lockedX?:number;
+  measured?:boolean;
 }
 
 function marks(ctx:CourseContext):Station[] {
@@ -44,8 +47,15 @@ function marks(ctx:CourseContext):Station[] {
       art.fillStyle(0x433f31);art.fillRoundedRect(x-7,top-40,14,13,2);
       art.fillStyle(0xeead66);art.fillRect(x-4,top-38,8,8);
       art.lineStyle(2,0x7b7252);art.lineBetween(x-8,top-41,x+8,top-41);
+      // A reed float and a brass gauge occupy opposite ends of the same pier.
+      art.lineStyle(2,0xb8d593);art.lineBetween(x-29,top,x-29,top-19);
+      art.lineBetween(x-30,top-7,x-35,top-13);
+      art.fillStyle(0xf4d89b);art.fillEllipse(x-29,top-2,16,5);
+      art.lineStyle(2,0xe7c792);art.strokeCircle(x+22,top-9,7);
+      art.lineBetween(x+22,top-9,x+26,top-13);
     }
     const label=caption(scene,x,top-46,name);
+    if(scene.scale.displaySize.width<580) label.setFontSize(16);
     const subject=level===25?scene.add.image(x,top+3,actorTexture(scene,'lyrebird'))
       .setOrigin(.5,1).setDisplaySize(72,54).setDepth(1):undefined;
     return {x,y:top,name,done:false,label,subject};
@@ -71,16 +81,9 @@ function addFerries(ctx:CourseContext):Array<{x:number;tile:Phaser.Physics.Arcad
   });
 }
 
-const captions:Record<number,[string,string,string]> = {
-  22:['FIELD SKETCHES','Stand by the three lookout cameras','The lookout cameras are on the upper trail. Each one frames a different animal.'],
-  23:['BASIN FLAGS','Ride the steam to the basin flags','Wait for a white plume, ride it up, then steer right to the survey flag.'],
-  24:['PIER LANTERNS','Light the lanterns above the billabong','Watch for paired eyes in the low water. Take the dinghy or the raised boardwalk to each lantern.'],
-  25:['LYREBIRD CALLS','Answer three lyrebirds with a jump','Land by the lyrebird, listen for its three notes, then jump while the green rings expand.'],
-};
-
-export function natureWalk(ctx:CourseContext):TrailActivity {
+export function natureWalk(ctx:CourseContext, surveyed=false):TrailActivity {
   const {scene,level,player}=ctx;
-  const [unit,instruction,hint]=captions[level];
+  const {unit,instruction,advice:hint}=parkCases[level];
   const stations=marks(ctx), ferries=addFerries(ctx);
   const fx=scene.add.graphics().setDepth(1);
   const ski=scene.add.graphics().setDepth(-.5);
@@ -99,8 +102,12 @@ export function natureWalk(ctx:CourseContext):TrailActivity {
     ski.fillStyle(0x436c61,.96);ski.fillRect(x-140,ground-8,280,14);
     ski.fillStyle(0x88a992);ski.fillEllipse(x,ground-7,272,7);
   }
-  let count=0,lastLaunch=-2000,lastBite=-2000,lastVY=0,nearBird=-1,callAt=0,playedNote=-1;
-  let detail=instruction, direction=1;
+  if(surveyed) for(const s of stations) {
+    s.done=true;
+    s.label.setText('✓ '+s.name).setColor('#b9ffba');
+  }
+  let count=surveyed?stations.length:0,lastLaunch=-2000,lastBite=-2000,lastVY=0,nearBird=-1,callAt=0,playedNote=-1;
+  let detail=instruction;
   const birdNotes=[[392,494,587],[659,523,392],[440,554,740]];
   const stamp=(s:Station,i:number)=>{
     s.done=true;count++;
@@ -108,21 +115,18 @@ export function natureWalk(ctx:CourseContext):TrailActivity {
     audioEngine.playSFX('checkpoint');
     if(level===22) {
       const critter:ParkActor=(['falcon','bear','deer'] as const)[i];
-      const fieldNote=['A peregrine folds its wings against the granite.','A black bear noses through the meadow.','A mule deer lifts its ears.'][i];
       const x=s.x+85,y=s.y-50;
       const sketch=scene.add.image(x,y,actorTexture(scene,critter,1)).setScale(1.02).setDepth(3);
       const frame=scene.add.rectangle(x,y,70,54).setStrokeStyle(2,0xfff2c2).setDepth(3);
       scene.tweens.add({targets:[sketch,frame],y:y-24,delay:1200,alpha:0,duration:600,onComplete:()=>{sketch.destroy();frame.destroy();}});
-      ctx.banner(fieldNote,'#e7edbe');
-    } else {
-      ctx.banner(level===23?'Basin flag stamped!':level===24?'The pier lantern is lit.':'The lyrebird answers you!','#dcf3a4');
     }
+    ctx.banner(fieldReports[level][i],'#dcf3a4');
   };
   return {
     ready:()=>count===stations.length,
-    progress:()=>count===stations.length?'TRAIL COMPLETE  •  Follow the path to the exit →':
+    progress:()=>count===stations.length?'3 FIELD RECORDS FILED  •  Head to the field lab →':
       `${unit}  ${count}/${stations.length}  •  ${detail}`,
-    advice:()=>count===stations.length?'The sign at the right-hand end of the trail marks the finish.':hint,
+    advice:()=>count===stations.length?'All three records are in. Take them to the machine at the field lab.':hint,
     update(now,delta) {
       const body=player.body as Phaser.Physics.Arcade.Body;
       const x=player.x, foot=body.bottom;
@@ -132,7 +136,7 @@ export function natureWalk(ctx:CourseContext):TrailActivity {
       if(level===23) {
         for(const [i,vx] of vents.entries()) {
           if(Math.abs(x-vx)>790) continue;
-          const phase=((now+i*720)%3300)/3300;
+          const phase=geyserPhase(now,i);
           const plume=phase<.43?Math.sin(phase/.43*Math.PI):0;
           if(plume>0) {
             const height=40+plume*220;
@@ -169,12 +173,37 @@ export function natureWalk(ctx:CourseContext):TrailActivity {
         }
       }
       let closestBird=-1;
+      let localHint='';
       for(const [i,s] of stations.entries()) {
         if(s.done) continue;
         const nearX=Math.abs(s.x-x)<54;
         if(level===25) {
           if(Math.abs(s.x-x)<102 && Math.abs(foot-s.y)<93) closestBird=i;
-        } else if(nearX&&Math.abs(foot-s.y)<38) stamp(s,i);
+        } else if(nearX && Math.abs(foot-s.y)<35) {
+          if(level===22) {
+            if(s.lockedX===undefined) s.lockedX=x;
+            if(Math.abs(x-s.lockedX)>=27) stamp(s,i);
+            else {
+              localHint='Step sideways out of the camera box';
+              s.label.setText('AI: '+mistakenLabels[i]+'?  ↔');
+            }
+          } else if(level===23) {
+            const phase=geyserPhase(now,i);
+            if(phase>.055 && phase<.41) stamp(s,i);
+            else {localHint='Wait for the real steam pulse';s.label.setText('≋  WAIT FOR STEAM');}
+          } else if(level===24) {
+            if(Math.abs(x-(s.x-29))<18) s.measured=true;
+            if(s.measured && x>=s.x+11) stamp(s,i);
+            else {
+              localHint=s.measured?'Carry the real reading right →':'Touch the reed float on the left';
+              s.label.setText(s.measured?'GAUGE →':'← REED FLOAT');
+            }
+          }
+        }
+        if(level===22 && s.lockedX!==undefined && !s.done && Math.abs(x-s.x)<160) {
+          fx.lineStyle(2,0xfdbb77,.95);
+          fx.strokeRect(s.lockedX-20,s.y-49,40,48);
+        }
         if(Math.abs(s.x-x)<600) {
           fx.lineStyle(2,0xffec93,.55+.21*Math.sin(now*.004));
           fx.strokeEllipse(s.x,s.y-18,34+Math.sin(now*.005)*4,29);
@@ -186,23 +215,28 @@ export function natureWalk(ctx:CourseContext):TrailActivity {
           nearBird=closestBird;callAt=now;playedNote=-1;
         }
         if(nearBird>=0) {
-          const s=stations[nearBird], phase=(now-callAt)%3400;
+          const s=stations[nearBird], recordedBeats=nearBird*320;
+          const phase=(now-callAt)%(3400+recordedBeats)-recordedBeats;
+          const recording=phase<0;
           const response=phase>=990 && phase<3270;
-          s.label.setText(response?'JUMP TO ANSWER':'♪   Listen…');
-          const note=Math.floor(phase/260);
-          if(note<3&&note!==playedNote) {
+          s.label.setText(recording?'■  COPIED CALL':response?'○  REST · JUMP':'♪  LIVE BIRD');
+          localHint=recording?'Wait out the square-wave copy':response?'Jump in the real bird’s rest':'Watch the three round notes';
+          const note=recording?-1:Math.floor(phase/260);
+          if(note>=0&&note<3&&note!==playedNote) {
             playedNote=note;audioEngine.playNote(birdNotes[nearBird][note],.14,'sine',.58);
           }
           if(phase>1000) playedNote=-1;
           fx.lineStyle(2,response?0xa0ffb3:0xffdd91,.86);
-          fx.strokeCircle(s.x,s.y-25,19+(response?(phase-990)%650/28:phase%260/26));
+          if(recording) {
+            const side=29+Math.floor((phase+recordedBeats)%320/35);
+            fx.strokeRect(s.x-side/2,s.y-25-side/2,side,side);
+          } else fx.strokeCircle(s.x,s.y-25,19+(response?(phase-990)%650/28:phase%260/26));
           if(response&&jumped) {stamp(s,nearBird);nearBird=-1;}
         }
       }
       const next=stations.find(s=>!s.done);
       if(next) {
-        direction=next.x<x?-1:1;
-        detail=level===25&&nearBird>=0?'Listen, then jump on green':(direction<0?'← ':'')+next.name+(direction>0?' →':'');
+        detail=localHint || (next.x<x?'← '+next.name:next.name+' →');
       }
     },
   };

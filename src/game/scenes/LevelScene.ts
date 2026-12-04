@@ -18,10 +18,13 @@ import { GameStateManager } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
 import { WrenCompanion } from '../systems/WrenCompanion';
 import { getCourseScore } from '../audio/campaignScore';
-import { tourRoute, type TourProgress } from '../state/GameStateManager';
+import { isNationalPark, tourRoute, type TourProgress } from '../state/GameStateManager';
 import { createParkCourse, preloadParkScenery } from '../campaign/parks';
+import { parkArenaStart } from '../campaign/parksLayouts';
+import { parkMachineTexture } from '../campaign/parksMachineArt';
+import { parkBosses } from '../campaign/parksSurvey';
 import { createSatireCourse } from '../campaign/satire';
-import type { CourseContext, CourseRuntime } from '../campaign/course';
+import type { CourseContext, CourseRuntime, EnemyHit } from '../campaign/course';
 import { outfitNames } from '../campaign/outfits';
 import { oncePerPress } from '../campaign/touch';
 import { FieldCompanions } from '../campaign/companions';
@@ -33,6 +36,8 @@ export class LevelScene extends Phaser.Scene {
   private levelNum: LevelNumber = 1;
   private tour: TourProgress | null = null;
   private course?: CourseRuntime;
+  private retryParkArena = false;
+  private parkArenaReached = false;
   private field?: FieldCompanions;
   private config!: LevelConfig;
   private gsm!: GameStateManager;
@@ -51,7 +56,7 @@ export class LevelScene extends Phaser.Scene {
   private hurtUntil = 0;
 
   private get playerProtected(): boolean {
-    return this.gsm.invincibleMinty || this.invincible || this.time.now < this.hurtUntil;
+    return this.gsm.invincibleIn(this.levelNum) || this.invincible || this.time.now < this.hurtUntil;
   }
   private lastCheckpoint: { x: number; y: number } | null = null;
   private paperAmmo: number = 0;
@@ -160,10 +165,12 @@ export class LevelScene extends Phaser.Scene {
     super({ key: SCENES.LEVEL });
   }
 
-  init(data: { level: number; tour?: boolean }): void {
+  init(data: { level: number; tour?: boolean; parkArena?: boolean }): void {
     this.gsm = new GameStateManager();
     this.tour = data.tour ? this.gsm.tour : null;
     this.levelNum = (this.tour ? tourRoute[this.tour.leg] : data.level || 1) as LevelNumber;
+    this.retryParkArena = isNationalPark(this.levelNum) && data.parkArena === true;
+    this.parkArenaReached = false;
   }
 
   preload(): void { preloadParkScenery(this, this.levelNum); }
@@ -269,7 +276,7 @@ export class LevelScene extends Phaser.Scene {
     this.spawnCheckpoints();
 
     // Player
-    const ps = this.config.playerStart;
+    const ps = this.retryParkArena ? this.arenaCheckpoint() : this.config.playerStart;
     this.player = this.physics.add.sprite(ps.x, ps.y, 'minty-teal');
     this.player.setCollideWorldBounds(true);
     this.resizePlayerVisual(1, false);
@@ -352,7 +359,7 @@ export class LevelScene extends Phaser.Scene {
       ammo: this.paperAmmo,
       level: this.levelNum,
       levelName: this.config.name,
-      invincibleMinty: this.gsm.invincibleMinty,
+      invincibleMinty: this.gsm.invincibleIn(this.levelNum),
       wrenBooster: this.gsm.tourWon,
       muted: this.gsm.muted,
       toggleMute: () => { const muted = this.gsm.toggleMute(); audioEngine.setMuted(muted); return muted; },
@@ -377,7 +384,7 @@ export class LevelScene extends Phaser.Scene {
     });
     this.fsm.setState('playing');
 
-    this.reinforcementTimer = this.time.addEvent({
+    if (!isNationalPark(this.levelNum)) this.reinforcementTimer = this.time.addEvent({
       delay: this.tour ? 30000 - this.tour.leg * 490 : 30000,
       loop: true,
       callback: () => {
@@ -394,9 +401,15 @@ export class LevelScene extends Phaser.Scene {
       platforms: this.platforms, papers: this.papers, boss: this.boss!,
       hurt: amount => this.takeDamage(amount), banner: (message, color) => this.showStatusBanner(message, color),
       damageEnemy: (target, amount) => this.damageEnemy(target, amount, 'clawd'),
+      startBossFight: () => {
+        if (!this.fsm.isState('playing') || this.parkArenaReached) return;
+        this.parkArenaReached = true;
+        this.lastCheckpoint = this.arenaCheckpoint();
+        this.fsm.setState('bossIntro');
+      },
       finish: () => { if (!this.bossDefeated && !this.fsm.isState('dead')) { this.bossDefeated = true; this.fsm.setState('victory'); } },
     };
-    this.course = createParkCourse(ctx) ?? createSatireCourse(ctx);
+    this.course = createParkCourse(ctx, this.retryParkArena) ?? createSatireCourse(ctx);
     this.field = new FieldCompanions(ctx, this.wrenBuddy, this.gsm);
     audioEngine.init();
     audioEngine.setMuted(this.gsm.muted);
@@ -452,6 +465,18 @@ export class LevelScene extends Phaser.Scene {
       this.course?.update?.(_time, delta);
       this.field?.update(delta);
     } else { this.field?.releaseVisit(); }
+  }
+
+  private arenaCheckpoint(): {x:number;y:number} {
+    return {x:parkArenaStart(this.config.width)+15, y:451};
+  }
+
+  get inNationalPark(): boolean { return isNationalPark(this.levelNum); }
+
+  parkPractice(change = false): boolean {
+    const enabled = change ? this.gsm.toggleParkPractice() : this.gsm.parkPractice;
+    if (change) this.scene.get(SCENES.HUD).events.emit('parkPractice', enabled);
+    return enabled;
   }
 
   get hasOutfits(): boolean { return this.gsm.hasOutfits; }
@@ -744,7 +769,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private updateShockEffect(): void {
-    if (!this.player?.active || this.gsm.invincibleMinty || this.appleMelting) return;
+    if (!this.player?.active || this.gsm.invincibleIn(this.levelNum) || this.appleMelting) return;
 
     if (this.shockSourceIds.size === 0) {
       if (!this.idleSleeping) {
@@ -765,7 +790,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private startAppleMeltdown(): void {
-    if (!this.player?.active || this.gsm.invincibleMinty || this.appleMelting) return;
+    if (!this.player?.active || this.gsm.invincibleIn(this.levelNum) || this.appleMelting) return;
 
     this.appleMelting = true;
     this.endWrenFlight();
@@ -1036,7 +1061,7 @@ export class LevelScene extends Phaser.Scene {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     // The campaign normally has a continuous floor. Recover from a fall
     // through geometry without dropping a life, papers or boss progress.
-    if (this.gsm.invincibleMinty && this.player.y >= GAME_HEIGHT) {
+    if (this.gsm.invincibleIn(this.levelNum) && this.player.y >= GAME_HEIGHT) {
       this.returnToCheckpoint();
       return;
     }
@@ -1984,7 +2009,9 @@ export class LevelScene extends Phaser.Scene {
 
   private spawnBoss(): void {
     const bc = this.config.boss;
-    const texKey = `boss-${bc.type}`;
+    const texKey = isNationalPark(this.levelNum)
+      ? parkMachineTexture(this, parkBosses[this.levelNum].kind)
+      : `boss-${bc.type}`;
     const bossSize = BOSS_SIZES[bc.type] || 96;
     const flyingBosses = new Set(['bernie', 'launchVehicle', 'warClaude']);
 
@@ -2127,7 +2154,8 @@ export class LevelScene extends Phaser.Scene {
     const multiplier = isBlueCheck ? 5 : 1;
     this.papersCollected += multiplier;
     this.score += PAPER_SCORE * multiplier;
-    this.playerHealth = Math.min(this.maxPlayerHealth, this.playerHealth + PAPER_HEAL);
+    const heal = this.inNationalPark && !isGold ? 2 : PAPER_HEAL;
+    this.playerHealth = Math.min(this.maxPlayerHealth, this.playerHealth + heal);
 
     // Each collected paper gives ammo
     this.paperAmmo += PAPER_AMMO_PER_COLLECT * multiplier;
@@ -2180,7 +2208,7 @@ export class LevelScene extends Phaser.Scene {
     }
 
     const isPowerDown = ['clippy', 'fogCloud', 'grok', 'dataLeak', 'copilot', 'meta', 'qwen', 'openclaw', 'apple'].includes(type);
-    if (isPowerDown && this.gsm.invincibleMinty) {
+    if (isPowerDown && this.gsm.invincibleIn(this.levelNum)) {
       this.showStatusBanner('INVINCIBLE MINTY', '#7ee5d6');
       return;
     }
@@ -2478,6 +2506,8 @@ export class LevelScene extends Phaser.Scene {
     const enemyBody = e.body as Phaser.Physics.Arcade.Body;
     const enemyType = e.getData('type') as string;
 
+    if (e === this.boss && this.course?.boss && !this.fsm.isState('bossFight')) return;
+
     // Stomp check uses physics bodies so texture swaps and scaled enemies stay consistent.
     const playerBottom = body.position.y + body.height;
     const enemyTop = enemyBody.position.y;
@@ -2538,9 +2568,9 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
-    // Normal contact damage + knockback
+    // The park machines telegraph a route past them before contact.
     audioEngine.playSFX('hit');
-    this.takeDamage(CONTACT_DAMAGE);
+    this.takeDamage(e.getData('fieldMachine') || (e === this.boss && this.course?.boss) ? 20 : CONTACT_DAMAGE);
     const dir = this.player.x < e.x ? -1 : 1;
     this.player.setVelocity(dir * 200, -150);
   }
@@ -2608,7 +2638,9 @@ export class LevelScene extends Phaser.Scene {
   }
 
   /** Shared enemy damage logic used by stomp, paper hit, and Clawd hit */
-  private damageEnemy(e: Phaser.Physics.Arcade.Sprite, damage: number, source: 'stomp' | 'projectile' | 'clawd' = 'projectile'): void {
+  private damageEnemy(e: Phaser.Physics.Arcade.Sprite, damage: number, source: EnemyHit = 'projectile'): void {
+    if (e === this.boss && this.course?.boss &&
+        (!this.fsm.isState('bossFight') || !this.course.boss.acceptsHit(source))) return;
     // Boss invincibility check
     if (e.getData('isBoss') && this.bossInvincible) return;
     if (e.getData('isBoss') && e.getData('type') === 'angryNeckbeard' && source !== 'stomp') {
@@ -2694,7 +2726,7 @@ export class LevelScene extends Phaser.Scene {
 
   private hitCheckpoint(_player: any, cp: any): void {
     const checkpoint = cp as Phaser.Physics.Arcade.Sprite;
-    if (checkpoint.getData('activated')) return;
+    if (this.parkArenaReached || checkpoint.getData('activated')) return;
     checkpoint.setData('activated', true);
     checkpoint.setTint(0x2ec4b6);
     this.lastCheckpoint = { x: checkpoint.x, y: checkpoint.y };
@@ -2720,11 +2752,12 @@ export class LevelScene extends Phaser.Scene {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(true);
     body.reset(respawn.x, respawn.y);
+    if (this.parkArenaReached) this.course?.boss?.retry();
     this.jumpsRemaining = MAX_JUMPS;
   }
 
   private loseLife(): void {
-    if (this.gsm.invincibleMinty || this.fsm.isState('dead')) return;
+    if (this.gsm.invincibleIn(this.levelNum) || this.fsm.isState('dead')) return;
     this.playerLives--;
     if (this.playerLives <= 0) {
       this.fsm.setState('dead');
@@ -2763,7 +2796,7 @@ export class LevelScene extends Phaser.Scene {
         score: this.score,
         papers: this.papersCollected,
         level: this.levelNum,
-        won: false, tour: !!this.tour,
+        won: false, tour: !!this.tour, parkArena: this.parkArenaReached,
       });
     });
   }
@@ -2793,6 +2826,11 @@ export class LevelScene extends Phaser.Scene {
 
     this.bossHealth = this.boss.getData('hp') as number;
     const now = this.time.now;
+    if (this.course?.boss) {
+      if (this.fsm.isState('bossFight')) this.course.boss.update(now, _dt);
+      this.emitBossHealthUpdate();
+      return;
+    }
     const phases = this.boss.getData('phases') as number;
     const maxHp = this.boss.getData('maxHp') as number;
     const newPhase = Math.floor((1 - this.bossHealth / maxHp) * phases);
@@ -3912,7 +3950,7 @@ export class LevelScene extends Phaser.Scene {
 
   // ── Boss Charge (keeps Minty in control) ──
   private startEnvelopCharge(): void {
-    if (!this.boss?.active || !this.player?.active || this.gsm.invincibleMinty) return;
+    if (!this.boss?.active || !this.player?.active || this.gsm.invincibleIn(this.levelNum)) return;
     // Boss charges at player
     const chargeTimer = this.time.addEvent({
       delay: 50,

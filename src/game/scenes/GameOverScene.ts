@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SCENES, COLORS, GAME_WIDTH, GAME_HEIGHT, LEVEL_THEMES } from '../constants';
 import { getTotalLevels } from '../levels/LevelRegistry';
 import { closingTrack } from '../audio/tracks/credits';
+import { parkCases } from '../campaign/parksSurvey';
 import { audioEngine } from '../systems/AudioEngine';
 
 export class GameOverScene extends Phaser.Scene {
@@ -9,7 +10,7 @@ export class GameOverScene extends Phaser.Scene {
     super({ key: SCENES.GAMEOVER });
   }
 
-  create(data: { score: number; papers: number; level: number; won: boolean; tour?: boolean }): void {
+  create(data: { score: number; papers: number; level: number; won: boolean; tour?: boolean; parkArena?: boolean }): void {
     this.cameras.main.setBackgroundColor(COLORS.bg0);
     const totalLevels = getTotalLevels();
     if (data.won) {
@@ -38,6 +39,8 @@ export class GameOverScene extends Phaser.Scene {
     this.add.text(GAME_WIDTH / 2, 205, `Papers Collected: ${data.papers}`, style).setOrigin(0.5);
     this.add.text(GAME_WIDTH / 2, 230, `Level: ${data.level}`, style).setOrigin(0.5);
 
+    if (data.won && parkCases[data.level]) this.add.text(GAME_WIDTH/2, 264, parkCases[data.level].outcome,
+      {...style,color:'#c2e9ab',wordWrap:{width:570},align:'center'}).setOrigin(.5);
     if (data.won && data.level === 26) this.add.text(GAME_WIDTH / 2, 263, 'Bush hats unlocked for Minty and Carol! Equip them in the Wardrobe.', { ...style, color: '#ffdb81' }).setOrigin(.5);
     if (data.won && data.level < totalLevels) {
       const next = this.add.text(GAME_WIDTH / 2, 300, '[ ENTER — Next Level ]', {
@@ -111,6 +114,13 @@ export class GameOverScene extends Phaser.Scene {
       this.input.keyboard!.on('keydown-ENTER', () => {
         this.scene.start(SCENES.MENU);
       });
+    } else if (data.parkArena) {
+      const rematch = () => this.scene.start(SCENES.LEVEL, {level:data.level, tour:data.tour, parkArena:true});
+      this.add.text(GAME_WIDTH/2, 300, '[ ENTER · Retry this boss ]', {
+        ...style, color:'#d9ffbc', backgroundColor:'#253f35', padding:{x:12,y:9},
+      }).setOrigin(.5).setInteractive({useHandCursor:true}).on('pointerdown', rematch);
+      this.input.keyboard!.on('keydown-ENTER', rematch);
+      this.input.keyboard!.on('keydown-R', rematch);
     } else {
       this.input.keyboard!.on('keydown-ENTER', () => {
         this.scene.start(SCENES.MENU);
@@ -124,7 +134,7 @@ export class GameOverScene extends Phaser.Scene {
     menu.on('pointerdown', () => this.scene.start(SCENES.MENU));
     this.input.keyboard!.on('keydown-M', () => this.scene.start(SCENES.MENU));
 
-    if (data.tour && data.won) return;
+    if ((data.tour && data.won) || (!data.won && data.parkArena)) return;
     // Retry option
     const retry = this.add.text(GAME_WIDTH / 2, 405, '[ R — Retry Level ]', {
       ...style, fontSize: '10px', color: '#5c6370',
