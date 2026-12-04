@@ -132,7 +132,7 @@
   }
   var man = Object.create(null), recordings = Object.create(null), fieldGuide = Object.create(null), S = null;
   var voices = {};
-  var stage, birdEl, img, fx, branch, branchMetrics;
+  var stage, birdEl, img, fx, branch, branchMetrics, habitatMetrics;
 
   function src(sp, pose, big) {
     return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp' + (/^(chick-|egg-hatching$)/.test(pose) ? FAMILY_VERSION : '');
@@ -361,7 +361,52 @@
     var base = Math.min(H * 0.34, 165) * S.info.size * (W < 420 ? 0.85 : 1);
     return { W: W, H: H, perch: perch, base: base };
   }
-  function perchedY(g, x) {
+  // Toe contact along the foreground log, rock or ground, in original painting
+  // coordinates. The end points mark where the painted surface actually ends.
+  var habitatPerches = {
+    'indian-open-grove': [[.04,.79],[.30,.743],[.50,.735],[.70,.704],[.93,.627]],
+    'himalayan-conifer-woods': [[.015,.819],[.16,.788],[.32,.805],[.48,.775],[.575,.735]],
+    'african-savanna': [[.07,.912],[.30,.912],[.50,.928],[.72,.940],[.96,.930]],
+    'indian-wetland': [[.04,.694],[.17,.751],[.30,.809],[.49,.790],[.67,.758]],
+    'new-zealand-forest-floor': [[.04,.840],[.30,.803],[.50,.793],[.70,.777],[.94,.752]],
+    'new-zealand-alpine-tussock': [[.06,.833],[.30,.761],[.50,.728],[.70,.682],[.88,.717]],
+    'south-american-palm-savanna': [[.07,.944],[.30,.857],[.50,.861],[.70,.842],[.93,.770]],
+    'south-american-dry-valley': [[.06,.956],[.30,.883],[.50,.867],[.70,.867],[.94,.882]],
+    'tropical-american-river': [[.045,.773],[.30,.858],[.50,.856],[.70,.908],[.94,.850]],
+    'neotropical-canopy': [[.07,.869],[.30,.873],[.50,.879],[.70,.850],[.94,.799]],
+    'neotropical-cloud-forest': [[.06,.822],[.30,.846],[.50,.831],[.70,.818],[.95,.776]],
+    'asian-evergreen-hill-forest': [[.06,.889],[.30,.855],[.50,.835],[.70,.819],[.94,.771]],
+    'african-broadleaf-forest': [[.06,.866],[.30,.809],[.50,.793],[.70,.758],[.94,.714]],
+    'high-mountain-crags': [[.06,.835],[.30,.769],[.50,.742],[.70,.725],[.90,.715]],
+    'european-field-mosaic': [[.07,.838],[.30,.879],[.50,.825],[.70,.792],[.93,.711]],
+    'northern-eurasian-coast': [[.06,.833],[.28,.705],[.50,.713],[.68,.690],[.81,.637]],
+    'australian-open-woodland': [[.10,.889],[.30,.831],[.49,.771],[.65,.830],[.79,.809]],
+    'eastern-wooded-swamp': [[.21,.858],[.33,.825],[.50,.801],[.66,.778],[.81,.788]]
+  };
+  function habitatSurface(g) {
+    if (!stage.classList.contains('in-habitat')) return null;
+    var image = $('scenery').firstElementChild, points = image && habitatPerches[image.dataset.habitat];
+    if (!points || !image.naturalWidth) return null;
+    if (habitatMetrics && habitatMetrics.image === image && habitatMetrics.W === g.W && habitatMetrics.H === g.H) return habitatMetrics;
+    // Match the scenery's cover fit and its centre / 80% object position.
+    var scale = Math.max(g.W / image.naturalWidth, g.H / image.naturalHeight);
+    var w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    habitatMetrics = { image: image, W: g.W, H: g.H, w: w, h: h, left: (g.W - w) / 2,
+      top: (g.H - h) * 0.8, points: points };
+    return habitatMetrics;
+  }
+  function supportedX(fit, x) {
+    if (!fit) return x;
+    var p = fit.points;
+    return Math.max(fit.left + p[0][0] * fit.w, Math.min(fit.left + p[p.length - 1][0] * fit.w, x));
+  }
+  function perchedY(g, x, fit) {
+    if (fit) {
+      var u = (supportedX(fit, x) - fit.left) / fit.w, p = fit.points, i = 1;
+      while (i < p.length - 1 && p[i][0] < u) i++;
+      var a = p[i - 1], b = p[i], t = (u - a[0]) / (b[0] - a[0]);
+      return fit.top + (a[1] + (b[1] - a[1]) * t) * fit.h;
+    }
     if (stage.classList.contains('in-habitat')) return g.perch;
     if (!branchMetrics || branchMetrics.width !== g.W || branchMetrics.height !== g.H) {
       var matrix = new DOMMatrixReadOnly(getComputedStyle(branch).transform);
@@ -421,7 +466,9 @@
     var flip = S.upside > now ? -1 : 1;
     var x = w > g.W - 12 ? g.W / 2 : Math.max(w / 2 + 6, Math.min(g.W - w / 2 - 6, S.x * g.W + S.dx));
     var foot = !flying && sp.perch, px = foot && flip > 0 ? foot[0] : 0.5, py = foot ? foot[1] : 1;
-    var support = foot ? perchedY(g, x + S.face * (foot[0] - 0.5) * w) : g.perch + 3;
+    var surface = foot && habitatSurface(g), footOffset = foot ? S.face * (foot[0] - 0.5) * w : 0;
+    if (surface && w < g.W) x = supportedX(surface, x + footOffset) - footOffset;
+    var support = foot ? perchedY(g, x + footOffset, surface) : g.perch + 3;
     var top = support - py * h + lift - bob + (isFly ? h * 0.2 : 0);
     S.box = { x: x, top: top, w: w, h: h };
     birdEl.style.width = w.toFixed(1) + 'px'; birdEl.style.height = h.toFixed(1) + 'px';
@@ -520,7 +567,9 @@
     var motion = import(ROOT + 'chick-motion.js').then(function (m) { return m.chickGait(species); }).catch(function () { return null; });
     S.eggs++; S.lastEggAt = Date.now(); save(); updateSheet();
     var g = geometry(), b = head(), eh = Math.max(22, b.h * 0.28), ex = Math.max(30, Math.min(g.W - 30, b.x - S.face * b.w * 0.55));
-    var surface = man[S.sp].perches ? perchedY(g, ex) : g.perch;
+    var fit = man[S.sp].perches && habitatSurface(g);
+    ex = supportedX(fit, ex);
+    var surface = man[S.sp].perches ? perchedY(g, ex, fit) : g.perch;
     var el = document.createElement('img'); el.className = 'plump-egg'; el.alt = ''; el.src = e.src;
     talk('egg');
     anim(el, 2600, function (t) {
