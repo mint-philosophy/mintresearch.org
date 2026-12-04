@@ -9,17 +9,17 @@ interface FieldBoss {
 }
 export const parkBosses: Record<number,FieldBoss> = {
   22: {name:'OVERFIT LOOKOUT',kind:'yosemite-boss',hp:7,
-    hint:'Its AI photographs where you were. Step out of the locked frame, then stomp the open camera.',
-    opening:'Iris open! Stomp the camera or throw a paper.'},
+    hint:'Its AI photographs where you were. Let the frame lock, step out, then throw a paper into the open iris.',
+    opening:'Iris open! Throw a paper into the lens.'},
   23: {name:'PEAK DEMAND',kind:'yellowstone-boss',hp:8,
-    hint:'The AI racks borrow geyser water. Stand on a checked valve to vent the rack, then hit the open radiator.',
-    opening:'Radiator open! Stomp the rack or throw a paper.'},
+    hint:'The AI racks borrow geyser water. Stand on a checked valve to vent the rack, then throw a paper into the open radiator.',
+    opening:'Radiator open! Throw a paper through the grille.'},
   24: {name:'THE PROXY PUMP',kind:'kakadu-boss',hp:8,
-    hint:'The pump thinks a wet sensor means a full billabong. Stand on the reed gauge, then jump on the impeller.',
-    opening:'Impeller exposed! Stomp the pump or throw a paper.'},
+    hint:'The pump thinks a wet sensor means a full billabong. Stand on the reed gauge, then throw a paper into the exposed impeller.',
+    opening:'Impeller exposed! Jam it with a paper.'},
   25: {name:'ECHO CHAMBER',kind:'blue-boss',hp:9,
-    hint:'The machine copied the lyrebirds. Hop over low notes, stay under high notes, then jump when YOUR NOTE appears.',
-    opening:'Tape deck open! Stomp the speaker or throw a paper.'},
+    hint:'The machine copied the lyrebirds. Hop over low notes, stay under high notes, jump when YOUR NOTE appears, then throw a paper into the tape deck.',
+    opening:'Tape deck open! Throw a paper into the slot.'},
 };
 
 // The field assignment, the evidence on each trail and the outcome of the park audit.
