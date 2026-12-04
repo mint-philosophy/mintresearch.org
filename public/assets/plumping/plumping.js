@@ -55,8 +55,8 @@
   };
   BIRDS.sparrow = { name: 'house sparrow', cls: 'Commoner', size: 0.92, song: 'cheep cheep cheep', snack: 'seed', stats: [5, 5, 6, 8, 6, 5, 1],
     fact: 'Followed people almost everywhere on Earth. The commonest bird here, and the only one graded, from A (plumptious) to D (not plump), by how far you plumped it when you caught it.' };
-  BIRDS.rainbow = { name: 'rainbow plumptious wren', cls: 'Mythic Minstrel', size: 1.05, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [10, 10, 10, 10, 10, 10, 10], art: 'wren',
-    fact: 'One wren in ten million. Its colours ripple through the whole rainbow at once. Nobody knows where it goes when it leaves.' };
+  BIRDS.rainbow = { name: 'Rainbow Carolina Wren', cls: 'Mythic Minstrel', size: 1.05, song: 'tea-kettle! tea-kettle!', snack: 'worm', stats: [10, 10, 10, 10, 10, 10, 10], art: 'wren',
+    fact: 'A Carolina wren whose cinnamon feathers shimmer through the rainbow. It remembers the little errands you did together around MINT.' };
   /* the second wave (2 Dec 2026) */
   var MORE = {
     pygmyowl: ['northern pygmy owl', 'Assassin', 0.78, 'too-too-too', 'bug', [7, 4, 8, 6, 2, 6, 2], 'Smaller than a starling, but hunts by day and takes birds its own size. The two black spots on the back of its head are false eyes, so attackers think it is watching them.'],
@@ -82,11 +82,12 @@
   var RARE_N = { sparrow: 30, chickadee: 14, cardinal: 12, wren: 12, mourningdove: 12, bluejay: 11, downy: 10, agoldfinch: 10, chicken: 9, nuthatch: 9, bluebird: 8, goose: 8,
     stellersjay: 7, egoldfinch: 7, finch: 6, gnatcatcher: 6, creeper: 5, canyonwren: 5, rosella: 5, fairywren: 5, peregrine: 4, cockatoo: 4, barrengoose: 3, ganggang: 3, pygmyowl: 2, condor: 1, rainbow: 0 };
   function rarity(sp) {
+    if (sp === 'lammergeier') return 'Rarest wild visitor';
     var n = RARE_N[sp];
     return n >= 20 ? 'Very common' : n >= 10 ? 'Common' : n >= 6 ? 'Fairly common' : n >= 4 ? 'Uncommon' : n >= 3 ? 'Rare' : n >= 2 ? 'Very rare' : sp === 'rainbow' ? 'Legendary' : 'Exceedingly rare';
   }
   /* how many plumps in one go it takes to catch each bird on the site (matches mint-wrens.js) */
-  function catchAt(k) { if (k === 'rainbow') return 500; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARE_N[k]))); }
+  function catchAt(k) { if (k === 'rainbow') return 24; return Math.round(12 + 300 / Math.max(1, Math.min(30, RARE_N[k]))); }
   var GRADE_WORD = { A: 'plumptious', B: 'quite plump', C: 'somewhat plump', D: 'not plump' };
   function dex() {
     try { return JSON.parse(localStorage.getItem('mint-bird-dex') || '{}') || {}; } catch (e) { return {}; }
@@ -98,7 +99,7 @@
     { k: 'song', name: 'SONG', hint: 'volume', lines: ['Has taken a vow of silence.', 'Hums, mostly to itself.', 'Sings on the hour.', 'The neighbours have opinions.', 'Audible from the Inner Harbor.'] },
     { k: 'swagger', name: 'SWAGGER', hint: 'self-regard', lines: ['Apologises to branches.', 'Modest. Polite. Forgettable.', 'Walks like it owns part of the branch.', 'Struts. Has been told about the strutting.', 'Crowned. By whom is unclear.'] },
     { k: 'appetite', name: 'APPETITE', hint: 'snacks', lines: ['Photosynthesises, apparently.', 'Pecks at a salad.', 'Never says no to a snack.', 'Snacks arrive. Snacks vanish.', 'Has eaten the menu.'] },
-    { k: 'romance', name: 'ROMANCE', hint: 'hearts, eggs', lines: ['Married to the work.', 'Open to a nuzzle.', 'Sends the occasional heart.', 'Hopelessly smitten with you.', 'Writing you a sonnet. Eggs likely.'] },
+    { k: 'romance', name: 'ROMANCE', hint: 'hearts, eggs', lines: ['Married to the work.', 'Open to a nuzzle.', 'Sends the occasional heart.', 'Hopelessly smitten with you.', 'Writing you a sonnet. An egg is possible.'] },
     { k: 'chaos', name: 'CHAOS', hint: 'entropy', lines: ['Lawful. Files its receipts.', 'Mild mischief.', 'Unpredictable before breakfast.', 'Do not leave it alone with the bins.', 'An agent of pure entropy.'] },
     { k: 'buoyancy', name: 'BUOYANCY', hint: 'lift', lines: ['Firmly grounded.', 'Light on its feet.', 'Hovers when excited.', 'Needs a string.', 'Technically now a balloon.'] }
   ];
@@ -173,6 +174,7 @@
     STATS.forEach(function (st, i) { S.stats[st.k] = saved && saved.stats && saved.stats[st.k] != null ? saved.stats[st.k] : info.stats[i]; });
     S.points = saved && saved.points != null ? saved.points : 0;
     S.eggs = saved && saved.eggs || 0;
+    S.lastEggAt = saved && saved.lastEggAt || 0;
     S.habitat = store('mint-aviary-habitat:' + sp) === true;
     Array.prototype.forEach.call(document.querySelectorAll('.plump-pick'), function (b) {
       var on = b.dataset.sp === sp; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
@@ -190,7 +192,7 @@
     talk('hello');
     if (user && history.replaceState) history.replaceState(null, '', '?bird=' + sp);
   }
-  function save() { if (S) store('plump:' + S.sp, { stats: S.stats, points: S.points, eggs: S.eggs }); }
+  function save() { if (S) store('plump:' + S.sp, { stats: S.stats, points: S.points, eggs: S.eggs, lastEggAt: S.lastEggAt }); }
 
   /* ---- the character sheet ------------------------------------------------------------------------ */
   function buildStats() {
@@ -338,7 +340,7 @@
     else if (S.puff === DOTE_AT) talk('trust');
     if (S.puff >= DOTE_AT) { if (!S.dote) { S.dote = true; hearts(6); if (S.sp !== 'chickadee') snd('call', { vol: 0.5 }); } else if (S.puff % 3 === 0) hearts(2); }
     if (S.pose === 'peck' || S.pose) S.pose = null;
-    if (Math.random() < 0.02 + 0.015 * S.stats.romance) egg();
+    if (Date.now() - S.lastEggAt >= 90000 && Math.random() < 0.003 + 0.001 * Math.min(4, S.stats.romance)) egg();
     plumpMeter();
   }
   function deflate() {
@@ -501,7 +503,7 @@
     if (!e || !hch) return;
     var parent = S, species = art(S.sp);
     var motion = import(ROOT + 'chick-motion.js').then(function (m) { return m.chickGait(species); }).catch(function () { return null; });
-    S.eggs++; save(); updateSheet();
+    S.eggs++; S.lastEggAt = Date.now(); save(); updateSheet();
     var g = geometry(), b = head(), eh = Math.max(22, b.h * 0.28), ex = Math.max(30, Math.min(g.W - 30, b.x - S.face * b.w * 0.55));
     var el = document.createElement('img'); el.className = 'plump-egg'; el.alt = ''; el.src = e.src;
     talk('egg');
@@ -606,7 +608,7 @@
       return r.json();
     });
   }
-  function catalogue(file) { return readJson(ROOT + file + FAMILY_VERSION); }
+  function catalogue(file) { return readJson(ROOT + file + '?v=20261204-world'); }
   function hasArt(a) { return a && a.big && a.big.idle && a.big.puffed && a.big.doting; }
 
   var NOTE_TITLES = { habitat: 'Where it lives', behavior: 'What it does', significance: 'Why it matters' };
@@ -753,7 +755,7 @@
         });
       });
       function refresh() {
-        var caught = dex(), unavailable = new Set(), saved = store(key), counts = [0, 0, 0], targets = [3, 4, 3], picks = [];
+        var caught = dex(), unavailable = new Set(), saved = store(key), counts = [0, 0, 0, 0], targets = [2, 3, 2, 3], picks = [];
         Object.keys(caught).forEach(function (id) { if (caught[id] && caught[id].count > 0) unavailable.add(clueToken(id)); });
         function add(row) {
           picks.push(row);
@@ -870,6 +872,9 @@
     $('habitatSwitch').addEventListener('click', function () {
       if (!S || !fieldGuide[art(S.sp)]) return;
       S.habitat = !S.habitat; store('mint-aviary-habitat:' + S.sp, S.habitat); showHabitat();
+      if (S.habitat) import(ROOT + 'wren-fieldwork.js').then(function (trail) {
+        if (trail.complete('habitat')) toast('Wren fieldwork • 12 XP earned.');
+      }).catch(function () {});
     });
     birdEl.addEventListener('click', function (e) { e.preventDefault(); if (S) plump(); });
     $('btnPlump').addEventListener('click', function () { if (S) plump(); });

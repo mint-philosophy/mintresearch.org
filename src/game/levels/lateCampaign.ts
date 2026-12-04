@@ -40,7 +40,7 @@ function platformPick(platforms: PlatformData[], index: number): PlatformData {
 
 function paperTrail(platforms: PlatformData[], goldIndexes: number[] = [], extraGroundXs: number[] = []): PaperSpawn[] {
   const gold = new Set(goldIndexes);
-  const papers = platforms.map((platform, index) => ({
+  const papers: PaperSpawn[] = platforms.map((platform, index) => ({
     x: platform.x + Math.max(40, Math.min(platform.width - 40, Math.round(platform.width * 0.38))),
     y: platform.y - 34 - (index % 4 === 0 ? 10 : 0),
     isGold: gold.has(index),

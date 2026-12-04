@@ -95,7 +95,7 @@ function shapeMask(points) {
   return mask.toString('base64');
 }
 
-const pools = [[], [], []]; // Australia, eastern US, western US.
+const pools = [[], [], [], []]; // Australia, eastern US, western US, other regions.
 const regionalById = new Map(regional.map(row => [row.id, row]));
 // These field-note poses give a clean outline of the bird in action. Other scenes
 // include food, a nest or a perch touching the feather outline, so use a solo pose.
@@ -121,7 +121,7 @@ for (const id of ids) {
   const points = simplify([...ring, ring[0]]).slice(0, -1);
   const row = regionalById.get(id);
   const habitat = notes[id].habitat;
-  const group = row ? (row.region === 'AU' ? 0 : row.region === 'MD' ? 1 : 2) :
+  const group = row ? (row.region === 'AU' ? 0 : row.region === 'MD' ? 1 : row.region === 'World' ? 3 : 2) :
     habitat.startsWith('australian-') ? 0 : habitat.startsWith('western-') ? 2 : 1;
   pools[group].push({ key: token(id), weight: row?.weight ?? null, shape: shapeMask(points), outline: points.join(' ') });
 }

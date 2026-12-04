@@ -12,6 +12,7 @@ import { HUDScene } from './scenes/HUDScene';
 import { DialogueScene } from './scenes/DialogueScene';
 import { PauseScene } from './scenes/PauseScene';
 import { RunBonusScene } from './scenes/RunBonusScene';
+import { WardrobeScene } from './campaign/wardrobe';
 import { GameOverScene } from './scenes/GameOverScene';
 
 export function createGame(parentId: string): Phaser.Game {
@@ -47,6 +48,7 @@ export function createGame(parentId: string): Phaser.Game {
       PauseScene,
       GameOverScene,
       RunBonusScene,
+      WardrobeScene,
     ],
   };
 

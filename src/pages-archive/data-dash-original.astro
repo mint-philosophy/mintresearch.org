@@ -59,19 +59,23 @@ const floatingMinties = [
     <span class="dd-key">ESC</span> <span class="dd-ctrl-label">Pause</span>
   </div>
 
-  <!-- Mobile blocker — replaces game on phones -->
-  <div class="dd-mobile-blocker">
-    <img src={`${base}/assets/minty-bandaged.png`} alt="Bandaged Minty" class="dd-mobile-minty" />
-    <p class="dd-mobile-sorry"><a href="?world=sloplands">Explore The Sloplands</a><br>The original campaign plays on desktop.</p>
+  <div class="dd-pad" aria-label="Game controls">
+    <button type="button" data-dd-key="Left" aria-label="Move left">◀</button>
+    <button type="button" data-dd-key="Right" aria-label="Move right">▶</button>
+    <button type="button" data-dd-key="Down" aria-label="Move down">▼</button>
+    <button type="button" data-dd-key="Up">Jump</button>
+    <button type="button" data-dd-key="Z">Paper</button>
+    <button type="button" data-dd-key="B" hidden>Wren</button>
+    <button type="button" data-dd-key="Escape" aria-label="Pause or resume">Ⅱ</button>
   </div>
+  <link rel="stylesheet" href="/assets/data-dash-controls.css" />
 </section>
 </main>
 
 <script>
   import { createGame } from '../game/index';
-  import { SCENES } from '../game/constants';
+  import { bindTouchControls } from '../game/campaign/touch';
 
-  declare const __DATA_DASH_FRONTIER_URL__: string;
   const container = document.getElementById('game-container');
   const compact = matchMedia('(max-width: 860px)');
   const touchDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
@@ -80,104 +84,15 @@ const floatingMinties = [
   const page = document.querySelector<HTMLElement>('.data-dash-page');
   page?.classList.toggle('dd-touch-layout', touchDevice);
   let game: ReturnType<typeof createGame> | undefined;
-  let exploring = false;
-  let resumeCampaign: (() => void) | undefined;
-  let resumeFrame = 0;
-  let loadAttempt = 0;
-  let notice: HTMLElement | undefined;
-
+  const retired = new URL(location.href);
+  if (retired.searchParams.get('world') === 'sloplands') {
+    retired.searchParams.delete('world');
+    history.replaceState(history.state, '', retired);
+  }
   function campaign() {
-    if (container && !touchDevice && !compact.matches && !game && !exploring) game = createGame('game-container');
-  }
-
-  function suspendCampaign(current: ReturnType<typeof createGame>) {
-    const { input, loop, scene } = current;
-    const active = scene.getScenes(true);
-    const controls = [input, input.keyboard, ...active.flatMap(s => [s.input, s.input?.keyboard])]
-      .filter((control): control is NonNullable<typeof control> => !!control)
-      .map(control => ({ control, enabled: control.enabled }));
-    const wasRunning = loop.running;
-    const pastBoot = active.some(s => s.sys.settings.key !== SCENES.BOOT && s.sys.settings.key !== SCENES.PRELOAD);
-    // Phaser's keyboard manager receives DOM events independently of its sleeping game loop.
-    // Its post-step hook replaces the event queue, safely even inside a keyboard callback.
-    const keyboard = input.keyboard as (NonNullable<typeof input.keyboard> & { postUpdate(): void }) | null;
-    const clearInput = () => {
-      keyboard?.postUpdate();
-      for (const s of scene.getScenes(true)) s.input?.keyboard?.resetKeys();
-      for (const pointer of input.pointers) pointer.reset();
-    };
-    for (const { control } of controls) control.enabled = false;
-    clearInput();
-    if (wasRunning) loop.sleep();
-    return () => {
-      if (pastBoot) {
-        scene.processQueue();
-        for (const s of scene.getScenes(true)) {
-          if (s.sys.settings.key !== SCENES.MENU) scene.stop(s.sys.settings.key);
-        }
-        if (!scene.isActive(SCENES.MENU)) scene.start(SCENES.MENU);
-      }
-      clearInput();
-      for (const { control, enabled } of controls) control.enabled = enabled;
-      if (wasRunning) loop.wake();
-    };
-  }
-
-  function showLoadError(loaded: boolean) {
-    notice = document.createElement('p');
-    notice.setAttribute('role', 'alert');
-    notice.textContent = loaded
-      ? 'The 3D view could not start. The Sloplands needs WebGL 2. Check graphics acceleration or try another browser. '
-      : 'The Sloplands could not download. Check your connection and try again. ';
-    const retry = document.createElement('button');
-    retry.type = 'button';
-    retry.textContent = 'Try again';
-    retry.addEventListener('click', explore);
-    // Let the focused button handle Enter and Space before the campaign menu can hear them.
-    retry.addEventListener('keydown', event => event.stopPropagation());
-    retry.addEventListener('keyup', event => event.stopPropagation());
-    notice.append(retry);
-    page?.append(notice);
-  }
-
-  async function explore() {
-    if (exploring) return;
-    notice?.remove();
-    notice = undefined;
-    exploring = true;
-    cancelAnimationFrame(resumeFrame);
-    if (game && !resumeCampaign) resumeCampaign = suspendCampaign(game);
-    syncSquids();
-    const url = new URL(location.href);
-    url.searchParams.set('world', 'sloplands');
-    history.replaceState(history.state, '', url);
-    let returned = false;
-    const back = () => {
-      if (returned) return;
-      returned = true;
-      exploring = false;
-      const current = new URL(location.href);
-      current.searchParams.delete('world');
-      history.replaceState(history.state, '', current);
-      syncSquids();
-      // The activating key or pointer may still be bubbling from the dialog's Return button.
-      resumeFrame = requestAnimationFrame(() => {
-        if (resumeCampaign) resumeCampaign(); else campaign();
-        resumeCampaign = undefined;
-      });
-    };
-    let loaded = false;
-    try {
-      const moduleUrl = new URL(__DATA_DASH_FRONTIER_URL__, location.href);
-      if (loadAttempt) moduleUrl.searchParams.set('retry', String(loadAttempt));
-      const { startExpedition } = await import(moduleUrl.href);
-      loaded = true;
-      startExpedition(back);
-    } catch {
-      if (!loaded) loadAttempt++;
-      back();
-      showLoadError(loaded);
-    }
+    if (!container || game) return;
+    game = createGame('game-container');
+    bindTouchControls(game);
   }
 
   // Bouncing Minties — frictionless vacuum physics
@@ -221,7 +136,7 @@ const floatingMinties = [
   let last = 0;
   let squidFrame: number | null = null;
   function syncSquids() {
-    if (exploring || touchDevice || compact.matches || document.hidden || !balls.length) {
+    if (touchDevice || compact.matches || document.hidden || !balls.length) {
       if (squidFrame !== null) cancelAnimationFrame(squidFrame);
       squidFrame = null;
     } else if (squidFrame === null) {
@@ -292,26 +207,11 @@ const floatingMinties = [
     squidFrame = requestAnimationFrame(tick);
   }
 
-  const heldInWorld = new Set<string>();
-  window.addEventListener('keydown', event => {
-    if (exploring) heldInWorld.add(event.code);
-    else if (!event.repeat) heldInWorld.delete(event.code);
-    else if (heldInWorld.has(event.code)) event.stopImmediatePropagation();
-  }, true);
-  window.addEventListener('keyup', event => heldInWorld.delete(event.code), true);
-  window.addEventListener('blur', () => heldInWorld.clear());
   document.addEventListener('visibilitychange', syncSquids);
-  compact.addEventListener('change', () => { syncSquids(); campaign(); });
-  window.addEventListener('data-dash-explore', explore);
-  document.querySelectorAll<HTMLAnchorElement>('a[href="?world=sloplands"]').forEach(link => {
-    link.addEventListener('click', event => { event.preventDefault(); void explore(); });
-  });
-  if (new URLSearchParams(location.search).get('world') === 'sloplands') void explore();
-  else {
-    syncSquids();
-    if (document.readyState === 'complete') campaign();
-    else window.addEventListener('load', campaign, { once: true });
-  }
+  compact.addEventListener('change', syncSquids);
+  syncSquids();
+  if (document.readyState === 'complete') campaign();
+  else window.addEventListener('load', campaign, { once: true });
 </script>
 
 <style>
@@ -474,44 +374,7 @@ const floatingMinties = [
     opacity: 0.5;
   }
 
-  /* ---- Mobile blocker ---- */
-  .dd-mobile-blocker {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 40px 24px;
-    position: relative;
-    z-index: 10;
-  }
-
-  .dd-mobile-minty {
-    width: 120px;
-    height: auto;
-    margin-bottom: 20px;
-    opacity: 0.9;
-    image-rendering: pixelated;
-    filter: drop-shadow(0 0 16px rgba(46, 196, 182, 0.3));
-  }
-
-  .dd-mobile-sorry {
-    color: var(--text-2);
-    font-size: 14px;
-    line-height: 1.6;
-  }
-
-  /* ---- Mobile: show blocker, hide game ---- */
-  .dd-touch-layout .dd-mobile-blocker { display: flex; }
-  .dd-touch-layout .dd-terminal,
-  .dd-touch-layout .dd-controls,
-  .dd-touch-layout .dd-floating-minties { display: none; }
-  @media (max-width: 860px) {
-    .dd-mobile-blocker { display: flex; }
-    .dd-terminal { display: none; }
-    .dd-controls { display: none; }
-    .dd-float-squid { display: none; }
-  }
+  @media (max-width: 860px) { .dd-float-squid { display: none; } }
 </style>
 
 </BaseLayout>

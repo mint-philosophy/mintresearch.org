@@ -3,6 +3,9 @@
 // ═══════════════════════════════════════════════════
 
 import type { LevelConfig, LevelNumber } from '../constants';
+import { getParkLevel } from '../campaign/parks';
+import { getSatireLevel } from '../campaign/satire';
+import { CAMPAIGN_END } from '../state/GameStateManager';
 import { getLevel1Config } from './level1-twitter';
 import { getLevel2Config } from './level2-linkedin';
 import { getLevel3Config } from './level3-bluesky';
@@ -27,7 +30,7 @@ import {
   getLevel21Config,
 } from './lateCampaign';
 
-const levelFactories: Record<LevelNumber, () => LevelConfig> = {
+const levelFactories: Partial<Record<LevelNumber, () => LevelConfig>> = {
   1: getLevel1Config,
   2: getLevel2Config,
   3: getLevel3Config,
@@ -52,11 +55,13 @@ const levelFactories: Record<LevelNumber, () => LevelConfig> = {
 };
 
 export function getLevelConfig(level: LevelNumber): LevelConfig {
+  if (level >= 22 && level <= 27) return getParkLevel(level);
+  if (level >= 28 && level <= CAMPAIGN_END) return getSatireLevel(level);
   const factory = levelFactories[level];
   if (!factory) throw new Error(`No config for level ${level}`);
   return factory();
 }
 
 export function getTotalLevels(): number {
-  return 21;
+  return CAMPAIGN_END;
 }

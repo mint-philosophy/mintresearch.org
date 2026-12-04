@@ -39,7 +39,7 @@ export class DialogueScene extends Phaser.Scene {
     });
 
     // Continue prompt
-    this.promptText = this.add.text(GAME_WIDTH - 30, GAME_HEIGHT - 20, '[ENTER]', {
+    this.promptText = this.add.text(GAME_WIDTH - 30, GAME_HEIGHT - 20, '[ENTER / TAP]', {
       fontFamily: '"JetBrains Mono", monospace',
       fontSize: '8px',
       color: '#5c6370',
@@ -54,6 +54,7 @@ export class DialogueScene extends Phaser.Scene {
     });
 
     this.showLine();
+    this.input.on('pointerdown', () => this.advance());
 
     this.input.keyboard!.on('keydown-ENTER', () => this.advance());
     this.input.keyboard!.on('keydown-SPACE', () => this.advance());

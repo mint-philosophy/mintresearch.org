@@ -17,7 +17,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('minty-cool-scan', `${base}/assets/minty-cool-scan.webp`);
     this.load.image('minty-bandage', `${base}/assets/minty-bandage.webp`);
     // Carolina wren companion (unlocked by clearing the RUN! bonus).
-    for (const frame of ['wren-side', 'wren-singing', 'fly-side-up', 'fly-side-mid', 'fly-side-down']) {
+    for (const frame of ['wren-side', 'wren-singing', 'puffed', 'fly-side-up', 'fly-side-mid', 'fly-side-down']) {
       this.load.image(`companion-${frame}`, `${base}/assets/wrens/${frame}.webp`);
     }
   }

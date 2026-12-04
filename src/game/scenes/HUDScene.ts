@@ -10,7 +10,6 @@ export class HUDScene extends Phaser.Scene {
   private levelText!: Phaser.GameObjects.Text;
   private ammoText!: Phaser.GameObjects.Text;
   private muteBtn!: Phaser.GameObjects.Text;
-  private muted: boolean = false;
   private bossBar: Phaser.GameObjects.Graphics | null = null;
   private bossNameText: Phaser.GameObjects.Text | null = null;
   private maxHealth: number = PLAYER_MAX_HEALTH;
@@ -19,9 +18,14 @@ export class HUDScene extends Phaser.Scene {
     super({ key: SCENES.HUD });
   }
 
-  create(data: { health: number; maxHealth?: number; lives: number; score: number; papers: number; ammo: number; level: number; levelName: string; invincibleMinty?: boolean }): void {
+  create(data: { health: number; maxHealth?: number; lives: number; score: number; papers: number; ammo: number; level: number; levelName: string; invincibleMinty?: boolean; wrenBooster?: boolean; muted: boolean; toggleMute: () => boolean }): void {
     this.maxHealth = data.maxHealth ?? PLAYER_MAX_HEALTH;
 
+    this.bossBar = null;
+    this.bossNameText = null;
+    const backing = this.add.graphics().fillStyle(0x101c23,.82);
+    backing.fillRoundedRect(2,14,112,62,4);
+    backing.fillRoundedRect(GAME_WIDTH-72,14,70,43,4);
     const style = {
       fontFamily: '"JetBrains Mono", monospace',
       fontSize: '10px',
@@ -30,20 +34,20 @@ export class HUDScene extends Phaser.Scene {
 
     // Level name
     this.levelText = this.add.text(GAME_WIDTH / 2, 6, `L${data.level} — ${data.levelName}`, {
-      ...style, fontSize: '9px', color: '#5c6370',
+      ...style, fontSize: '10px', color: '#d7ece1', backgroundColor:'#182829', padding:{x:4,y:1},
     }).setOrigin(0.5, 0);
 
     if (data.invincibleMinty) {
       this.add.text(GAME_WIDTH / 2, 22, 'INVINCIBLE MINTY', {
-        ...style, fontSize: '10px', color: '#7ee5d6',
+        ...style, fontSize: '10px', color: '#7ee5d6', backgroundColor:'#182829', padding:{x:4,y:1},
       }).setOrigin(0.5, 0);
     }
 
-    const wrenHint = this.add.text(GAME_WIDTH / 2, 38, '', {
-      ...style, fontSize: '9px', color: '#fff4c6',
+    const wrenHint = this.add.text(GAME_WIDTH / 2, 38, data.wrenBooster ? 'B · Become a wren' : '', {
+      ...style, fontSize: '9px', color: '#fff4c6', stroke:'#182829', strokeThickness:3,
     }).setOrigin(0.5, 0);
-    const updateWrenHint = ({ flying }: { flying: boolean }) => {
-      wrenHint.setText(flying ? 'TYPE FALL TO LAND  •  ↑/↓ to steer' : 'TYPE FLY TO FLY');
+    const updateWrenHint = ({ flying, form }: { flying: boolean; form: boolean }) => {
+      wrenHint.setText(data.wrenBooster ? form ? 'B · Back to Minty   ↑/↓ to steer' : 'B · Become a wren' : flying ? 'TYPE FALL TO LAND  •  ↑/↓ to steer' : 'TYPE FLY TO FLY');
     };
     this.events.on('wrenFlightUpdate', updateWrenHint);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -52,8 +56,8 @@ export class HUDScene extends Phaser.Scene {
 
     // Health bar
     this.healthBar = this.add.graphics();
-    this.add.text(8, 20, 'INTEGRITY', { ...style, fontSize: '8px', color: '#5c6370' });
-    this.healthText = this.add.text(80, 20, `${data.health}%`, { ...style, fontSize: '8px' });
+    this.add.text(8, 20, 'INTEGRITY', { ...style, fontSize: '8px', color: '#cadbd3' });
+    this.healthText = this.add.text(80, 20, `${Math.round(data.health * 100 / this.maxHealth)}%`, { ...style, fontSize: '8px' });
 
     // Score
     this.scoreText = this.add.text(8, 34, `SCORE: ${data.score}`, style);
@@ -70,29 +74,29 @@ export class HUDScene extends Phaser.Scene {
     }).setOrigin(1, 0);
 
     // Mute button
-    this.muteBtn = this.add.text(GAME_WIDTH - 8, 34, '♪ ON', {
-      ...style, fontSize: '9px', color: '#5c6370',
+    this.muteBtn = this.add.text(GAME_WIDTH - 8, 34, data.muted ? '♪ OFF' : '♪ ON', {
+      ...style, fontSize: '10px', color: '#bddbd1',
     }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
     this.muteBtn.on('pointerdown', () => {
-      this.muted = !this.muted;
-      this.muteBtn.setText(this.muted ? '♪ OFF' : '♪ ON');
+      this.muteBtn.setText(data.toggleMute() ? '♪ OFF' : '♪ ON');
     });
 
     this.drawHealthBar(data.health);
 
     // Listen for updates from LevelScene
-    this.events.on('hudUpdate', (d: { health: number; maxHealth?: number; lives: number; score: number; papers: number; ammo: number }) => {
+    const updateStats = (d: { health: number; maxHealth?: number; lives: number; score: number; papers: number; ammo: number }) => {
       this.maxHealth = d.maxHealth ?? this.maxHealth;
-      this.healthText.setText(`${Math.max(0, d.health)}%`);
+      this.healthText.setText(`${Math.round(Math.max(0, d.health)*100/this.maxHealth)}%`);
       this.scoreText.setText(`SCORE: ${d.score}`);
       this.papersText.setText(`PAPERS: ${d.papers}`);
       this.ammoText.setText(`AMMO: ${d.ammo}`);
       this.livesText.setText(`♥ ${d.lives}`);
       this.drawHealthBar(d.health);
-    });
+    };
+    this.events.on('hudUpdate',updateStats);
 
     // Boss health bar
-    this.events.on('bossHealthUpdate', (d: { hp: number; maxHp: number; name: string }) => {
+    const updateBoss = (d: { hp: number; maxHp: number; name: string }) => {
       if (!this.bossBar) {
         this.bossBar = this.add.graphics();
         const bossNames: Record<string, string> = {
@@ -121,11 +125,15 @@ export class HUDScene extends Phaser.Scene {
         this.bossNameText = this.add.text(GAME_WIDTH / 2, 76, bossNames[d.name] || d.name.toUpperCase(), {
           fontFamily: '"JetBrains Mono", monospace',
           fontSize: '8px',
-          color: '#e06c75',
+          color: '#ffb1ad', backgroundColor:'#281f25', padding:{x:4,y:1},
           fontStyle: 'bold',
         }).setOrigin(0.5, 0);
       }
       this.drawBossBar(d.hp, d.maxHp);
+    };
+    this.events.on('bossHealthUpdate',updateBoss);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off('hudUpdate',updateStats); this.events.off('bossHealthUpdate',updateBoss);
     });
   }
 
