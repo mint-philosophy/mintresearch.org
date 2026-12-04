@@ -400,7 +400,13 @@ export class LevelScene extends Phaser.Scene {
       scene: this, level: this.levelNum, config: this.config, player: this.player, enemies: this.enemies,
       platforms: this.platforms, papers: this.papers, boss: this.boss!,
       hurt: amount => this.takeDamage(amount), banner: (message, color) => this.showStatusBanner(message, color),
-      damageEnemy: (target, amount) => this.damageEnemy(target, amount, 'clawd'),
+      damageEnemy: (target, amount) => this.damageEnemy(target, amount, 'companion'),
+      refillEmptyPaperAmmo: () => {
+        if (this.paperAmmo > 0 || !this.fsm.isState('bossFight')) return;
+        this.paperAmmo = PAPER_AMMO_PER_COLLECT;
+        this.emitHUDUpdate();
+        audioEngine.playSFX('collect');
+      },
       startBossFight: () => {
         if (!this.fsm.isState('playing') || this.parkArenaReached) return;
         this.parkArenaReached = true;
@@ -507,6 +513,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private wrenBuddyAdvice(): string {
+    if (this.parkArenaReached && this.paperAmmo === 0) return 'Your pouch is empty. Run past the paper tray by the arena entrance for five more throws.';
     if (this.wrenUnlocked) return 'You\'re a wren! Type F-L-Y to take off and F-A-L-L to land.';
     if (this.playerHealth < this.maxPlayerHealth * .4) {
       const near = this.papers.getChildren().filter(obj => obj.active).map(obj => obj as Phaser.Physics.Arcade.Sprite)
@@ -2623,9 +2630,9 @@ export class LevelScene extends Phaser.Scene {
     const p = projectile as Phaser.Physics.Arcade.Sprite;
     const e = enemy as Phaser.Physics.Arcade.Sprite;
     const damage = (p.getData('damage') as number) || 1;
-    const sourceKind = (p.getData('sourceKind') as string) || 'paper';
+    const source: EnemyHit = p.getData('sourceKind') === 'paper' ? 'paper' : 'companion';
 
-    if (e.getData('isBoss') && sourceKind === 'paper') {
+    if (e.getData('isBoss') && source === 'paper') {
       const bossType = e.getData('type') as string;
       if (bossType === 'angryNeckbeard' || bossType === 'mirrorTower') {
         this.reflectPaperAtPlayer(p, e);
@@ -2634,15 +2641,13 @@ export class LevelScene extends Phaser.Scene {
     }
 
     p.destroy();
-    this.damageEnemy(e, damage, sourceKind === 'clawd' ? 'clawd' : 'projectile');
+    this.damageEnemy(e, damage, source);
   }
 
-  /** Shared enemy damage logic used by stomp, paper hit, and Clawd hit */
-  private damageEnemy(e: Phaser.Physics.Arcade.Sprite, damage: number, source: EnemyHit = 'projectile'): void {
+  private damageEnemy(e: Phaser.Physics.Arcade.Sprite, damage: number, source: EnemyHit): void {
+    if (e.getData('isBoss') && this.bossInvincible) return;
     if (e === this.boss && this.course?.boss &&
         (!this.fsm.isState('bossFight') || !this.course.boss.acceptsHit(source))) return;
-    // Boss invincibility check
-    if (e.getData('isBoss') && this.bossInvincible) return;
     if (e.getData('isBoss') && e.getData('type') === 'angryNeckbeard' && source !== 'stomp') {
       e.setTint(0xffffff);
       this.time.delayedCall(80, () => { if (e.active) e.clearTint(); });
@@ -2827,7 +2832,7 @@ export class LevelScene extends Phaser.Scene {
     this.bossHealth = this.boss.getData('hp') as number;
     const now = this.time.now;
     if (this.course?.boss) {
-      if (this.fsm.isState('bossFight')) this.course.boss.update(now, _dt);
+      if (this.fsm.isState('bossFight')) this.course.boss.update(now, _dt, this.paperAmmo);
       this.emitBossHealthUpdate();
       return;
     }

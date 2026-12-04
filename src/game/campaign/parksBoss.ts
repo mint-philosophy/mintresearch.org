@@ -4,13 +4,14 @@ import {GAME_HEIGHT, GAME_WIDTH} from '../constants';
 import {audioEngine} from '../systems/AudioEngine';
 import {parkMachineTexture} from './parksMachineArt';
 import {parkMove, type ParkBeat, type ParkArena} from './parksBossMoves';
-
+import {parkArenaStart} from './parksLayouts';
 import {parkBosses} from './parksSurvey';
 
 export function createParkBoss(ctx: CourseContext) {
   const {scene,boss,player,config}=ctx, spec=parkBosses[ctx.level];
   const floor=GAME_HEIGHT-16,home=config.width-175;
   const left=config.width-608, right=config.width-17;
+  const trayX=parkArenaStart(config.width)+32;
   const ink=scene.add.graphics().setDepth(3);
   const cue=scene.add.text(GAME_WIDTH/2,104,'',{
     fontFamily:'monospace',fontSize:scene.scale.displaySize.width<580?'20px':'15px',
@@ -20,6 +21,7 @@ export function createParkBoss(ctx: CourseContext) {
   const keys: string[]=[];
   let armed=false,inside=false,round=0,late=false,elapsed=0,clock=0,lastHit=-Infinity,hits=0;
   let frame=-1,beat:ParkBeat='waiting';
+  let outOfPapers=false;
 
   function pose(index:number) {
     if(frame===index)return;
@@ -33,6 +35,10 @@ export function createParkBoss(ctx: CourseContext) {
     (boss.body as Phaser.Physics.Arcade.Body).updateFromGameObject();
   }
   function tell(next:ParkBeat,words:string) {
+    if (words && outOfPapers) {
+      const direction=player.x < trayX ? 'Paper tray →' : '← Paper tray';
+      words += '\nOut of papers!  '+direction;
+    }
     if(beat!==next){
       beat=next;boss.setData('parkBeat',next);
       pose(next==='open'?2:next==='tell'||next==='strike'?1:0);
@@ -70,6 +76,18 @@ export function createParkBoss(ctx: CourseContext) {
       armed=true;
       for(const index of [0,1,2])keys.push(parkMachineTexture(scene,spec.kind,index));
       pose(0);
+      // The walk-through tray gives an empty pouch five throws, even on a rematch.
+      const tray=scene.add.graphics().setDepth(1);
+      tray.fillStyle(0x203b40).fillRect(trayX-19,floor-15,38,15);
+      tray.lineStyle(2,0xaee7c3).strokeRect(trayX-19,floor-15,38,14);
+      tray.lineBetween(trayX-12,floor-10,trayX+12,floor-10);
+      const stack=scene.physics.add.staticImage(trayX,floor-21,'paper').setName('park-paper-tray').setDepth(2);
+      (stack.body as Phaser.Physics.Arcade.StaticBody).setSize(44,42);
+      scene.physics.add.overlap(player,stack,ctx.refillEmptyPaperAmmo);
+      scene.add.text(trayX,floor-36,'PAPER TRAY',{
+        fontFamily:'monospace',fontSize:scene.scale.displaySize.width<580?'16px':'12px',
+        fontStyle:'bold',color:'#dcf7cf',backgroundColor:'#203b40',padding:{x:4,y:2},
+      }).setOrigin(.5,1).setDepth(2);
       boss.enableBody(true,home,floor-41,true,true);
       boss.setOrigin(.5).setDisplaySize(108,85).setImmovable(true).setPushable(false).setVelocity(0,0).setDepth(2);
       const body=boss.body as Phaser.Physics.Arcade.Body;
@@ -78,8 +96,9 @@ export function createParkBoss(ctx: CourseContext) {
       body.updateFromGameObject();
       boss.setData('displayName',spec.name).setData('parkBeat',beat).setData('hp',boss.getData('maxHp'));
     },
-    update(_time:number,delta:number) {
+    update(_time:number,delta:number,paperAmmo:number) {
       if(!armed||!boss.active||!player.active)return;
+      outOfPapers=paperAmmo===0;
       // All four fights stop at the sign if Minty leaves the arena. Pausing
       // the scene or a hidden-tab frame cannot advance through a warning.
       if(player.x<left-24){
@@ -97,11 +116,14 @@ export function createParkBoss(ctx: CourseContext) {
         if(elapsed>=2700||hits>=cap){
           startMove();return;
         }
+        tell('open',spec.opening);
         moveBoss(boss.x);
         const r=31+Math.sin(elapsed*.009)*3;
         ink.lineStyle(2,0xa3f5b3,.9).strokeEllipse(boss.x,boss.y-7,r*1.6,r*1.25);
-        const top=(boss.body as Phaser.Physics.Arcade.Body).top;
-        ink.fillStyle(0xb4ffba,1).fillTriangle(boss.x-5,top-13,boss.x+5,top-13,boss.x,top-6);
+        const side=player.x<boss.x?-1:1;
+        const tip=boss.x+side*32, y=boss.y-7;
+        ink.lineStyle(3,0xb4ffba,1).lineBetween(tip+side*14,y,tip,y);
+        ink.lineBetween(tip+side*5,y-4,tip,y).lineBetween(tip,y,tip+side*5,y+4);
         return;
       }
       const result=move.tick(elapsed,dt);
@@ -111,10 +133,9 @@ export function createParkBoss(ctx: CourseContext) {
         moveBoss(boss.x);arena.tone(784,.11);
       }
     },
-    // Called only by a real contact, projectile or companion hit. The cap
-    // gives the second pattern time to play before a stack of rapid papers wins.
-    acceptsHit(_source:EnemyHit) {
-      if(!armed||beat!=='open'||clock-lastHit<260)return false;
+    // Only an accepted paper uses up a hit in this opening.
+    acceptsHit(source:EnemyHit) {
+      if(source!=='paper'||!armed||beat!=='open'||clock-lastHit<260)return false;
       ++hits;lastHit=clock;
       return true;
     },

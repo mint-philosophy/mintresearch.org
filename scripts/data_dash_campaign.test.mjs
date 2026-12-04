@@ -102,6 +102,40 @@ test('the camera and server rack open only when Minty counters their warning, in
   }
 });
 
+test('an exposed park boss only spends a hit on a paper thrown by Minty', async () => {
+  const {createParkBoss} = await gameModule('campaign/parksBoss.ts');
+  // Phaser display methods chain. Keep the boss state and the reed puzzle's clock real.
+  function display(members = {}) {
+    const item = new Proxy(members, {get: (obj, key) => key in obj ? obj[key] : () => item});
+    return item;
+  }
+  const data = new Map([['maxHp',8]]);
+  const boss = display({active:true,x:4325,y:443,body:display(),
+    getData: key => data.get(key),
+    setData(key,value) { data.set(key,value); return this; },
+    setPosition(x,y) { this.x=x; this.y=y; return this; },
+  });
+  const player = {active:true,x:4100,body:{center:{x:4100,y:466},bottom:484,top:447}};
+  const scene = {
+    textures:{exists:()=>true},scale:{displaySize:{width:800}},
+    add:{graphics:()=>display(),text:()=>display()},
+    physics:{add:{staticImage:()=>display({body:display()}),overlap() {}}},
+  };
+  const fight = createParkBoss({level:24,config:{width:4500},boss,player,scene,refillEmptyPaperAmmo() {}});
+  assert.equal(fight.acceptsHit('paper'),false);
+  fight.arm();
+  fight.update(0,16,5);
+  assert.equal(fight.acceptsHit('paper'),false);
+  for (let t=16; t<2000 && data.get('parkBeat')!=='open'; t+=16) fight.update(t,16,5);
+  assert.equal(data.get('parkBeat'),'open');
+  assert.equal(fight.acceptsHit('stomp'),false);
+  assert.equal(fight.acceptsHit('companion'),false);
+  assert.equal(fight.acceptsHit('paper'),true);
+  assert.equal(fight.acceptsHit('paper'),false);
+  fight.retry();
+  assert.equal(fight.acceptsHit('paper'),false);
+});
+
 test('an old save keeps its RUN best and assist, and each new chapter advances independently', () => {
   const load = storage({maxLevelUnlocked:7,runBestMs:65432,runCleared:true,invincibleMinty:false});
   const game = load();
