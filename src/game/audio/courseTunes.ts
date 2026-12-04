@@ -1,113 +1,109 @@
 import type { Tune } from './arrangement';
+import { classicScores } from './classicScores';
 
-// Each bar gives its chord degree, then eight eighth-note positions.
-// 1 is the tonic, 8 its octave, a–d continue above 9; t,u,v are the three
-// degrees below 1. A dash sustains the preceding note and a dot is a rest.
-export const parkAndCityTunes: Record<number, Tune> = {
-  // Yosemite — a horn call across the valley, answered by a little waterfall figure.
-  22: {
-    tonic: 72, mode: 'lydian', bpm: 113, groove: 'stride', lead: 'reed',
-    verse:  '1:1---5--3 2:62--.432 6:3--56-85 5:2---5-.2',
-    bridge: '4:4--.6542 1:3--.531v 6:6---8-76 5:52--.2-5',
-    chorus: '1:8---a-95 4:b--a9865 2:6-9-54-2 1:3-21---.',
-  },
-  // Yellowstone — the bubbling two-note kick returns a beat early in the refrain.
-  23: {
-    tonic: 67, mode: 'mixolydian', bpm: 137, groove: 'crooked', lead: 'pulse',
-    verse:  '1:1.2.55-3 4:6.5.42-4 1:3.5.88-6 5:52-.2.5.',
-    bridge: '6:63.63.85 2:42.42.65 4:86.75.64 5:2-2.5---',
-    chorus: '1:8.a.98-5 4:6.b.a8-6 2:92.64.32 1:5.3.1---',
-  },
-  // Kakadu — space between the calls over a low, rocking two-note pulse.
-  24: {
-    tonic: 69, mode: 'dorian', bpm: 108, groove: 'water', lead: 'pluck',
-    verse:  '1:.3-5.2-- 4:..6-54-- 1:3--.52-1 7:v---.2--',
-    bridge: '4:6-.4..24 2:2---3.45 7:v---2-4- 1:5--3..1-',
-    chorus: '1:8--.5-38 4:9---6.54 7:7-.9.75- 1:3-21----',
-  },
-  // Blue Mountains — the descending phrase passes between three registers.
-  25: {
-    tonic: 74, mode: 'major', bpm: 121, groove: 'swing', lead: 'bell',
-    verse:  '1:8--5.3-2 6:6--3.1-u 4:4--2.v-4 5:5---.25-',
-    bridge: '3:3-.5.7-5 6:6-.8.6-3 2:4-.6.9-6 5:7---.2-5',
-    chorus: '1:a--8.5-3 4:b--8.6-4 5:9--7.5-2 1:3-21---.',
-  },
-  // Backyard — a crooked pickup and an offbeat squeeze-box reply for the roo ride.
-  26: {
-    tonic: 69, mode: 'mixolydian', bpm: 151, groove: 'bush', lead: 'reed',
-    verse:  '1:.3.53-1t 4:.4.64-2v 1:3.58.653 5:25-2v..2',
-    bridge: '6:61.3.6-8 4:64.2.4-6 2:42.4.692 5:55-.2.5.',
-    chorus: '1:8.8.a-85 4:6.4.b-86 5:7.92.57v 1:3-51---.',
-  },
-  // A Number Comes Up — a low minor swing, moving in and out of radio silence.
-  27: {
-    tonic: 67, mode: 'harmonic', bpm: 117, groove: 'swing', lead: 'reed',
-    verse:  '1:.5--3.v1 6:u---.3-1 4:4-.6.5-2 5:v--2..v.',
-    bridge: '3:3--.5--3 4:4--.6--4 6:6.8.6.3. 5:7---2-v-',
-    chorus: '1:5-8-.a95 6:6-8-.65u 4:4-68.542 5:v-2v1---',
-  },
-  // Hugging Face — airy rests in the call leave room for the chorus to answer.
-  28: {
-    tonic: 72, mode: 'major', bpm: 146, groove: 'backbeat', lead: 'pulse',
-    verse:  '1:3.35-1.2 6:3.86-.53 4:4.46-2.3 5:5-2.v-2.',
-    bridge: '2:24-6.4-2 3:35-7.5-3 4:46-8.6-4 5:7--2.5.7',
-    chorus: '1:8.8a-5.8 6:a-86.3.5 4:6.b8-4.6 1:53.21---',
-  },
-  // Slop Tide — descending dotted phrases; the bass continually slips under them.
-  29: {
-    tonic: 70, mode: 'minor', bpm: 132, groove: 'undertow', lead: 'reed',
-    verse:  '1:5--3.2v1 7:4--2.vu2 6:3--1.ut1 5:2--v..tv',
-    bridge: '4:4--56.4- 6:6--78.6- 7:7--89.7- 5:2.5v2---',
-    chorus: '1:8--5a-98 7:7--49-87 4:6--48-64 5:5.v21---',
-  },
-  // The Long Proof — a 3+3+2 figure rotating through a lydian sequence.
-  30: {
-    tonic: 72, mode: 'lydian', bpm: 139, groove: 'crooked', lead: 'bell',
-    verse:  '1:13524635 2:24635746 4:46857968 5:757429--',
-    bridge: '6:8--.63.5 3:7--.53.2 2:6--.42.4 5:5-2-7---',
-    chorus: '1:a985638- 2:b9a6749- 4:b865426- 5:975421--',
-  },
-  // Recursion — two pitches, then three, then a second voice completes the phrase.
-  31: {
-    tonic: 68, mode: 'dorian', bpm: 144, groove: 'machine', lead: 'pulse',
-    verse:  '1:1.3.1-.. 1:1.351-3. 4:4.684-64 5:5.795-75',
-    bridge: '6:63.863.8 4:64.864.8 2:42.642.6 5:52.75279',
-    chorus: '1:8.a58.a9 4:b.86b.86 6:8.638.65 1:5.315-1-',
-  },
-  // Chromium — original square-and-triangle march with a backbeat that skips a step.
-  32: {
-    tonic: 64, mode: 'minor', bpm: 142, groove: 'machine', lead: 'reed',
-    verse:  '1:1-.51.2- 6:u-.3u.1- 4:4-.64.2- 5:5--2..5.',
-    bridge: '7:v---4-.7 6:u---3-.6 4:4-64.864 5:2-52.752',
-    chorus: '1:8--5.a95 6:8--6.865 4:b-86.42- 5:5-v21---',
-  },
-  // Singularity — every four bars the answer starts higher than the question.
-  33: {
-    tonic: 69, mode: 'lydian', bpm: 160, groove: 'drive', lead: 'pulse',
-    verse:  '1:1-235-32 2:2-346-43 3:3-457-54 4:4-568-65',
-    bridge: '6:6-.38-.5 7:7-.49-.6 1:8-.5a-.7 5:97.529--',
-    chorus: '1:a---8-a9 2:b---9-ba 4:c-b8d-cb 1:a9858---',
-  },
+const parkAndCityTunes: Record<number,Tune> = {
+  // Yosemite. The horn jumps a ninth; the reed calls back from across the valley.
+  22: {title:'Shout Across the Valley',tonic:65,mode:'lydian',bpm:147,feel:'strut',form:'rally',lead:'brass',lift:2,
+    verse:'1M:^1/9-/5.3/5 2M:6-/..4/2.4/9 6m:8/.3/A./865 5D:5/2./7.5/..2',
+    bridge:'b7M:b7-/2./4-/.5 4m:b6/4/b3/-',
+    chorus:'4M:8/-.6/B/8 1M@3:A-/85/3./5. 2M:9/46/.B/96 5S:5-/.2/9./5.',
+    rival:'2M:4..6/9.4/.2/6. b7M:b7/4.2/.5/7.',
+    answer:'./v1/3-/1 2./-.v/4-/2' },
+  23: {title:'Old Faithful Misses a Beat',tonic:68,mode:'mixolydian',bpm:165,feel:'odd',form:'spiral',lead:'pluck',lift:3,
+    verse:'1M:1.13/../5./^8. 4M:4.46/../8./B. 1M:3..3/53/1.5/8. 5D:2..5/72/v./.5',
+    bridge:'6m:6/.-/3/1 4m:b6/4./b3-/.',
+    chorus:'1M:8../3.5/A/8. 4M:6..8/B68/4./6 b7M:7/4.2/v.2/7 1M:8/53/1-/..5',
+    rival:'1M:1.1/1.5/../A. 4M:4.4/4.6/../B.',
+    answer:'./5./.3/1 2-/./6./4.' },
+  24: {title:'Where the Water Answers',tonic:67,mode:'dorian',bpm:123,feel:'swell',form:'conversation',lead:'reed',
+    verse:'1m:3-/.1/..5/2- 4M:6/.4/2-/.6 b7M:7-/5/2./4. 1m:3/.-/1/v1',
+    bridge:'b3M:5-/.3/7/8. 2m:4./6-/2./.',
+    chorus:'4M:6/9-/.8/6 1m:8-/53/1./3 b7M:7.9/75/4-/2 1m:3/51/1-/-',
+    rival:'4M:4/.64/2.8/6 b7M:7/2.4/5./v.',
+    answer:'1/./v-/1. 2-/./.1/4-' },
+  25: {title:'The Lyrebird Takes the Second Verse',tonic:69,mode:'major',bpm:143,feel:'shuffle',form:'conversation',lead:'bell',
+    verse:'1M:8-/.3/5./2 6m:6-/..1/3./u 4M:4.6/8./42/6. 5D:5-/2./v./.25',
+    bridge:'2m:2-/4/6/9. 5D:7./5/2./.v',
+    chorus:'1M:A-/85/.3/5 4M:8-/64/.2/6 2m:9./6-/.4/2 5D:7/52/1-/..5',
+    rival:'4M:8../64/8.6/4 5D:7../52/7.5/2',
+    answer:'./..8/3./.5 ./6./1./.3' },
+  // Crooked ranch reel. The fiddle's triplet fall and short bowed drone leave
+  // a hole for the hopping double bass; the floor tom takes the next stomp.
+  26: {title:'There’s a Roo in the Laundry',tonic:69,mode:'mixolydian',bpm:172,feel:'reel',form:'gallop',lead:'reed',lift:2,
+    verse:'16:531/.3/5.6/8 4M:642/.4/6.8/B 1M:A8/535/1./t1 5D:257/.2/v.5/2.',
+    bridge:'b7M:7v/2.4/5./7. 4M:6/42/1-/4',
+    chorus:'1M:8.8/5A8/3.5/8 4M:6.6/8B8/4.6/B 2m:9.6/426/9-/6. 5D:7.5/257/5./2v',
+    rival:'1M:t1t/3.1/5./3t 4M:u4u/6.4/8./4u',
+    answer:'t./1-/3./1 1./2-/4./2' },
+  // The POI tune speaks quietly, first between the piano chords and then in a
+  // muted horn duet. The bass anticipates the telephone's two-note question.
+  27: {title:'One Ring on the Payphone',tonic:64,mode:'harmonic',bpm:112,feel:'shuffle',form:'conversation',lead:'guitar',
+    verse:'1m:.5/3-/..v/1 4m:4/-/.u/2. b6M:3.1/u-/./3 5D:v-/2./.5/v.',
+    bridge:'b3M:3/..5/7./5 4m:6/4-/.2/.u',
+    chorus:'1m:5/8-/..7/5 b6M:6-/3/1./u 4m:4.6/8-/.4/2 5D:v/2./5/v.',
+    rival:'b2M:..b2/b2-/4./6 5D:..v/v-/2./5',
+    answer:'1-/./1./v u/../v-/1.' },
+  // Hugging Face. Smile on the downbeat, freeze, then a ridiculous trombone
+  // scoop. The little "ba-ba BA" in the second bar belongs to the answer voice.
+  28: {title:'Grin and Hit the Offbeat',tonic:70,mode:'major',bpm:161,feel:'disco',form:'rally',lead:'pulse',lift:2,
+    verse:'16:8./.3/^6/53 6m:1.3/../.8/5. 4M:6..6/8/4.2/4 5D:2/57/..9/7.',
+    bridge:'b3M:b3-/b7.5/b3-/1 2D:2/#4.6/9./.',
+    chorus:'4M:6.6/8-/B/8- 1M@3:A-/85/.3/5 2m:9.6/42/69/8. 5D:7/..5/2.v/5',
+    rival:'b7M:b7..b7/4./.2/5 5D:5.7/2.v/.5/7.',
+    answer:'./1-/3./.1 u.u/1/3./.' },
+  29: {title:'Ink at the Windows',tonic:66,mode:'minor',bpm:153,feel:'surf',form:'spiral',lead:'guitar',lift:2,
+    verse:'1m:5-/3v/1t/..1 b7M:4-/2v/vu/..2 b6M:3-/1u/ut/..3 5D:2./v2/5-/v.',
+    bridge:'4m:4/6-/8/6. b6M:3/6/8-/.3',
+    chorus:'b6M:A-/8.6/3.1/6 b7M:B-/9.7/4.2/7 1m:C-/A8/53/1. 5D:7./52/v-/.5',
+    rival:'1m:t13/5.3/1.1/vu b7M:u24/5.4/2.2/v.',
+    answer:'./.1/3./5 v-/.2/4./2.' },
+  30: {title:'Counterexample in the Drum Solo',tonic:67,mode:'lydian',bpm:152,feel:'odd',form:'spiral',lead:'bell',lift:3,
+    verse:'1M:137/4.6/9../5 2M:246/7.9/B../6 3m:357/6.8/A../7 5D:572/9v/2../5.',
+    bridge:'b7M:b7/4-/.2/b7 2M:6/4-/2/.9',
+    chorus:'1M:A/7.9/8-/53 2M:B/6.8/9-/64 6m:A8/653/.1/5. 5D:975/2v/2/5.',
+    rival:'2M:24/692/46/924 1M:13/571/35/713',
+    answer:'1../.3/75/.3 2../.4/96/.4' },
+  31: {title:'The Band Rewrites Bar Four',tonic:67,mode:'dorian',bpm:157,feel:'press',form:'spiral',lead:'pulse',lift:2,
+    verse:'1m:1./3./1./..3 1m:13/.5/13/.5 4M:46/8.6/46/8.6 5S:25v/275/9./2',
+    bridge:'b3M:3-/5/7/.5 4M:4-/6/8/.6',
+    chorus:'1m:8.3/58/.A/85 4M:8.4/68/.B/86 b7M:9.4/79/.B/97 1m:8/531/1./v.',
+    rival:'1m:1./.3/513/8513 4M:4./.6/846/B846',
+    answer:'./.3/1./.3 1/..3/.5/3.' },
+  32: {title:'Red Eye in the Rearview',tonic:62,mode:'harmonic',bpm:153,feel:'press',form:'rally',lead:'guitar',lift:3,
+    verse:'1m:1./..5/3.1/v. b2M:b2./..6/4b2/1. 4m:4/6.8/6./4. 5D:v./2.5/7-/v.',
+    bridge:'b6M:u-/1/3-/5 b2M:b2-/4/6-/.',
+    chorus:'1m:8.1/^5-/3./8 b6M:A.8/6/3./6 4m:B-/864/2./4 5D:7/.5/2.v/5',
+    rival:'1m:t1.1/t1/3.5/.1 b2M:b2.b2/4b2/6.4/.b2',
+    answer:'./u-/1.3/.1 v-/./.2/v.' },
+  33: {title:'The Horizon Goes Vertical',tonic:69,mode:'lydian',bpm:176,feel:'rock',form:'spiral',lead:'brass',lift:3,
+    verse:'1M:1/3.5/7/95 2M:2/4.6/8/B6 3m:3/5.7/9/C7 5S:5/79A/B./9.',
+    bridge:'b6M:b6-/b3/1./b7 b7M:b7-/4/2./5',
+    chorus:'1M:A/8/7.9/A 2M:B/9/8.A/B 6m:C/A/8.A/C 5D:D/C9/75/2.',
+    rival:'2M:2469/B.9/642/9. 5D:579C/D.C/975/2.',
+    answer:'./.1/35/7. v./.2/46/8.' },
 };
 
-export const runTunes: Record<'chase' | 'parkour' | 'crest', Tune> = {
-  // RUN! — the signature leap returns in each of the three course sections.
-  chase: {
-    tonic: 74, mode: 'major', bpm: 150, groove: 'backbeat', lead: 'pulse',
-    verse:  '1:.1-36-53 4:4.6-52-4 6:.3-58-65 5:2-57-5.2',
-    bridge: '6:6-.3.1u1 2:4-.2.vu2 4:4-68.654 5:2.5.7---',
-    chorus: '1:8--5a-98 4:6.8-b-86 2:9-64.2-4 5:75.28---',
-  },
-  parkour: {
-    tonic: 74, mode: 'dorian', bpm: 156, groove: 'crooked', lead: 'pluck',
-    verse:  '1:1.36.53. 7:v.25.42. 4:4.68.64. 5:25.725-2',
-    bridge: '2:2-6-.42- 4:4-8-.64- 6:6-a-.86- 5:7-5-2.5.',
-    chorus: '1:8.5a.98- 4:6.8b.86- 7:7.49.75- 1:3.51.3-1',
-  },
-  crest: {
-    tonic: 74, mode: 'mixolydian', bpm: 164, groove: 'drive', lead: 'pulse',
-    verse:  '1:8--5a-98 4:6.8-b-86 6:a--8c-a8 5:9-75.2-5',
-    bridge: '4:4-6-8-65 2:6-9-b-96 7:7-9-b-97 5:9-75.579',
-    chorus: '1:a---8-95 4:b--a86-8 5:c-b9.759 1:a-958---',
-  },
+export const courseTunes: Record<number,Tune> = {...classicScores,...parkAndCityTunes};
+
+export const runTunes: Record<'chase' | 'parkour' | 'crest',Tune> = {
+  // Keep the first low/high third skip through the chase, the chopped-up
+  // switchbacks and finally the brass section singing over the rising water.
+  chase: {title:'Go Before the Count-In',tonic:69,mode:'major',bpm:171,feel:'rock',form:'rally',lead:'guitar',lift:2,
+    verse:'16:^3/1./8.6/..5 4M:6-/4.2/8/6. 6m:3.1/5.8/A-/85 5D:7.2/.5/2./v5',
+    bridge:'b7M:b7/4-/2./5 4m:b6-/4/b3./.',
+    chorus:'4M:8/6.8/B-/8 1M@3:A/85/3.5/8- 2m:9./6/49/6 5D:7/25/7.9/5.',
+    rival:'1M:1.3/51./8.3/5 5D:v.2/52./7.2/5',
+    answer:'./3.1/u-/1 1/.2/4./6.' },
+  parkour: {title:'Six, Seven, Switch Feet',tonic:69,mode:'dorian',bpm:174,feel:'odd',form:'gallop',lead:'pluck',lift:2,
+    verse:'1m:3.1/8.6/..5/13 4M:4.2/8.6/..4/26 b7M:7.2/54./2.4/7 5D:v.2/57./2./v.',
+    bridge:'b3M:3-/7/8./5 4M:6-/8/B./9',
+    chorus:'1m:8.3/158/6.8/A 4M:8.4/268/6.8/B b7M:9.7/245/7./9. 5D:7.5/257/5./2.',
+    rival:'1m:1315/8.6/../5. 4M:2468/B.8/../6.',
+    answer:'./1.3/.5/3 2./4./.6/4' },
+  crest: {title:'Last Roof Above the Wave',tonic:71,mode:'mixolydian',bpm:179,feel:'surf',form:'rally',lead:'brass',lift:2,
+    verse:'16:^8/53/1./6.8 4M:B/86/4./6.B b7M:9-/75/2.4/7. 5D:5/7.9/C./75',
+    bridge:'b6M:b6/1/3./b6. b7M:b7/2/4./5.',
+    chorus:'4M:B-/8.6/4.6/B 1M:A-/8.5/3.5/A 2m:9/69/B-/9 5D:C/97/52/v5',
+    rival:'b7M:7v/2.4/7./9. 1M:81/3.5/8./A.',
+    answer:'3./.1/5-/1 4./.2/6-/2' },
 };

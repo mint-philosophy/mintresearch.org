@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { SCENES, COLORS, GAME_WIDTH, GAME_HEIGHT, LEVEL_THEMES } from '../constants';
 import { getTotalLevels } from '../levels/LevelRegistry';
+import { closingTrack } from '../audio/tracks/credits';
+import { audioEngine } from '../systems/AudioEngine';
 
 export class GameOverScene extends Phaser.Scene {
   constructor() {
@@ -10,6 +12,10 @@ export class GameOverScene extends Phaser.Scene {
   create(data: { score: number; papers: number; level: number; won: boolean; tour?: boolean }): void {
     this.cameras.main.setBackgroundColor(COLORS.bg0);
     const totalLevels = getTotalLevels();
+    if (data.won) {
+      audioEngine.playTrack(closingTrack);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audioEngine.stopTrack());
+    }
 
     const title = data.tour && data.won ? 'GRAND TOUR COMPLETE!' : data.won ? 'LEVEL COMPLETE!' : 'GAME OVER';
     const titleColor = data.won ? '#2ec4b6' : '#e06c75';

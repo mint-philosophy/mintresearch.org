@@ -5,6 +5,7 @@ import { GameStateManager, PARK_ENTRANCE, ARCADE_ENTRANCE, tourRoute } from '../
 import { audioEngine } from '../systems/AudioEngine';
 import { RUN_UNLOCK_LEVEL } from './RunBonusScene';
 import { menuTrack } from '../audio/tracks/menu';
+import { closingTrack } from '../audio/tracks/credits';
 import { getTotalLevels } from '../levels/LevelRegistry';
 
 export class MenuScene extends Phaser.Scene {
@@ -221,16 +222,7 @@ export class MenuScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    // Start music on first interaction
-    const playMenu = () => {
-      if (this.leaving || !this.scene.isActive()) return;
-      audioEngine.init();
-      audioEngine.playTrack(menuTrack);
-      this.input.off('pointerdown', playMenu);
-      this.input.keyboard!.off('keydown', playMenu);
-    };
-    this.input.on('pointerdown', playMenu);
-    this.input.keyboard!.on('keydown', playMenu);
+    this.setUpTitleMusic();
 
     // Keyboard controls
     this.input.keyboard!.on('keydown-ENTER', () => this.startLevel(this.selectedLevel));
@@ -258,6 +250,63 @@ export class MenuScene extends Phaser.Scene {
     });
 
     this.syncLevelListScroll();
+  }
+
+  private setUpTitleMusic(): void {
+    const panel = document.getElementById('soundtrack');
+    const buttons = panel?.querySelectorAll<HTMLButtonElement>('button[data-theme-song]') ?? [];
+    const listeners = new AbortController();
+    const songs = { opening: menuTrack, ending: closingTrack };
+    type Song = keyof typeof songs;
+    let selected: Song | null = null;
+    let interacted = false;
+
+    const select = (song: Song | null) => {
+      selected = song;
+      if (song) audioEngine.playTrack(songs[song]);
+      else audioEngine.stopTrack();
+      for (const button of buttons) {
+        const playing = button.dataset.themeSong === song;
+        button.setAttribute('aria-pressed', String(playing));
+        button.setAttribute('aria-label', (playing ? 'Stop ' : 'Play ') + button.textContent!.toLowerCase());
+      }
+    };
+
+    const startOpening = () => {
+      if (interacted || this.leaving || this.stateManager.muted) return;
+      interacted = true;
+      select('opening');
+    };
+
+    if (panel) {
+      panel.hidden = false;
+      panel.addEventListener('keydown', event => {
+        // Enter and Space activate the focused HTML button rather than starting a level.
+        if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+      }, { signal: listeners.signal });
+      for (const button of buttons) {
+        const song = button.dataset.themeSong as Song;
+        button.addEventListener('click', event => {
+          if (this.leaving) return;
+          interacted = true;
+          // Previewing is an explicit request for audio. Restore the saved game volume on exit.
+          audioEngine.setMuted(false);
+          select(selected === song ? null : song);
+          if (event.detail > 0) button.blur();
+        }, { signal: listeners.signal });
+      }
+    }
+    if (audioEngine.unlocked) startOpening();
+    this.input.on('pointerdown', startOpening);
+    this.input.keyboard!.on('keydown', startOpening);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      listeners.abort();
+      this.input.off('pointerdown', startOpening);
+      this.input.keyboard!.off('keydown', startOpening);
+      if (panel) panel.hidden = true;
+      select(null);
+      audioEngine.setMuted(this.stateManager.muted);
+    });
   }
 
   private drawRainbowBackdrop(): void {

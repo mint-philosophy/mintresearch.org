@@ -5,33 +5,42 @@ import { fileURLToPath } from 'node:url';
 
 const bundle = await build({
   stdin: {
-    contents: "export * from './campaignScore'; export * from './synth'; export * from './courseTunes'; export { AudioEngine } from '../systems/AudioEngine';",
+    contents: "export * from './campaignScore'; export * from './synth'; export { menuTrack } from './tracks/menu'; export { closingTrack } from './tracks/credits'; export { AudioEngine } from '../systems/AudioEngine';",
     resolveDir: fileURLToPath(new URL('../src/game/audio/', import.meta.url)),
   },
   bundle: true, write: false, format: 'esm', target: 'es2022',
 });
-const { getCourseScore, getRunScore, compileScore, parkAndCityTunes, runTunes, AudioEngine } =
+const { getCourseScore, getRunScore, compileScore, menuTrack, closingTrack, AudioEngine } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
-test('the written melodies fill their bars and each new course and RUN section has its own hook', () => {
-  const tunes = [...Object.values(parkAndCityTunes), ...Object.values(runTunes)];
-  const fingerprints = new Set();
-  for (const t of tunes) {
-    for (const key of ['verse', 'bridge', 'chorus']) {
-      const bars = t[key].split(/\s+/);
-      assert.equal(bars.length, 4);
-      for (const bar of bars) assert.match(bar, /^[1-7]:[tuv1-9abcd.-]{8}$/);
-    }
-    assert.notEqual(t.verse, t.chorus);
-    fingerprints.add(t.verse);
+function hook(part) {
+  const base = part.find(note => note.freq > 0).freq;
+  let beat = 0;
+  const phrase = [];
+  for (const note of part) {
+    if (beat >= 16 - 1e-6) break;
+    phrase.push([note.freq > 0 ? Math.round(12 * Math.log2(note.freq / base)) : 'rest',
+      Math.round(note.duration * 1000)]);
+    beat += note.duration;
   }
-  assert.equal(fingerprints.size, tunes.length);
+  return JSON.stringify(phrase);
+}
+
+test('opening, closing and course hooks have distinct melodies and rhythms', () => {
+  const fields = Array.from({length:33}, (_, i) => getCourseScore(i+1));
+  fields.push(...['chase','parkour','crest'].map(getRunScore));
+  assert.equal(new Set(fields.map(track => hook(track.notes[0]))).size, fields.length);
+  const bosses = Array.from({length:33}, (_, i) => getCourseScore(i+1,'boss'));
+  assert.equal(new Set(bosses.map(track => hook(track.notes[0]))).size, bosses.length);
+  assert.notEqual(hook(menuTrack.notes[0]), hook(closingTrack.notes[0]));
+  assert.ok([menuTrack, closingTrack].every(track => compileScore(track).length >= 25));
 });
 
 test('all campaign arrangements share one downbeat across every voice and have a finite cadence', () => {
   const sections = ['field', 'boss', 'finish'];
   const scores = Array.from({ length: 33 }, (_, i) => sections.map(section => getCourseScore(i + 1, section))).flat();
   scores.push(...['chase', 'parkour', 'crest', 'finish'].map(getRunScore));
+  scores.push(menuTrack, closingTrack);
   for (const score of scores) {
     const lengths = score.notes.map(part => part.reduce((total, n) => total + n.duration, 0));
     assert.ok(lengths.every(beats => Math.abs(beats - lengths[0]) < .00001));
@@ -39,7 +48,7 @@ test('all campaign arrangements share one downbeat across every voice and have a
     assert.ok(parts.length >= 5 && parts.every(part => part.length));
     const { events, length } = compileScore(score);
     assert.ok(events.every(e => e.length > 0 && e.time < length && Number.isFinite(e.note.freq)));
-    assert.ok(score.loop !== false ? lengths[0] >= 12 : lengths[0] === 4);
+    assert.ok(score.loop !== false ? lengths[0] >= 12 : length > 0 && length < 2);
   }
 });
 
@@ -105,6 +114,16 @@ test('the transport loops both voices together, pauses at its beat and cancels i
   stepTo(5.7);
   assert.equal(starts.at(-1)[0], 440);
   assert.ok(Math.abs(starts.at(-1)[1] - 5.536) < .002);
+  engine.stopAll();
+  assert.equal(timers.size, 0);
+
+  // A delayed browser frame can cross the end of a fanfare before the next pump.
+  const closing = { bpm: 120, notes: [[{ freq: 660, duration: 4 }]] };
+  engine.playTrack({ bpm: 120, loop:false, notes: [[{ freq: 330, duration: 1 }]] }, { followWith: closing });
+  ctx.currentTime += .65;
+  for (const fn of timers.values()) fn();
+  assert.deepEqual(starts.at(-1), [660, ctx.currentTime]);
+  assert.equal(timers.size, 1);
   engine.stopAll();
   assert.equal(timers.size, 0);
 });
