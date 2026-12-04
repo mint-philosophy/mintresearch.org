@@ -2374,6 +2374,9 @@
     if (!names.length) return null;
     var region = chooseRegion(new Set(names.map(regionOf)), excluded);
     names = names.filter(function (id) { return regionOf(id) === region; });
+    // One draw in four is uniform inside its region. Even in the 98-bird pool,
+    // its least frequent ordinary visitor can still turn up more often than the condor.
+    if (Math.random() < 0.25) return kits[pick(names)];
     var weights = names.map(function (id) { return (RARITY[id] || 6) * habitatWeight(id) * (clueSpecies.has(id) ? 2.5 : 1); });
     var roll = Math.random() * weights.reduce(function (sum, weight) { return sum + weight; }, 0);
     for (var i = 0; i < names.length - 1; i++) { roll -= weights[i]; if (roll < 0) break; }

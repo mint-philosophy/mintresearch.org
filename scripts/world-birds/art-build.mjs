@@ -1,5 +1,6 @@
 // Rebuild the transparent website/aviary sprites and intrinsic aspect ratios.
 // Optional: --review <png> creates a contact sheet without changing the site.
+// --perches-only measures existing art without rewriting any WebPs.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -15,11 +16,38 @@ const digest=data=>createHash('sha256').update(data).digest('hex');
 const sources=['art-feathers.mjs','art-faces.mjs','art-illustration.mjs','art-build.mjs'];
 const version=digest(Buffer.concat(await Promise.all(sources.map(f=>readFile(new URL(f,import.meta.url))))));
 
-async function painted(b,pose) {
+const edge=2;
+const trimmed=svg=>sharp(Buffer.from(svg),{density:108}).trim({background:'#00000000',threshold:3});
+async function painted(b,pose,withBounds=false) {
   const svg=illustrate(b,pose);
   if(svg.includes('NaN')||svg.includes('undefined'))throw new Error(b.id+'/'+pose+' has an invalid colour or coordinate');
-  return sharp(Buffer.from(svg),{density:108}).trim({background:'#00000000',threshold:3})
-    .extend({top:2,bottom:2,left:2,right:2,background:'#0000'}).png().toBuffer();
+  return trimmed(svg).extend({top:edge,bottom:edge,left:edge,right:edge,background:'#0000'})
+    .png().toBuffer({resolveWithObject:withBounds});
+}
+
+async function measurePerches(b) {
+  const perches={};
+  for(const pose of posesFor(b)) {
+    const feet=illustrate(b,pose,true);
+    if(!feet)continue;
+    const [{data,info:mask},{info:frame}]=await Promise.all([
+      trimmed(feet).ensureAlpha().raw().toBuffer({resolveWithObject:true}),painted(b,pose,true)
+    ]);
+    // Centre the pivot on the toes that actually touch down. A stepping or
+    // leaning pose can have one lifted foot; the low band excludes that foot.
+    let weight=0,offsetX=0;
+    const band=Math.max(2,Math.round(mask.height*.10));
+    for(let y=mask.height-band;y<mask.height;y++)for(let x=0;x<mask.width;x++) {
+      const alpha=data[(y*mask.width+x)*mask.channels+mask.channels-1];
+      weight+=alpha; offsetX+=(x+.5)*alpha;
+    }
+    if(!weight)throw new Error('No perch contact for '+b.id+'/'+pose);
+    const x=(-mask.trimOffsetLeft+offsetX/weight+frame.trimOffsetLeft+edge)/frame.width;
+    const y=(-mask.trimOffsetTop+mask.height+frame.trimOffsetTop+edge)/frame.height;
+    if(x<0||x>1||y<0||y>1)throw new Error('Perch outside frame for '+b.id+'/'+pose);
+    perches[pose]=[+x.toFixed(4),+y.toFixed(4)];
+  }
+  return perches;
 }
 
 async function renderSpecies(b,prior) {
@@ -74,17 +102,22 @@ if(arg('--review')) {
   await Promise.all(Array.from({length:4},async()=>{
     while(cursor<selected.length) {
       const b=selected[cursor++];
-      const result=await renderSpecies(b,manifest[b.id]);
+      const perchesOnly=argv.includes('--perches-only');
+      if(perchesOnly&&!manifest[b.id])throw new Error('Cannot register missing artwork for '+b.id);
+      const result=perchesOnly?{...manifest[b.id]}:await renderSpecies(b,manifest[b.id]);
+      if(perchesOnly||!result.perches)result.perches=await measurePerches(b);
       // Keep the registry's species order stable irrespective of render scheduling.
       results.set(b.id,result);
-      if(++completed%15===0)console.log('Painted',completed,'of',selected.length);
+      if(++completed%15===0)console.log(perchesOnly?'Measured':'Painted',completed,'of',selected.length);
     }
   }));
   for(const b of selected)manifest[b.id]=results.get(b.id);
   const temporary=path+'.world-birds-tmp';
   // Ratios in the established atlas use a decimal even when they are whole.
-  const json=JSON.stringify(manifest,null,1).replace(/^(   "[^"]+": )(\d+)(,?)$/gm,'$1$2.0$3');
+  const json=JSON.stringify(manifest,null,1)
+    .replace(/^(   "[^"]+": )(\d+)(,?)$/gm,'$1$2.0$3')
+    .replace(/\[\n    ([\d.]+),\n    ([\d.]+)\n   \]/g,'[$1, $2]');
   await writeFile(temporary,json+'\n');
   await rename(temporary,path);
-  console.log('World bird artwork:',selected.length,'species,',selected.reduce((sum,b)=>sum+posesFor(b).length*2,0),'WebPs');
+  console.log(argv.includes('--perches-only')?'Measured perch registration for':'Built artwork for',selected.length,'species');
 }

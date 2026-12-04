@@ -110,7 +110,7 @@ function chickPalette(b) {
   return {...b,colors:palette};
 }
 
-function juvenile(adult,pose,seed) {
+function juvenile(adult,pose,seed,feetOnly=false) {
   const b=chickPalette(adult);
   const c=b.colors,s=profile(b,seed), puff=pose==='chick-puffed',preen=pose==='chick-preening';
   const sh={...s,rx:s.rx*.69+6+(puff?3:0),ry:s.ry*.42+9+(puff?3:0),hr:s.hr*.58+7.5,hv:s.hv*.54+7.5,tail:s.tail*.30,tw:s.tw*.49+1,drop:s.drop*.23,wing:s.wing*.40+3,ww:s.ww*.55};
@@ -118,6 +118,7 @@ function juvenile(adult,pose,seed) {
   const fluffy=mix(c.chick,c.head,.38);
   const tid=at(-sh.rx*.58,sh.ry*.22,tail(b,sh,puff?'fan':pose,seed,true));
   const feet=at(0,sh.ry*.82,legs(c.feet,sh.rx*.28,Math.max(5,s.leg*.52),!puff&&!preen?'step':'idle',b.family==='raptor'));
+  if(feetOnly)return feet;
   let plumage=belly(b,sh,seed+31,true,true);
   const wingColor={...c,wing:mix(c.wing,c.chick,.43),wingtip:mix(c.wingtip,c.chick,.49)};
   const cover={...b,colors:wingColor};
@@ -149,15 +150,18 @@ function smallProp(b,kind,x,y) {
   return at(x,y,oval(0,0,3.8,3.2,food,mix(food,ink,.61),.7)+pen('M-1 -3 q.2 -2 1 -2','#786342',.8));
 }
 
-export function illustrate(b,pose) {
+export function illustrate(b,pose,feetOnly=false) {
   const seed=seedFor(b.id),poseSeed=seedFor(b.id+'/'+pose),c=b.colors,s=profile(b,seed);
   let art='';
-  if(pose.startsWith('egg'))art=egg(b,seed,pose==='egg-hatching');
-  else if(pose.startsWith('chick-'))art=juvenile(b,pose,seed);
+  if(pose.startsWith('egg')) {
+    if(feetOnly)return null;
+    art=egg(b,seed,pose==='egg-hatching');
+  } else if(pose.startsWith('chick-'))art=juvenile(b,pose,seed,feetOnly);
   else {
     const custom=b.poses.find(v=>v.id===pose);
     const kind=custom?.kind||pose,[angle,headTilt,lean]=poseStyle[kind]||poseStyle.idle;
     const flight=pose.startsWith('fly-')||kind==='glide';
+    if(feetOnly&&flight)return null;
     const attitude=kind==='glide'?'fly-mid':pose;
     const puff=pose==='puffed'||kind==='shake',spread=kind==='fan'||pose==='display';
     const sh={...s,rx:s.rx*(puff?1.31:1),ry:s.ry*(puff?1.06:kind==='crouch'?.86:1),
@@ -183,6 +187,8 @@ export function illustrate(b,pose) {
     grown+=smallProp(b,kind,kind==='balance'?0:headX+sh.hr+12,kind==='balance'?sh.ry+sh.leg*.70:headY+(kind==='toss'?-36:22));
     art=rotated(bodyAngle,grown);
     if(pose==='doting')art+=at(sh.rx+24,sh.ry+3,scale(.48,.48,juvenile(b,'chick-puffed',seed)));
+    // Registration uses the parent's own toes, including when its chick is in the picture.
+    if(feetOnly)art=rotated(bodyAngle,feet);
   }
   // A narrow warm outline keeps the little silhouettes readable on both the
   // dark site and the light aviary backgrounds, including the thin crest tips.

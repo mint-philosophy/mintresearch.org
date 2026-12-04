@@ -132,14 +132,14 @@
   }
   var man = Object.create(null), recordings = Object.create(null), fieldGuide = Object.create(null), S = null;
   var voices = {};
-  var stage, birdEl, img, fx;
+  var stage, birdEl, img, fx, branch, branchMetrics;
 
   function src(sp, pose, big) {
     return ROOT + art(sp) + '/' + (big ? 'big/' : '') + pose + '.webp' + (/^(chick-|egg-hatching$)/.test(pose) ? FAMILY_VERSION : '');
   }
   function sprite(pose) {
-    var r = man[S.sp].big[pose];
-    return r ? { pose: pose, r: r, src: src(S.sp, pose, true) } : null;
+    var drawings = man[S.sp], r = drawings.big[pose];
+    return r ? { pose: pose, r: r, src: src(S.sp, pose, true), perch: drawings.perches && drawings.perches[pose] } : null;
   }
   function preload(sp) {
     Object.keys(man[sp].big).forEach(function (p) { if (!/^(egg|chick)/.test(p)) { var i = new Image(); i.src = src(sp, p, true); } });
@@ -361,6 +361,19 @@
     var base = Math.min(H * 0.34, 165) * S.info.size * (W < 420 ? 0.85 : 1);
     return { W: W, H: H, perch: perch, base: base };
   }
+  function perchedY(g, x) {
+    if (stage.classList.contains('in-habitat')) return g.perch;
+    if (!branchMetrics || branchMetrics.width !== g.W || branchMetrics.height !== g.H) {
+      var matrix = new DOMMatrixReadOnly(getComputedStyle(branch).transform);
+      branchMetrics = { width: g.W, height: g.H, x: branch.offsetLeft + branch.offsetWidth / 2,
+        y: branch.offsetTop + branch.offsetHeight * 0.4, slope: matrix.b / matrix.a };
+    }
+    return branchMetrics.y + (x - branchMetrics.x) * branchMetrics.slope;
+  }
+  function spriteLeft(x, w, anchor, face) {
+    // Keep the visible picture centred on x when it turns about off-centre toes.
+    return x - w / 2 + (face < 0 ? (1 - 2 * anchor) * w : 0);
+  }
   function target() { return (0.8 + 0.06 * S.stats.fluff) * (1 + PUFF_STEP * S.puff); }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -407,11 +420,13 @@
     if (S.spin) { if (!S.spinT) S.spinT = now; var k = (now - S.spinT) / 700; if (k >= 1) { S.spin = 0; S.spinT = 0; } else rot += 360 * k; }
     var flip = S.upside > now ? -1 : 1;
     var x = w > g.W - 12 ? g.W / 2 : Math.max(w / 2 + 6, Math.min(g.W - w / 2 - 6, S.x * g.W + S.dx));
-    var top = g.perch - h + lift - bob + 3 + (isFly ? h * 0.2 : 0);
+    var foot = !flying && sp.perch, px = foot && flip > 0 ? foot[0] : 0.5, py = foot ? foot[1] : 1;
+    var support = foot ? perchedY(g, x + S.face * (foot[0] - 0.5) * w) : g.perch + 3;
+    var top = support - py * h + lift - bob + (isFly ? h * 0.2 : 0);
     S.box = { x: x, top: top, w: w, h: h };
     birdEl.style.width = w.toFixed(1) + 'px'; birdEl.style.height = h.toFixed(1) + 'px';
-    birdEl.style.transform = 'translate(' + (x - w / 2).toFixed(1) + 'px,' + top.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(' + S.face + ',' + flip + ')';
-    birdEl.style.transformOrigin = flip < 0 ? '50% 50%' : '50% 100%';
+    birdEl.style.transform = 'translate(' + spriteLeft(x, w, px, S.face).toFixed(1) + 'px,' + top.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(' + S.face + ',' + flip + ')';
+    birdEl.style.transformOrigin = flip < 0 ? '50% 50%' : px * 100 + '% ' + py * 100 + '%';
     /* the crown */
     var crown = $('crown');
     if (st.swagger >= 10) {
@@ -505,16 +520,17 @@
     var motion = import(ROOT + 'chick-motion.js').then(function (m) { return m.chickGait(species); }).catch(function () { return null; });
     S.eggs++; S.lastEggAt = Date.now(); save(); updateSheet();
     var g = geometry(), b = head(), eh = Math.max(22, b.h * 0.28), ex = Math.max(30, Math.min(g.W - 30, b.x - S.face * b.w * 0.55));
+    var surface = man[S.sp].perches ? perchedY(g, ex) : g.perch;
     var el = document.createElement('img'); el.className = 'plump-egg'; el.alt = ''; el.src = e.src;
     talk('egg');
     anim(el, 2600, function (t) {
       var ms = t * 2600, sp = t > 0.72 ? hch : e, hh = t > 0.72 ? eh * 1.35 : eh;
       if (el.getAttribute('src') !== sp.src) { el.src = sp.src; if (sp === hch) snd('crack', { vol: 0.5 }); }
       el.style.height = hh + 'px'; el.style.width = hh * sp.r + 'px';
-      el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (g.perch - hh + 4) + 'px';
+      el.style.left = (ex - hh * sp.r / 2) + 'px'; el.style.top = (surface - hh + (man[parent.sp].perches ? 1 : 4)) + 'px';
       el.style.transformOrigin = '50% 100%';
       el.style.transform = reduced() ? '' : 'rotate(' + (ms > 700 ? 14 * Math.sin((ms - 700) / 85) * Math.max(0, 1 - (ms - 700) / 1700) : 0) + 'deg)';
-      if (t >= 1 && S === parent && el.isConnected) chick(ex, g.perch, eh, motion);
+      if (t >= 1 && S === parent && el.isConnected) chick(ex, surface, eh, motion);
     });
   }
   function chick(sx, sy, h0, motion) {
@@ -530,7 +546,9 @@
     function draw() {
       var h = c.h * c.scale, w = h * c.sp.r;
       var lift = c.step ? c.step.lift * h : 0, tilt = c.step ? c.step.tilt * c.face : 0;
-      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = (c.x - w / 2) + 'px'; el.style.top = (c.y - h - lift) + 'px';
+      var px = c.sp.perch ? c.sp.perch[0] : 0.5, py = c.sp.perch ? c.sp.perch[1] : 1;
+      el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.left = spriteLeft(c.x, w, px, c.face) + 'px'; el.style.top = (c.y - h * py - lift) + 'px';
+      el.style.transformOrigin = px * 100 + '% ' + py * 100 + '%';
       el.style.transform = 'rotate(' + tilt.toFixed(1) + 'deg) scaleX(' + c.face + ')';
     }
     function later() { clearTimeout(left); left = setTimeout(leave, 10000); }
@@ -608,7 +626,7 @@
       return r.json();
     });
   }
-  function catalogue(file) { return readJson(ROOT + file + '?v=20261204-world'); }
+  function catalogue(file) { return readJson(ROOT + file + (file === 'regional-manifest.json' ? '?v=20261204-perches' : '?v=20261204-world')); }
   function hasArt(a) { return a && a.big && a.big.idle && a.big.puffed && a.big.doting; }
 
   var NOTE_TITLES = { habitat: 'Where it lives', behavior: 'What it does', significance: 'Why it matters' };
@@ -858,7 +876,7 @@
 
   /* ---- start -------------------------------------------------------------------------------------- */
   function init() {
-    stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx');
+    stage = $('stage'); birdEl = $('bird'); img = $('birdImg'); fx = $('fx'); branch = stage.querySelector('.plump-branch');
     var openingDex = JSON.stringify(dex());
     function reopenChangedCollection() {
       var latest = JSON.stringify(dex());

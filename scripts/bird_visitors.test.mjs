@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { chickGait } from '../public/assets/birds/chick-motion.js';
 
 const birds = new URL('../public/assets/birds/', import.meta.url);
@@ -36,6 +36,34 @@ test('every bird and its rainbow variant has distinct lines for the playable sit
       assert.ok(line && !seen.has(line), id + ' repeats a line: ' + value);
       seen.add(line);
     }
+  }
+});
+
+test('world visitors ship their adult poses, registered chick feet and illustrated habitats', async () => {
+  const [manifest, notes, habitats] = await Promise.all([
+    read('regional-manifest.json'), read('field-notes.json'), readdir(new URL('habitats/', birds))
+  ]);
+  const world = regional.filter(bird => bird.region === 'World');
+  assert.ok(world.length >= 98);
+  for (const bird of world) {
+    const art = manifest[bird.id], note = notes[bird.id];
+    const chicks = ['chick-walking', 'chick-preening', 'chick-puffed'];
+    const poses = bird.poses.map(p => p.id);
+    assert.equal(new Set(poses).size, poses.length, bird.id);
+    assert.ok(poses.length >= 3 && art, bird.id);
+    for (const [size, subdir] of [['small',''], ['big','big/']]) {
+      const files = new Set(await readdir(new URL(bird.id + '/' + subdir, birds)));
+      for (const pose of ['idle', 'egg-hatching', ...chicks, ...poses]) {
+        assert.ok(art[size][pose] > 0 && files.has(pose + '.webp'), bird.id + '/' + pose);
+      }
+    }
+    for (const pose of ['idle', 'puffed', 'doting', ...chicks]) {
+      const pivot = art.perches[pose];
+      assert.ok(pivot.length === 2 && pivot.every(v => v > 0 && v <= 1), bird.id + '/' + pose);
+    }
+    assert.equal(art.perches['fly-mid'], undefined, bird.id);
+    assert.equal(note.facts.length, 3, bird.id);
+    assert.ok(habitats.includes(note.habitat + '.webp'), bird.id + ' habitat');
   }
 });
 
