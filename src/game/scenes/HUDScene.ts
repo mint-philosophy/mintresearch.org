@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isNationalPark } from '../state/GameStateManager';
 import { SCENES, COLORS, GAME_WIDTH, PLAYER_MAX_HEALTH } from '../constants';
 
 export class HUDScene extends Phaser.Scene {
@@ -37,7 +38,15 @@ export class HUDScene extends Phaser.Scene {
       ...style, fontSize: '10px', color: '#d7ece1', backgroundColor:'#182829', padding:{x:4,y:1},
     }).setOrigin(0.5, 0);
 
-    if (data.invincibleMinty) {
+    if (isNationalPark(data.level)) {
+      const label = this.add.text(GAME_WIDTH/2,22,'',{
+        ...style,fontSize:'9px',color:'#d0e9c2',backgroundColor:'#182829',padding:{x:4,y:1},
+      }).setOrigin(.5,0);
+      const showMode = (on:boolean) => label.setText(on ? 'PARK PRACTICE · NO DAMAGE' : 'PARK CHALLENGE');
+      showMode(!!data.invincibleMinty);
+      this.events.on('parkPractice',showMode);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN,() => this.events.off('parkPractice',showMode));
+    } else if (data.invincibleMinty) {
       this.add.text(GAME_WIDTH / 2, 22, 'INVINCIBLE MINTY', {
         ...style, fontSize: '10px', color: '#7ee5d6', backgroundColor:'#182829', padding:{x:4,y:1},
       }).setOrigin(0.5, 0);
@@ -122,9 +131,9 @@ export class HUDScene extends Phaser.Scene {
           warClaude: 'WAR CLAUDE',
           weightsCore: 'THE WEIGHTS',
         };
-        this.bossNameText = this.add.text(GAME_WIDTH / 2, 76, bossNames[d.name] || d.name.toUpperCase(), {
+        this.bossNameText = this.add.text(GAME_WIDTH / 2, isNationalPark(data.level)?69:76, bossNames[d.name] || d.name.toUpperCase(), {
           fontFamily: '"JetBrains Mono", monospace',
-          fontSize: '8px',
+          fontSize: isNationalPark(data.level) ? '12px' : '8px',
           color: '#ffb1ad', backgroundColor:'#281f25', padding:{x:4,y:1},
           fontStyle: 'bold',
         }).setOrigin(0.5, 0);

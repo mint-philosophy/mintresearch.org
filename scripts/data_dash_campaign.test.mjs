@@ -26,6 +26,82 @@ function storage(initial) {
   return () => new GameStateManager();
 }
 
+test('park challenge takes damage by default and saves its optional practice mode independently', () => {
+  for (const oldAssist of [true,false]) {
+    const load = storage({invincibleMinty:oldAssist,courseWins:[22],runCleared:true});
+    const save = load();
+    assert([22,23,24,25].every(level=>!save.invincibleIn(level)));
+    assert.equal(save.invincibleIn(21),oldAssist);
+    assert.equal(save.invincibleIn(26),oldAssist);
+    save.toggleParkPractice();
+    assert(load().invincibleIn(24));
+    assert.equal(load().invincibleMinty,oldAssist);
+    assert(load().canEnter(23) && load().runCleared);
+  }
+});
+
+test('each national park has upper and lower patrols, a reachable two-phase boss and an arena supply', async () => {
+  const {getParkLevel,parkArenaStart} = await gameModule('campaign/parksLayouts.ts');
+  const {parkPatrols} = await gameModule('campaign/parksPatrols.ts');
+  const kinds = new Set();
+  for(const n of [22,23,24,25]) {
+    const level=getParkLevel(n), gate=parkArenaStart(level.width), patrols=parkPatrols[n];
+    assert(level.enemies.length>=8 && level.enemies.length===patrols.length);
+    assert(new Set(patrols.map(m=>m.kind)).size>=2);
+    assert(patrols.some(m=>m.feet<=416) && patrols.some(m=>m.feet===484));
+    assert(patrols[0].x<level.playerStart.x+350);
+    assert(patrols.every(m=>m.x+m.span<gate));
+    assert(level.papers.some(p=>p.x>gate && p.x<level.boss.x && p.y>420));
+    assert(level.boss.x>gate && level.boss.x<level.width && level.boss.hp>=6 && level.boss.phases>=2);
+    kinds.add(level.boss.type);
+  }
+  assert.equal(kinds.size,4);
+});
+
+test('the camera and server rack open only when Minty counters their warning, in both phases', async () => {
+  const {parkMove} = await gameModule('campaign/parksBossMoves.ts');
+  // The graphics calls are chainable. Use real body coordinates and advance the
+  // actual move clock so this catches an opening triggered by a timer alone.
+  const ink = new Proxy({}, {get: () => () => ink});
+  function play(level, late, respond) {
+    const player = {x:105,body:{center:{x:105,y:465},left:91,right:119,top:446,bottom:484,velocity:{y:0}}};
+    let damage = 0;
+    const photos = [];
+    const move = parkMove(level, {
+      ink, player, boss:{x:430,y:443}, left:0, right:592, floor:484, home:430,
+      hurt: points => {damage += points;}, tone() {},
+      tell(beat, words) {
+        if (level === 22 && beat === 'strike' && photos.at(-1) !== words) photos.push(words);
+      },
+    });
+    move.start(1, late);
+    for (let t = 0; t < 5600; t += 16) {
+      // The first camera has locked. Lane two is also visibly safe in both rack phases.
+      if (respond && t >= 550) {
+        player.x = player.body.center.x = 335;
+        player.body.left = 321;
+        player.body.right = 349;
+      }
+      const result = move.tick(t,16);
+      if (result !== 'running') return {result,damage,photos};
+    }
+    assert.fail('No outcome for park '+level);
+  }
+  for (const level of [22,23]) {
+    for (const late of [false,true]) {
+      const idle = play(level,late,false);
+      assert.equal(idle.result,'repeat');
+      assert(idle.damage > 0);
+      const counter = play(level,late,true);
+      assert.equal(counter.result,'open');
+      if (level === 22) {
+        assert.match(counter.photos[0],/EMPTY FRAME/);
+        if (late) assert.match(counter.photos[1],/Caught on film/);
+      }
+    }
+  }
+});
+
 test('an old save keeps its RUN best and assist, and each new chapter advances independently', () => {
   const load = storage({maxLevelUnlocked:7,runBestMs:65432,runCleared:true,invincibleMinty:false});
   const game = load();

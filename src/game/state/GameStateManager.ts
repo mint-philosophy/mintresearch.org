@@ -7,6 +7,7 @@ const STORAGE_KEY = 'data-dash-state';
 export const CAMPAIGN_END = 33;
 export const PARK_ENTRANCE = 22;
 export const ARCADE_ENTRANCE = 28;
+export const isNationalPark = (level: number): boolean => level >= PARK_ENTRANCE && level <= 25;
 export const tourRoute = [...Array.from({ length: 10 }, (_, i) => i + 1), 0,
   ...Array.from({ length: CAMPAIGN_END - 10 }, (_, i) => i + 11)];
 export type Outfit = 'classic' | 'bush' | 'crocodile' | 'demon' | 'hippie';
@@ -25,6 +26,7 @@ export interface GameSaveData {
   totalPapersCollected: number;
   muted: boolean;
   invincibleMinty: boolean;
+  parkPractice: boolean;
   /** RUN! bonus cleared at least once: unlocks the wren companion and Outback Minty. */
   runCleared: boolean;
   /** Best full RUN! time in milliseconds (0 = none yet). */
@@ -43,6 +45,7 @@ const DEFAULT_STATE: GameSaveData = {
   totalPapersCollected: 0,
   muted: false,
   invincibleMinty: true,
+  parkPractice: false,
   runCleared: false,
   runBestMs: 0,
   courseWins: [], tour: null, tourWon: false, wardrobe: [], outfit: 'classic', courseOutfits: {},
@@ -82,6 +85,18 @@ export class GameStateManager {
   get totalPapersCollected(): number { return this.data.totalPapersCollected; }
   get muted(): boolean { return this.data.muted; }
   get invincibleMinty(): boolean { return this.data.invincibleMinty !== false; }
+
+  get parkPractice(): boolean { return this.data.parkPractice === true; }
+
+  invincibleIn(level: number): boolean {
+    return isNationalPark(level) ? this.parkPractice : this.invincibleMinty;
+  }
+
+  toggleParkPractice(): boolean {
+    this.data.parkPractice = !this.parkPractice;
+    this.save();
+    return this.parkPractice;
+  }
 
   canEnter(level: number): boolean {
     if (level < 1 || level > CAMPAIGN_END) return false;
