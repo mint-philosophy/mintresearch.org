@@ -4,6 +4,7 @@ import { GameStateManager, tourRoute } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
 import { oncePerPress } from '../campaign/touch';
 import { getRunScore } from '../audio/campaignScore';
+import { closingTrack } from '../audio/tracks/credits';
 import { dress, outfitNames } from '../campaign/outfits';
 import { PageBirdVisits, type VisitSpot } from '../campaign/visits';
 import { WrenCompanion } from '../systems/WrenCompanion';
@@ -947,7 +948,7 @@ export class RunBonusScene extends Phaser.Scene {
     this.cameras.main.setScroll(0, 0);
     this.overlay(.95);
     this.addFlying67s();
-    audioEngine.playTrack(getRunScore('finish'));
+    audioEngine.playTrack(getRunScore('finish'), { followWith: closingTrack });
     this.add.text(GAME_WIDTH / 2, 36, 'YOU OUTRAN THE PAPERWORK!', {
       fontFamily: FONT, color: '#fff1c3', fontSize: '25px', fontStyle: 'bold',
     }).setOrigin(.5).setDepth(11);

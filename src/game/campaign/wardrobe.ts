@@ -3,6 +3,7 @@ import { SCENES } from '../constants';
 import { GameStateManager, type Outfit } from '../state/GameStateManager';
 import { audioEngine } from '../systems/AudioEngine';
 import { getCourseScore } from '../audio/campaignScore';
+import { closingTrack } from '../audio/tracks/credits';
 import { oncePerPress } from './touch';
 import { dress, outfitNames } from './outfits';
 
@@ -11,6 +12,7 @@ const font = 'monospace';
 const trials: Record<Trial,string> = { crocodile: 'Billabong Hop', demon: 'Catch the Sparks', hippie: 'Flower Choir' };
 const colors = [0xecae54,0xd589c3,0x86cabd];
 const notes = [440,554.37,659.25];
+const trialLevels: Record<Trial, number> = { crocodile: 24, demon: 32, hippie: 25 };
 
 export class WardrobeScene extends Phaser.Scene {
   private save!: GameStateManager;
@@ -68,7 +70,8 @@ export class WardrobeScene extends Phaser.Scene {
       if (flowers) { this.pattern = []; this.flowerRound(); }
     }
     audioEngine.setMuted(this.save.muted);
-    audioEngine.playTrack(getCourseScore(this.trial === 'crocodile' ? 24 : this.trial === 'demon' ? 32 : 25, 'field'));
+    // Keep the three pitches in the memory game above the backing band.
+    audioEngine.playTrack(getCourseScore(trialLevels[this.trial]), { volume: this.trial === 'hippie' ? .22 : 1 });
   }
 
   private showRack(): void {
@@ -131,7 +134,7 @@ export class WardrobeScene extends Phaser.Scene {
   private win(): void {
     if (!this.trial || this.ended) return;
     this.ended = true; this.save.winOutfit(this.trial);
-    audioEngine.stopTrack(); audioEngine.playSFX('victory');
+    audioEngine.playTrack(getCourseScore(trialLevels[this.trial], 'finish'), { followWith: closingTrack });
     this.status.setText(outfitNames[this.trial]+' unlocked and equipped!');
     this.status.setColor('#fee29e');
   }

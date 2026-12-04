@@ -21,6 +21,7 @@ type Score = ReturnType<typeof compileScore>;
 type Playback = {
   track: TrackData;
   score: Score;
+  volume: number;
   origin: number;
   rendered: number;
   elapsed: number;
@@ -43,6 +44,8 @@ export class AudioEngine {
   private cued: { track: TrackData; at: number } | null = null;
   private compiled = new WeakMap<TrackData, Score>();
   private effects = new Set<AudioScheduledSourceNode>();
+
+  get unlocked(): boolean { return this.ctx?.state === 'running'; }
 
   init(): void {
     if (this.ctx) return;
@@ -96,19 +99,20 @@ export class AudioEngine {
     }
   }
 
-  private makePlayback(track: TrackData): Playback {
+  private makePlayback(track: TrackData, volume = 1): Playback {
     let score = this.compiled.get(track);
     if (!score) {
       score = compileScore(track);
       this.compiled.set(track, score);
     }
-    return { track, score, origin: 0, rendered: 0, elapsed: 0, channels: [], voices: new Set() };
+    return { track, score, volume, origin: 0, rendered: 0, elapsed: 0, channels: [], voices: new Set() };
   }
 
-  playTrack(track: TrackData): void {
+  playTrack(track: TrackData, options: { volume?: number; followWith?: TrackData } = {}): void {
     this.init();
     this.stopTrack();
-    this.playback = this.makePlayback(track);
+    this.playback = this.makePlayback(track, options.volume);
+    if (options.followWith) this.cued = { track: options.followWith, at: this.playback.score.length };
     this.syncTransport();
   }
 
@@ -129,6 +133,7 @@ export class AudioEngine {
     state.origin = when - state.elapsed;
     state.rendered = state.elapsed;
     const bus = ctx.createGain();
+    bus.gain.value = state.volume;
     bus.connect(this.master!);
     state.bus = bus;
     state.channels = state.track.notes.map((_, i) => {
@@ -148,7 +153,7 @@ export class AudioEngine {
     const voices = state.voices;
     state.channels = [];
     state.voices = new Set();
-    bus.gain.setValueAtTime(1, when);
+    bus.gain.setValueAtTime(state.volume, when);
     bus.gain.linearRampToValueAtTime(0, when + .012);
     const disconnect = () => { channels.forEach(channel => channel.disconnect()); bus.disconnect(); };
     if (voices.size === 0) { disconnect(); return; }
@@ -197,7 +202,8 @@ export class AudioEngine {
         if (offset + e.time >= to) break;
         const start = Math.max(now, state.origin + offset + e.time);
         const voices = state.voices;
-        voices.add(this.synth.play(e.note, start, e.length, state.channels[e.channel], voice => voices.delete(voice)));
+        const output = e.note.pan === undefined ? state.channels[e.channel] : state.bus!;
+        voices.add(this.synth.play(e.note, start, e.length, output, voice => voices.delete(voice)));
       }
     }
     state.rendered = to;
@@ -209,7 +215,7 @@ export class AudioEngine {
     if (!ctx || !state?.bus) return;
     const now = ctx.currentTime;
     const position = now - state.origin;
-    if (state.score.length <= 0 || (state.track.loop === false && position >= state.score.length)) {
+    if (state.score.length <= 0 || (state.track.loop === false && position >= state.score.length && !this.cued)) {
       this.stopTrack();
       return;
     }
