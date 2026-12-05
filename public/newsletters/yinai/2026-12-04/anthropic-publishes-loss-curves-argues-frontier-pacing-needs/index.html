@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Anthropic publishes its pretraining loss curve and calls for independent tests of internal models — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-04">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-04">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 4 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Anthropic publishes its pretraining loss curve and calls for independent tests of internal models</h1>
+<p class="dek">GPT-4.5 predicted unseen code better than o3, but o3 outperformed it on Anthropic’s tests of the finished models. Jared Kaplan argues that a limit on pretraining alone would miss such gains.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 4 December 2026</span> <span class="chip">709 words · ~4 min</span></div>
+<div class="article-body">
+<p>When Anthropic’s Jared Kaplan compared GPT-4.5 with o3, he found that a limit on how accurately models could predict unseen code could have ruled out GPT-4.5 while allowing o3, the more capable model by Anthropic’s tests. Kaplan <a href="https://www.anthropic.com/research/measuring-capabilities-pacing-frontier">published the comparison</a> and Anthropic’s own pretraining loss curve on December 4 in response to OpenAI chief scientist Jakub Pachocki’s <a href="https://openai.com/index/perplexity-and-intelligence/">proposal for shared limits on AI development</a>. In <a href="https://mintresearch.org/newsletters/yinai/2026-11-22/#story-openai-discloses-pretraining-losses-and-proposes-shared-deve">our November 22 account</a>, Pachocki set out why OpenAI had disclosed its results. Anthropic <a href="https://x.com/AnthropicAI/status/2128932614069444731">credited that disclosure</a> with prompting its own. Both researchers want labs to agree on how far they can go while researchers work out how to understand and monitor more capable models. They differ over how much protection a limit on pretraining would buy.</p>
+<p>Each lab set aside some of its own code and measured how much probability successive models assigned to the next token, given the code preceding it, with a lower loss meaning the model predicted the code better. Because a lab can take that measurement before it starts reinforcement learning, when it teaches the model which responses or actions earn a reward, Pachocki values the early warning: a falling loss can precede abilities nobody has thought to test for. He explicitly proposed using other measures alongside it, however, and acknowledged that reasoning through a problem in steps can improve performance without changing the base model’s score.</p>
+<p>Kaplan showed how much the ordering can change after that training. GPT-4.5 scored 137 on Anthropic’s internal version of the Epoch Capabilities Index, which combines results from several benchmarks. The score for o3 was 149. Anthropic saw a similar pattern at home, where three successive Sonnet models had nearly identical pretraining losses and progressively higher capability scores. Comparing the two labs directly is harder because they used different code and units for loss. Anthropic could also test Claude at its best internal settings, while only public settings were available for OpenAI’s models. In a <a href="https://metr.org/blog/2026-11-24-interpreting-a-recent-acceleration-in-pretraining-loss/">December 4 update</a>, METR’s Ajeya Cotra, Jean-Stanislas Denain and Tom Cunningham analysed the curves the two labs had disclosed and found that loss appeared to fall faster at both in 2026. The acceleration looked greater at OpenAI, whose curve had been flatter in preceding years.</p>
+<p>Kaplan worries about how researchers would respond to a binding limit, since a change in how a lab formats its test data can make a capable model appear worse at predicting it and a lab could also put more of its next-token training into the reinforcement learning stage, after the measurement had been taken. Even labs that scrupulously observed a pretraining limit would have reason to spend more on reinforcement learning, where an error in what earns a reward can teach a model to keep making the same mistake.</p>
+<p>Anthropic’s automated audits of four Claude models that had undergone similar post-training found fewer signs of misalignment in larger models, though differences in their training make it hard to tell what caused the result and the largest model was also best at recognizing when it was being evaluated. A counterargument comes from <a href="https://openai.com/safety-alignment/cot-monitorability-model-lifecycle/">experiments at OpenAI</a>, where models with lower pretraining loss could do more reasoning without writing down intermediate steps, leaving a human monitor less to inspect. Kaplan proposes testing whether a model can actually evade its monitor alongside measuring its capabilities after training, though a benchmark average has weaknesses of its own, especially once most models can solve the hardest problems.</p>
+<p>Kaplan wants independent evaluators to run those tests on the internal models researchers use to build their successors. An evaluator could briefly fine-tune a model to check whether its reported loss understates its ability, run capability tests at settings of its own choosing and examine how much AI has accelerated the lab’s research and which decisions humans still make. Anthropic <a href="https://www.anthropic.com/news/an-update-on-independent-evaluators">said in October</a> that it had begun giving METR access comparable to an employee’s, and Kaplan sees a use for Dario Amodei’s proposed <a href="https://darioamodei.com/post/we-must-pace-the-frontier-part-2">waiting period</a> before labs use a newly trained frontier model for capabilities research, giving evaluators those days to study the model before it starts helping build the next one. In <a href="#story-public-deployment-before-internal-ai-research-could-undermin">his reply to Dwarkesh Patel</a>, Anton Leicht asks how much of that internal research an outside investigator could afford to reproduce at public prices.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://www.anthropic.com/research/measuring-capabilities-pacing-frontier">Measuring model capabilities for pacing the frontier, Jared Kaplan</a> <span class="how">— Full essay, all four figures and captions, numerical comparisons, limitations and proposals.</span></li>
+<li><a href="https://x.com/AnthropicAI/status/2128932614069444731">Anthropic announces its pretraining loss disclosure</a> <span class="how">— Verified the accompanying X post from the archived source.</span></li>
+<li><a href="https://openai.com/index/perplexity-and-intelligence/">Perplexity and Intelligence, Jakub Pachocki</a> <span class="how">— Original November 22 proposal. Distinguishes shared limits using multiple measurements from a loss-only rule.</span></li>
+<li><a href="https://metr.org/blog/2026-11-24-interpreting-a-recent-acceleration-in-pretraining-loss/">Interpreting a recent acceleration in pretraining loss, METR</a> <span class="how">— Independent analysis of published data, including its December 4 update on Claude.</span></li>
+<li><a href="https://openai.com/safety-alignment/cot-monitorability-model-lifecycle/">What affects chain-of-thought monitorability across the model lifecycle?, OpenAI</a> <span class="how">— Measured ability to reason without written steps and control their content.</span></li>
+<li><a href="https://www.anthropic.com/news/an-update-on-independent-evaluators">An update on independent evaluators, Anthropic</a> <span class="how">— October disclosure of access granted to METR.</span></li>
+<li><a href="https://darioamodei.com/post/we-must-pace-the-frontier-part-2">We Must Pace the Frontier, Part 2, Dario Amodei</a> <span class="how">— Internal research deployment delay.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-11-22/#story-openai-discloses-pretraining-losses-and-proposes-shared-deve">November 22 coverage of OpenAI’s loss disclosure and pacing proposal</a> <span class="how">— Earlier account of Pachocki’s proposal, which prompted Anthropic to publish its measurements.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Story selection curated by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-anthropic-publishes-loss-curves-argues-frontier-pacing-needs">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-04/anthropic-publishes-loss-curves-argues-frontier-pacing-needs</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

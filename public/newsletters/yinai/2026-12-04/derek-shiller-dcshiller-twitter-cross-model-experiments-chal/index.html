@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>In Shiller’s experiments, models mistook clues in text for changes in their own activity — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-04">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-04">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 4 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">In Shiller’s experiments, models mistook clues in text for changes in their own activity</h1>
+<p class="dek">When Shiller altered Qwen’s internal activity on one sentence and put typos in another, the model picked the sentence with typos 94% of the time.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 4 December 2026</span> <span class="chip">642 words · ~3 min</span></div>
+<div class="article-body">
+<p>In a <a href="https://blog.eleosai.org/p/llm-introspection-where-are-we-now">December 1 essay</a> that he revisited <a href="https://x.com/dcshiller/status/2128844930608968070">on X on December 4</a>, Derek Shiller of Eleos AI reports that adding a word to a question led some language models to report detecting a change in their internal activity at least as readily as altering that activity directly. In the <a href="https://github.com/Eleos-AI-Research/llm_introspection_where_are_we_now/tree/902ab95/experiments/09_text_tags">published trials</a>, he split the word “what” by inserting “whale” into the middle, leaving the clue visible in the question itself; Gemini 2.5 Flash reported a detection on all 20 trials with the inserted word and none without it, while GPT-4o-mini reported none in either condition.</p>
+<p>Shiller pushed the comparison further in a test devised by Victor Godet in <a href="https://www.lesswrong.com/posts/3HXAQEK86Bsbvh4ne/introspection-via-localization">“Introspection via localization” on LessWrong</a>, where Godet asked models to pick which of five sentences they had been processing when he altered their internal activity. Because he supplied the beginning of the answer, including the assertion that the model had detected something, the model needed only to complete the sentence number, and even small models could pick the correct location above chance. In Shiller’s version, where one sentence might be in capitals or have a line break between every word, Qwen 2.5 14B Instruct often chose the oddly written sentence when there had been no internal intervention anywhere. When Shiller changed its internal activity on one sentence and put typos in another, the model <a href="https://github.com/Eleos-AI-Research/llm_introspection_where_are_we_now/tree/902ab95/experiments/08_localization">chose the sentence with typos</a> 94% of the time, whereas a French translation proved a weaker decoy, with the model more often choosing the sentence where the internal change occurred. Warning it about decoys generally did little to help.</p>
+<p>In <a href="https://transformer-circuits.pub/2025/introspection/">“Emergent Introspective Awareness in Large Language Models,”</a> Anthropic’s Jack Lindsey added patterns of activity associated with particular concepts to Claude and asked whether it noticed anything, so the researcher could know something about its activity independently of what it said. Under the most effective conditions, Opus 4.1 correctly reported the injected concept about a fifth of the time, and Shiller found that several open models likewise reported more detections after an intervention, though they often misidentified the concept. As we <a href="https://mintresearch.org/newsletters/yinai/2026-12-01/#story-adaptive-subspace-anchoring-reduces-proposed-consciousness-i">reported on December 1</a>, the intervention could also change how a model answered an unrelated question. Shiller’s decoys expose a further difficulty even when the intervention ends before the model starts answering: a model can remember which part of a passage looked strange without knowing how it came to look that way.</p>
+<p>Shiller also examined why some models almost never claimed to notice an injection on trials where nothing had happened, finding across six stages in the training of OLMo 3.1 32B that its willingness to report a detection on those trials rose and fell with its willingness to say it had an inner voice or felt calm. When he joined the early layers of an instruction-tuned model to the later layers of its pretrained counterpart and injected the concept at the join, the resulting hybrids across three model families retained much of the change in detection rates associated with instruction tuning. Training could therefore change how readily a model reported an injection even when the layers that processed the altered signal still had their original weights.</p>
+<p>In their COLM paper <a href="https://arxiv.org/abs/2605.26242">“Can LLMs Introspect? A Reality Check,”</a> Shashwat Singh, Tal Linzen and Shauli Ravfogel independently studied whether models could distinguish changes to their inputs from changes to their hidden states and found that they struggled to tell the two apart. Shiller leaves open whether Claude can make that distinction. To test it, researchers with access to Claude’s activations could put an internal change and a visible irregularity in different places, as he did with Qwen, then ask Claude to identify where the internal change occurred and what concept was introduced; consistently identifying both the location and the concept in those trials would give researchers evidence that Claude could distinguish the two sources of a signal.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://x.com/dcshiller/status/2128844930608968070">Derek Shiller’s December 4 discussion</a> <span class="how">— Selected discussion of the earlier experiments.</span></li>
+<li><a href="https://blog.eleosai.org/p/llm-introspection-where-are-we-now">LLM Introspection: Where are we now?</a> <span class="how">— December 1 Eleos essay, including the visible-word example, decoys, training checkpoints, grafted models, and appendices.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-12-01/#story-adaptive-subspace-anchoring-reduces-proposed-consciousness-i">Yesterday in AI, December 1</a> <span class="how">— Verified the live published digest and its expanded Sentience Engineering piece.</span></li>
+<li><a href="https://www.lesswrong.com/posts/3HXAQEK86Bsbvh4ne/introspection-via-localization">Introspection via localization</a> <span class="how">— Victor Godet’s original location test and response format.</span></li>
+<li><a href="https://transformer-circuits.pub/2025/introspection/">Emergent Introspective Awareness in Large Language Models</a> <span class="how">— Jack Lindsey’s original Claude tests, results and stated scope.</span></li>
+<li><a href="https://arxiv.org/abs/2605.26242">Can LLMs Introspect? A Reality Check</a> <span class="how">— Independent evidence about input manipulations and internal perturbations.</span></li>
+<li><a href="https://zjmiller.github.io/detection/">Evidence that LLMs aren’t aware of their thoughts, Part 1: Detection</a> <span class="how">— Zak Miller and Heather Demarest’s experiments separating steering the answer from detection.</span></li>
+<li><a href="https://github.com/Eleos-AI-Research/llm_introspection_where_are_we_now">Eleos AI experimental repository</a> <span class="how">— Public companion to the Eleos experiments.</span></li>
+<li><a href="https://github.com/Eleos-AI-Research/llm_introspection_where_are_we_now/tree/902ab95/experiments/09_text_tags">Written tags experiment</a> <span class="how">— Actual split word, control conditions, model-specific counts.</span></li>
+<li><a href="https://github.com/Eleos-AI-Research/llm_introspection_where_are_we_now/tree/902ab95/experiments/08_localization">Localization experiment</a> <span class="how">— Typo and French conditions, competition between visible and hidden changes.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Story selection curated by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-derek-shiller-dcshiller-twitter-cross-model-experiments-chal">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-04/derek-shiller-dcshiller-twitter-cross-model-experiments-chal</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
