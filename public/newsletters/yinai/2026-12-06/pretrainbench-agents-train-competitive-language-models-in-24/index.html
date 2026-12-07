@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Coding agents trained language models that outscored Marin’s Delphi across benchmark tasks — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-06">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-06">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 6 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Coding agents trained language models that outscored Marin’s Delphi across benchmark tasks</h1>
+<p class="dek">Gemini 4 Neon’s models scored highest on average across 22 tasks, while GPT-6.2 Astra’s models did best at predicting unseen text.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 6 December 2026</span> <span class="chip">591 words · ~3 min</span></div>
+<div class="article-body">
+<p>Given 24 hours on 16 Nvidia H100 GPUs, coding agents trained language models from scratch that outperformed several recent models designed by humans. In <a href="https://pretrainbench.org/blog/can-agents-automate-pretraining/">“PreTrainBench: Can Agents Automate Pre-Training?”</a>, listed by MATS on December 5, <a href="https://www.matsprogram.org/research/pretrainbench">Aniketh Garikaparthi, Michael Ofengenden and colleagues</a> found that the models trained by the four leading agents beat Marin’s Delphi 3.4B and the Allen Institute for AI’s Olmicro 275M on average across 22 tasks, though the larger Olmicro 450M still scored higher than the leading agent’s average. While the authors saw agents combine known techniques effectively, they found no instance of one proposing a new training method.</p>
+<p>Each agent chose its training text, how to split it into tokens and what kind of model to build, with the same 24 hours covering both testing ideas and training the model it would submit. After early trials in which agents had waited uneven lengths of time for machines, the team reserved the GPUs from the outset. Agents had internet access and could download public training data, while after the deadline a separate machine with no internet connection scored each finished model.</p>
+<p>Gemini 4 Neon’s models led the <a href="https://pretrainbench.org/">leaderboard</a> with a three-run average of 35.6 out of 100 on tasks including math and code. Each task gave the model a few examples, and the researchers set the scale so guessing earned zero. GPT-6.2 Astra’s models averaged 34.7 and did best at predicting unseen text. The researchers measured how many bits each model needed to represent a byte of that text, so they could compare models even when their tokenizers divided the same passage differently.</p>
+<p>On its best attempt, Neon spent six hours experimenting before training <a href="https://pretrainbench.org/papers/1120-133756-ee57/">a model it called AtlasLM</a>. In small trials, its largest gain came from letting each block in the network learn how much weight to give the outputs of earlier blocks. For AtlasLM it used a mixture of experts, activating about a quarter of its 4.3 billion parameters for any given token. AtlasLM earned the highest individual task score, 36.6, with the least estimated computation in a final training run.</p>
+<p>Using results from nine Delphi models, the authors estimated that Marin’s recipe would need about 18 times as much computation as AtlasLM to reach the same task score, while the estimate against Olmicro was nine times. Both comparisons count only the arithmetic used to train the final model, leaving out preliminary experiments and the coding agent’s own computation. The human teams had trained their models separately under different conditions: Delphi activated every parameter for every token, and Marin’s Larry Dial had already <a href="https://marin.community/blog/2026/06/03/pretraining-speedup/">reported in June</a> that switching to a mixture of experts cut the theoretical computation Marin needed by a factor of 6.7.</p>
+<p>An October trial helped the researchers decide what should count as a trained model after GPT-6 Astra submitted a network alongside a 400-gigabyte search index of its training text and slightly improved its predictions on unseen text by consulting it. The researchers then explicitly barred lookup tables and retrieval shortcuts, requiring predictions to come from the model’s learned weights. Their automated judge flagged none of the 24 leaderboard runs.</p>
+<p>On December 6, coauthor Maksym Andriushchenko <a href="https://x.com/maksym_andr/status/2129619688342568961">highlighted a separate experiment</a> with GPT-6.2 Astra in which raising the coding agent’s reasoning effort led the models it trained to earn higher task scores at each successive setting, from 25.3 at low effort to an average of 34.7 at maximum. Each setting below maximum had one attempt, and on unseen text the model trained at high effort did worse than the one trained at medium.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://pretrainbench.org/blog/can-agents-automate-pretraining/">PreTrainBench project report</a> <span class="how">— Verified directly against the project blog, including the results, cost curves and reasoning-effort study. Appendix B distinguishes October’s preliminary GPT-6 Astra lookup-index submission from the 24 scored main runs and records the subsequent rule change.</span></li>
+<li><a href="https://www.matsprogram.org/research/pretrainbench">MATS Research publication listing</a> <span class="how">— Byline and December 5 listing.</span></li>
+<li><a href="https://pretrainbench.org/">PreTrainBench leaderboard</a> <span class="how">— Checked three-run means, individual task and bits-per-byte scores, and the human baselines.</span></li>
+<li><a href="https://pretrainbench.org/papers/1120-133756-ee57/">AtlasLM, Neon seed 1</a> <span class="how">— Agent-authored experimental account and project GPU-hour summary.</span></li>
+<li><a href="https://github.com/PreTrainBench/PreTrainBench">PreTrainBench repository</a> <span class="how">— Scoring, setup and data artifacts.</span></li>
+<li><a href="https://marin.community/blog/2026/06/03/pretraining-speedup/">Larry Dial, Improving our LLM Pretraining Efficiency</a> <span class="how">— Original dense versus sparse comparison.</span></li>
+<li><a href="https://x.com/maksym_andr/status/2129619688342568961">Maksym Andriushchenko on reasoning effort</a> <span class="how">— December 6 coauthor commentary, archived complete social text.</span></li>
+<li><a href="https://explainx.ai/blog/pretrainbench-gemini-4-neon-gpt-6-2-astra-agents-pretrain-16-h100-24-hours-december-2026">Yash Thakker, PreTrainBench: Gemini 4 Neon Edges GPT-6.2 Astra at Training a Model From Scratch</a> <span class="how">— Reporting background on sampling variability. The final article states the observed run counts from the primary source.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Stories chosen by Claude and reviewed by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-pretrainbench-agents-train-competitive-language-models-in-24">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-06/pretrainbench-agents-train-competitive-language-models-in-24</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
