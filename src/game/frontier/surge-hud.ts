@@ -14,19 +14,104 @@ export const phaseName = {
 export function notebookObjective(w: FrontierWorld) {
   const s = w.surge;
   if (s.awaitingDispatch) return { ...s.origin, label: s.origin.name };
+  const { pad, flight } = w.dash;
+  if (pad && !flight && !w.rope && s.notebook.verified && !s.notebook.written && !s.near) {
+    const { summit } = s.highGround;
+    const ax = summit.x - pad.x,
+      az = summit.z - pad.z;
+    const beyond = ((w.player.x - pad.x) * ax + (w.player.z - pad.z) * az) / Math.hypot(ax, az);
+    if (beyond < 1.7) return { ...pad, label: 'Spring pad', id: 'surge-pad' };
+  }
   const point = s.notebook.verified ? s.target : s.source;
   return { ...point, label: point.name };
 }
 
-export function plotSurge(c: CanvasRenderingContext2D, w: FrontierWorld, scale: number, mini: boolean) {
+/** One next move. Avoid pointing back at collected pages after a reload or retry. */
+export function fieldGuide(w: FrontierWorld, following: boolean, target: { id: string; label: string }) {
+  const s = w.surge,
+    dash = w.dash;
+  if (dash.onPad && !w.rope) return 'Jump now! Fly through the gold arch.';
+  if (dash.flight > 0) return 'Land and run to the owl’s desk.';
+  if (w.rope)
+    return w.rope.kind === 'swing' ? 'Reel in to climb. Release to swing free.' : 'Reel in to haul the load.';
+  if (!following) return 'Follow the diamond to ' + target.label + '.';
+  if (s.near === 'dispatch')
+    return s.state.outcome === 'filed' ? 'Take a fresh notebook.' : 'Pick up your notebook and try again.';
+  if (s.near === 'source') return 'Take a reading before the flood hits!';
+  if (s.near === 'desk') {
+    if (!s.notebook.verified) return 'Get a reading at the measuring stand.';
+    if (s.notebook.written) return 'File the signed paper!';
+    return s.notebook.writing > 0 ? 'Stay here while the owl writes.' : 'Give the owl your notebook.';
+  }
+  if (s.awaitingDispatch) {
+    return s.state.outcome === 'filed'
+      ? 'Filed! Pick up the next notebook.'
+      : 'Return to ' + s.origin.name + ' for a new notebook.';
+  }
+  if (!s.notebook.verified) {
+    const { knoll, saddle, summit } = s.highGround;
+    if (s.phase === 'crest' && Math.hypot(w.player.x - summit.x, w.player.z - summit.z) < 3.5) {
+      return 'Stay up here until the crest passes.';
+    }
+    if (
+      Math.hypot(w.player.x - knoll.x, w.player.z - knoll.z) < 3.5 &&
+      s.floodHeightAt(saddle.x, saddle.z) > saddle.y
+    ) {
+      return 'The pass is under! Hook the brass ring.';
+    }
+    return dash.pages.some((page) => !dash.saved.awards[page.id])
+      ? 'Follow the gold papers to the measuring stand.'
+      : 'Run to the measuring stand under the diamond.';
+  }
+  if (target.id === 'surge-pad') return 'Run onto the turquoise spring pad.';
+  if (s.notebook.written) return 'File the signed paper at the owl’s desk.';
+  if (s.risk > 0.52) return 'Get above the slop! Grab a brass ring.';
+  return 'Take your notebook to the owl uphill.';
+}
+
+export function plotSurge(
+  c: CanvasRenderingContext2D,
+  w: FrontierWorld,
+  scale: number,
+  mini: boolean,
+  mark: { x: number; z: number; label: string } = notebookObjective(w)
+) {
   const s = w.surge,
     p = w.player,
-    width = c.canvas.width,
-    height = c.canvas.height;
+    density = c.getTransform().a,
+    width = c.canvas.width / density,
+    height = c.canvas.height / density;
   const x = (v: number) => width / 2 + (v - p.x) * scale,
     z = (v: number) => height / 2 + (v - p.z) * scale;
   c.save();
   if (mini) drawRelief(c, w, scale, true);
+  const cx = width / 2,
+    cy = height / 2;
+  if (!mini) {
+    c.strokeStyle = '#ecfff52a';
+    c.lineWidth = 0.75;
+    c.beginPath();
+    for (let i = cx % 48; i < width; i += 48) {
+      c.moveTo(i, 0);
+      c.lineTo(i, height);
+    }
+    for (let j = cy % 48; j < height; j += 48) {
+      c.moveTo(0, j);
+      c.lineTo(width, j);
+    }
+    c.stroke();
+    for (const site of w.waypoints) {
+      c.save();
+      c.translate(x(site.x), z(site.z));
+      c.rotate(Math.PI / 4);
+      c.fillStyle = site.repaired ? '#a9ffcb' : '#145050';
+      c.strokeStyle = '#dcfff5';
+      c.lineWidth = 1.5;
+      c.fillRect(-3.5, -3.5, 7, 7);
+      c.strokeRect(-3.5, -3.5, 7, 7);
+      c.restore();
+    }
+  }
   const { knoll, saddle, summit } = s.highGround;
   // The broken survey line is the same transect shown in the field map's profile.
   c.setLineDash([2, 3]);
@@ -53,7 +138,6 @@ export function plotSurge(c: CanvasRenderingContext2D, w: FrontierWorld, scale: 
     c.fill();
     c.stroke();
   }
-  const goal = notebookObjective(w);
   if (s.phase !== 'ebb') {
     // A measured notebook and a roof are distinguishable without color.
     const px = x(s.source.x),
@@ -81,33 +165,62 @@ export function plotSurge(c: CanvasRenderingContext2D, w: FrontierWorld, scale: 
   c.closePath();
   c.fill();
   c.stroke();
+  // Pin the tracked bearing to the rim if the destination lies outside the map.
+  const dx = x(mark.x) - cx,
+    dy = z(mark.z) - cy;
+  const fraction = mini
+    ? Math.min(1, (cx - 14) / Math.max(1, Math.hypot(dx, dy)))
+    : Math.min(1, (cx - 12) / Math.max(1, Math.abs(dx)), (cy - 12) / Math.max(1, Math.abs(dy)));
+  const px = cx + fraction * dx,
+    py = cy + fraction * dy;
+  c.strokeStyle = '#ffda8a';
+  c.lineWidth = 1.7;
+  c.beginPath();
+  c.moveTo(cx, cy);
+  c.lineTo(px, py);
+  c.setLineDash([3, 3]);
+  c.stroke();
+  c.setLineDash([]);
+  c.save();
+  c.translate(px, py);
+  c.rotate(Math.PI / 4);
+  c.strokeStyle = '#533c25';
+  c.fillStyle = '#ffcd84';
+  const radius = mini ? 4.3 : 6;
+  c.fillRect(-radius, -radius, radius * 2, radius * 2);
+  c.strokeRect(-radius, -radius, radius * 2, radius * 2);
+  c.restore();
   if (!mini) {
-    c.font = 'bold 12px sans-serif';
-    c.lineWidth = 2.75;
-    c.strokeStyle = '#eae4c8';
-    c.strokeText(goal.label, x(goal.x) + 8, z(goal.z) - 10);
-    c.fillStyle = '#293e38';
-    c.fillText(goal.label, x(goal.x) + 8, z(goal.z) - 10);
-  }
-  if (mini) {
-    c.save();
-    c.translate(width / 2, height / 2);
+    c.font = 'bold 13px system-ui';
+    c.lineWidth = 3.5;
+    c.lineJoin = 'round';
+    c.textBaseline = 'middle';
+    const caption = Math.min(width - c.measureText(mark.label).width - 10, Math.max(10, px + 10));
+    const baseline = py > 35 ? py - 15 : py + 15;
+    c.strokeStyle = '#0c272bd4';
+    c.strokeText(mark.label, caption, baseline);
+    c.fillStyle = '#fff2d3';
+    c.fillText(mark.label, caption, baseline);
+    c.fillStyle = '#e0fff4';
+    c.fillText('N ↑', 12, 15);
+    c.beginPath();
+    c.arc(cx, cy, 6, 0, TAU);
+    c.fill();
+    c.stroke();
+  } else {
+    c.translate(cx, cy);
     c.rotate(-w.player.heading);
     c.beginPath();
-    c.moveTo(0, 5.7);
-    c.lineTo(-4, -3.5);
-    c.lineTo(0, -1.8);
-    c.lineTo(4, -3.5);
+    c.moveTo(0, 8);
+    c.lineTo(-5, -5);
+    c.lineTo(0, -3);
+    c.lineTo(5, -5);
     c.closePath();
-    c.fillStyle = '#fff5db';
+    c.fillStyle = '#fff';
     c.fill();
-    c.strokeStyle = '#231d1b';
-    c.lineWidth = 1.1;
+    c.strokeStyle = '#04252b';
+    c.lineWidth = 1.5;
     c.stroke();
-    c.restore();
-    c.fillStyle = '#fff0ce';
-    c.font = 'bold 11px monospace';
-    c.fillText('N', width / 2 - 3, 12);
   }
   c.restore();
 }

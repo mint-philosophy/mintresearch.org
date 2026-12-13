@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Clay } from './models';
+import { Clay, drawPlaque, enamel as ceramic, lamps } from './models';
 import { joint, makeDetectorFox } from './review-fox';
 import type { FrontierWorld } from './world';
 import { WATER_LEVEL } from './terrain';
@@ -23,14 +23,16 @@ function paintedPanel(
 ) {
   if (typeof document === 'undefined') return;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 192;
+  c.width = 1024;
+  c.height = 384;
   const pen = c.getContext('2d');
   if (!pen) return;
+  pen.scale(2, 2);
   draw(pen);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
-  const paint = new THREE.MeshBasicMaterial({ map });
+  map.anisotropy = 4;
+  const paint = new THREE.MeshBasicMaterial({ map, toneMapped: false });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), paint);
   mesh.position.set(...at);
   parent.add(mesh);
@@ -48,25 +50,7 @@ function enamel(
   title: string,
   base: string
 ) {
-  paintedPanel(parent, at, width, height, (ctx) => {
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 512, 192);
-    ctx.strokeStyle = '#dac48d';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(7, 7, 498, 178);
-    ctx.fillStyle = '#fdf0c8';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillText(caption, 256, 57, 472);
-    ctx.font = 'bold 57px Georgia, serif';
-    ctx.fillText(title, 256, 131, 470);
-    for (const x of [19, 493])
-      for (const y of [20, 172]) {
-        ctx.beginPath();
-        ctx.arc(x, y, 3.5, 0, tau);
-        ctx.fill();
-      }
-  });
+  paintedPanel(parent, at, width, height, (ctx) => drawPlaque(ctx, 192, title, caption, base));
 }
 
 function notebookPages(
@@ -118,27 +102,36 @@ function notebookPages(
 function fieldInstrument() {
   const root = new THREE.Group();
   root.name = 'Field observation';
-  const body = new Clay();
+  const body = new Clay(ceramic),
+    lampshade = new Clay(lamps);
   const corners: [number, number][] = [
     [-0.65, -0.37],
     [0.66, -0.36],
     [0.04, 0.48],
   ];
   for (const [x, z] of corners) {
-    body.beam([x, -0.38, z], [x * 0.3, 1.09, z * 0.34], 0.061, timber, 0.055);
-    body.drum([x, 0.03, z], 0.087, 0.102, 0.12, blue);
+    body.beam([x, -0.38, z], [x * 0.3, 1.09, z * 0.34], 0.061, blue, 0.055);
+    body.beam([x * 0.821, -0.009, z * 0.833], [x * 0.461, 0.746, z * 0.496], 0.081, cream, 0.068);
+    body.drum([x * 0.82, 0.037, z * 0.83], 0.106, 0.135, 0.168, blue);
     body.beam([x * 0.83, 0.27, z * 0.8], [0, 0.55, -0.05], 0.032, brass);
   }
   body.drum([0, 1.01, -0.09], 0.311, 0.27, 0.13, blue);
-  body.box([0, 1.16, -0.11], [0.59, 0.2, 0.36], mint);
+  body.rounded([0.026, 1.142, -0.121], [0.727, 0.246, 0.399], 0.064, blue);
+  body.rounded([0.026, 1.246, -0.121], [0.762, 0.062, 0.411], 0.031, cream);
   body.box([0.11, 1.29, -0.14], [0.28, 0.07, 0.31], brass);
   body.drum([-0.18, 1.36, -0.1], 0.125, 0.105, 0.3, cream);
   body.drum([-0.18, 1.53, -0.1], 0.151, 0.143, 0.063, blue);
-  body.box([0, 0.72, 0.43], [0.98, 0.08, 0.58], oak);
+  body.rounded([0, 0.688, 0.43], [1.078, 0.14, 0.64], 0.069, cream);
+  body.rounded([0, 0.661, 0.677], [0.817, 0.292, 0.162], 0.054, blue);
   body.beam([-0.47, 0.71, 0.53], [0, 0.36, 0.05], 0.039, blue);
   body.beam([0.47, 0.71, 0.53], [0, 0.36, 0.05], 0.039, blue);
   body.beam([-0.64, -0.18, -0.52], [-0.64, 1.89, -0.52], 0.052, blue);
-  body.box([-0.64, 0.95, -0.449], [0.19, 1.73, 0.052], cream);
+  body.rounded([-0.64, 0.95, -0.449], [0.19, 1.73, 0.052], 0.024, cream);
+  body.drum([-0.64, 1.865, -0.52], 0.126, 0.112, 0.127, blue);
+  body.drum([-0.64, 2.175, -0.52], 0.068, 0.125, 0.083, brass);
+  lampshade.drum([-0.64, 2.032, -0.52], 0.092, 0.094, 0.21, honey);
+  for (const s of [-1, 1]) lampshade.box([s * 0.471, 0.674, 0.742], [0.064, 0.041, 0.038], 0x68ffe3);
+  lampshade.finish(root);
   for (let i = 0; i < 14; i++) {
     body.box(
       [-0.69 + (i % 3 === 0 ? 0.035 : 0.015), 0.16 + i * 0.118, -0.416],
@@ -151,9 +144,9 @@ function fieldInstrument() {
   body.finish(root);
   // The film's cheerful round research assistant tends the trial while the author does the writing.
   const helper = joint(root, 'survey helper', 0.7, 1.12, -0.29);
-  const robot = new Clay();
+  const robot = new Clay(ceramic);
   robot.egg([0, 0, 0], [0.148, 0.151, 0.127], cream);
-  robot.box([0, 0.012, 0.11], [0.202, 0.086, 0.04], blue, [0.02, 0, 0]);
+  robot.rounded([0, 0.012, 0.11], [0.215, 0.103, 0.04], 0.019, blue, [0.02, 0, 0]);
   for (const side of [-1, 1]) {
     robot.beam([side * 0.054 - 0.019, 0.012, 0.133], [side * 0.054, 0.03, 0.135], 0.005, 0x82e2cb);
     robot.beam([side * 0.054, 0.03, 0.135], [side * 0.054 + 0.018, 0.012, 0.133], 0.005, 0x82e2cb);
@@ -173,7 +166,7 @@ function fieldInstrument() {
   brassHand.beam([0, 0, 0], [0.26, 0.066, 0.13], 0.013, brass, 0.009);
   brassHand.egg([0.26, 0.066, 0.13], [0.021, 0.021, 0.021], ink);
   brassHand.finish(needle);
-  enamel(root, [0, 0.662, 0.73], 0.73, 0.23, 'SURVEY INSTRUMENT', 'Field notebook', '#305d55');
+  enamel(root, [0, 0.662, 0.765], 0.755, 0.248, 'SURVEY INSTRUMENT', 'Field notebook', '#173d44');
   const dial = paintedPanel(root, [0.032, 1.155, 0.087], 0.57, 0.164, () => {});
   function recordReadings(probe: Probe, reading: number, control: number) {
     const captions =
@@ -201,140 +194,115 @@ function fieldInstrument() {
   return { root, book, needle, recordReadings, helper };
 }
 
+// Professor Quill. Anchor the pen at the actual page, so the writing
+// animation, quill tip and inked lines agree even at the closest zoom.
 function makeScientist(parent: THREE.Group) {
-  const author = joint(parent, 'The author', 0.02, 0, -1.78);
-  const coat = new Clay();
-  const skin = 0xe9a479,
-    hair = 0xb85127,
-    highlight = 0xe5813c,
-    jacket = 0xf7eee0;
+  const author = joint(parent, 'Professor Quill', 0.02, 0, -1.78);
+  const coat = new Clay(),
+    chestnut = 0x9c4527,
+    cinnamon = 0xd56a32,
+    feather = 0xffca83;
+  coat.drum([0, 0.79, 0], 0.17, 0.24, 0.53, blue);
+  coat.drum([0, 1.054, 0], 0.32, 0.32, 0.12, oak);
+  coat.egg([0, 1.413, 0], [0.364, 0.415, 0.322], chestnut);
+  coat.egg([0, 1.392, 0.092], [0.301, 0.336, 0.27], feather);
   for (const side of [-1, 1]) {
-    coat.beam([side * 0.13, 1.09, 0], [side * 0.18, 0.6, 0.06], 0.088, blue, 0.076);
-    coat.egg([side * 0.18, 0.57, 0.1], [0.101, 0.062, 0.135], ink);
+    for (let i = -1; i <= 1; i++) {
+      coat.egg([0.149 * side + 0.049 * i, 1.146, 0.216], [0.039, 0.053, 0.091], honey);
+    }
+    coat.egg([0.075 * side, 1.578, 0.342], [0.087, 0.063, 0.049], mint, [0, 0, 0.36 * side]);
+    for (let i = 0; i < 2; i++)
+      coat.egg([side * (0.1 - 0.036 * i), 1.47 - i * 0.069, 0.344], [0.026, 0.034, 0.015], cinnamon);
   }
-  coat.hull(
-    [
-      [0.97, 0.268, 0.163],
-      [1.08, 0.26, 0.181],
-      [1.46, 0.224, 0.159],
-      [1.62, 0.276, 0.163],
-      [1.68, 0.157, 0.108],
-      [1.69, 0.092, 0.093],
-    ],
-    jacket,
-    16
-  );
-  coat.surface([-0.141, 1.67, 0.139, 0.141, 1.67, 0.139, 0, 1.46, 0.18], [0, 2, 1], mint);
-  for (const s of [-1, 1]) {
-    coat.beam([s * 0.144, 1.64, 0.15], [s * 0.068, 1.472, 0.178], 0.024, 0xe1d2b4, 0.017);
-  }
-  for (let i = 0; i < 3; i++) coat.egg([0.028, 1.39 - i * 0.098, 0.16], [0.016, 0.016, 0.011], brass);
-  coat.box([-0.14, 1.45, 0.144], [0.096, 0.049, 0.014], honey, [0, -0.22, 0.05]);
-  coat.beam([0.145, 1.439, 0.141], [0.156, 1.53, 0.14], 0.009, 0xae3b3f);
-  coat.beam([0.164, 1.439, 0.136], [0.168, 1.52, 0.136], 0.007, blue);
-  coat.beam([0, 1.635, 0], [0, 1.762, 0.024], 0.098, skin);
+  coat.egg([0, 1.577, 0.36], [0.044, 0.05, 0.034], 0x164347);
+  coat.egg([-0.317, 1.49, 0.143], [0.106, 0.219, 0.13], cinnamon, [-0.72, 0, 0.2]);
+  for (let i = 0; i < 3; i++) coat.egg([-0.323 + 0.042 * i, 1.414, 0.25], [0.053, 0.088, 0.088], chestnut);
   coat.finish(author);
-  const head = joint(author, 'author head', 0, 1.938, 0.036);
-  const face = new Clay();
-  face.egg([0, -0.004, 0], [0.219, 0.244, 0.191], skin);
+
+  const head = joint(author, 'owl head', 0, 1.96, 0.012);
+  const eyes = joint(head, 'blink', 0, 0.0, 0.325);
+  const face = new Clay(),
+    gaze = new Clay();
+  face.egg([0, 0, 0], [0.445, 0.37, 0.358], cinnamon);
   for (const s of [-1, 1]) {
-    face.egg([s * 0.206, -0.006, -0.006], [0.039, 0.061, 0.037], skin);
-    face.egg([s * 0.078, 0.005, 0.155], [0.033, 0.037, 0.025], cream);
-    face.egg([s * 0.08, 0.003, 0.174], [0.018, 0.024, 0.011], 0x285e52);
-    face.egg([s * 0.08 - 0.006, 0.011, 0.184], [0.006, 0.006, 0.003], cream);
-    face.beam([s * 0.046, 0.058, 0.169], [s * 0.115, 0.066, 0.121], 0.012, 0x633924);
+    face.tube(
+      [
+        [0.23 * s, 0.18, -0.09],
+        [0.346 * s, 0.3, -0.08],
+        [0.429 * s, 0.401, -0.135],
+      ],
+      [0.147, 0.079, 0.003],
+      chestnut
+    );
+    face.egg([0.174 * s, 0, 0.192], [0.243, 0.274, 0.157], cream, [0, 0, -s * 0.32]);
+    face.egg([0.29 * s, -0.094, 0.325], [0.061, 0.024, 0.013], 0xfb9669);
+    face.egg([0.152 * s, 0.204, 0.291], [0.091, 0.024, 0.028], chestnut, [0, 0, s * 0.13]);
+    // Big copper spectacles with an independent blinking pupil and glints.
+    face.rim([0.175 * s, 0.019, 0.366], 0.157, 0.018, ink);
+    face.rim([0.175 * s, 0.019, 0.379], 0.155, 0.011, brass);
+    face.beam([0.331 * s, 0.021, 0.356], [0.422 * s, 0.056, 0.028], 0.014, brass);
+    gaze.egg([0.17 * s, 0.013, 0.025], [0.082, 0.102, 0.043], 0x183345);
+    gaze.egg([0.17 * s - 0.024, 0.049, 0.068], [0.025, 0.028, 0.009], 0xfaffed);
+    gaze.egg([0.17 * s + 0.021, -0.01, 0.068], [0.01, 0.011, 0.005], 0x7ce4d4);
   }
-  face.egg([0, -0.041, 0.187], [0.032, 0.044, 0.034], skin);
-  face.tube(
-    [
-      [-0.055, -0.081, 0.169],
-      [0, -0.099, 0.176],
-      [0.052, -0.078, 0.169],
-    ],
-    [0.005, 0.008, 0.005],
-    0x743e32,
-    6
-  );
-  face.egg([0, 0.11, -0.035], [0.236, 0.177, 0.2], hair);
-  for (let i = 0; i < 11; i++) {
-    const a = (i * tau) / 11,
-      x = Math.sin(a),
-      z = Math.cos(a);
-    face.beam(
-      [x * 0.154, 0.146, z * 0.121 - 0.016],
-      [x * 0.254, 0.091 + 0.077 * Math.sin(a * 3.0), z * 0.178 - 0.021],
-      0.087,
-      i % 3 === 0 ? highlight : hair,
-      0.004,
-      7
+  face.beam([-0.039, 0.026, 0.36], [0.039, 0.026, 0.36], 0.016, brass);
+  face.beam([0, -0.049, 0.351], [0, -0.142, 0.423], 0.071, 0xffaa26, 0.005);
+  face.egg([0, 0.318, 0.013], [0.23, 0.086, 0.194], blue);
+  face.drum([0, 0.342, 0.03], 0.16, 0.183, 0.047, brass);
+  face.box([0, 0.382, 0.012], [0.43, 0.044, 0.425], blue, [0, 0.63, -0.064]);
+  face.beam([0, 0.413, 0.025], [0.219, 0.435, 0.129], 0.014, honey);
+  face.beam([0.219, 0.435, 0.129], [0.253, 0.281, 0.157], 0.014, honey, 0.033);
+  face.finish(head);
+  gaze.finish(eyes);
+
+  const hand = joint(author, 'writing wing', 0.209, 1.64, 0.041);
+  const writing = new Clay();
+  writing.egg([0.116, -0.086, 0.124], [0.127, 0.118, 0.223], cinnamon, [0.44, 0.18, 0.0]);
+  for (let i = 0; i < 3; i++) {
+    writing.egg(
+      [0.061 + i * 0.047, -0.155, 0.28 - i * 0.026],
+      [0.06, 0.07, 0.149],
+      chestnut,
+      [0.45, -0.47, 0.0]
     );
   }
-  face.tube(
-    [
-      [-0.024, 0.233, -0.037],
-      [-0.013, 0.309, -0.014],
-      [0.078, 0.326, 0.008],
-      [0.104, 0.292, 0.028],
-    ],
-    [0.028, 0.026, 0.015, 0.002],
-    highlight,
-    7
-  );
-  face.finish(head);
-  const holding = new Clay();
-  holding.tube(
-    [
-      [-0.219, 1.581, 0.033],
-      [-0.3, 1.455, 0.154],
-      [-0.234, 1.422, 0.348],
-    ],
-    [0.078, 0.072, 0.052],
-    jacket,
-    10
-  );
-  holding.egg([-0.224, 1.417, 0.379], [0.061, 0.039, 0.081], skin);
-  holding.finish(author);
-  const hand = joint(author, 'writing arm', 0.209, 1.64, 0.041);
-  const writing = new Clay();
-  writing.tube(
-    [
-      [0, 0, 0],
-      [0.101, -0.134, 0.116],
-      [0.027, -0.178, 0.277],
-      [-0.026, -0.198, 0.338],
-    ],
-    [0.075, 0.069, 0.057, 0.046],
-    jacket,
-    10
-  );
-  writing.egg([-0.054, -0.209, 0.371], [0.058, 0.045, 0.051], skin, [0.15, -0.2, 0]);
-  writing.beam([-0.119, -0.247, 0.455], [-0.011, -0.101, 0.319], 0.014, honey, 0.015, 6);
-  writing.beam([-0.119, -0.247, 0.455], [-0.129, -0.26, 0.469], 0.012, 0x674738, 0.002, 6);
+  writing.beam([-0.125, -0.238, 0.457], [0.166, 0.114, 0.316], 0.014, honey, 0.021, 8);
+  writing.egg([0.136, 0.08, 0.33], [0.047, 0.138, 0.028], 0x15af95, [0, 0, -0.73]);
+  writing.beam([-0.134, -0.251, 0.469], [-0.097, -0.203, 0.449], 0.003, ink, 0.016);
   writing.finish(hand);
-  return { head, hand };
+  return { head, hand, eyes };
 }
 
 function makeDesk() {
   const root = new THREE.Group();
   root.name = 'Review desk';
-  const table = new Clay();
+  const table = new Clay(ceramic),
+    lights = new Clay(lamps);
   // Deep feet allow the narrow boardwalk to settle on the generated banks.
   for (const x of [-1.41, 1.47])
     for (const z of [-2.46, -0.57]) {
-      table.beam([x, -1.02, z], [x, 0.51, z], 0.1, timber);
-      table.drum([x, 0.36, z], 0.123, 0.118, 0.155, brass);
+      table.beam([x, -1.02, z], [x, 0.51, z], 0.1, blue);
+      table.drum([x, 0.29, z], 0.169, 0.127, 0.166, brass);
     }
+  table.rounded([0, 0.387, -1.483], [3.307, 0.185, 2.517], 0.083, cream);
   for (let i = 0; i < 10; i++) {
     table.box([0, 0.467, -2.58 + i * 0.242], [3.19, 0.108, 0.224], i % 3 === 1 ? 0xac7954 : oak);
   }
   for (let i = 0; i < 3; i++) {
-    table.box([0, 0.363 - i * 0.133, -0.27 + i * 0.16], [1.11, 0.14, 0.215], oak);
+    table.rounded([0, 0.363 - i * 0.133, -0.198 + i * 0.16], [1.11, 0.14, 0.241], 0.038, blue);
+    table.box([0, 0.367 - i * 0.133, -0.075 + i * 0.16], [0.93, 0.032, 0.019], honey);
   }
   table.beam([-1.36, 0.42, -0.6], [-1.36, 1.28, -0.6], 0.042, blue);
   table.beam([-1.36, 0.42, -2.42], [-1.36, 1.28, -2.42], 0.042, blue);
   table.beam([-1.36, 1.17, -2.42], [-1.36, 1.17, -0.6], 0.038, brass);
-  table.box([0.025, 1.278, -1.21], [1.54, 0.113, 0.685], blue);
-  table.box([0.025, 1.341, -1.21], [1.57, 0.036, 0.704], oak);
+  table.rounded([0.025, 1.278, -1.21], [1.54, 0.113, 0.685], 0.05, blue);
+  table.rounded([0.025, 1.341, -1.21], [1.57, 0.036, 0.704], 0.018, cream);
+  table.rounded([0.018, 1.062, -0.976], [1.269, 0.357, 0.099], 0.049, blue);
+  // Readout across the front apron, clear of the writer and the two sorting trays.
+  for (let i = 0; i < 19; i++) {
+    const h = 0.047 + 0.161 * Math.abs(Math.sin(i * 0.61) * Math.sin(i * 1.53));
+    lights.box([-0.486 + i * 0.056, 1.065, -0.921], [0.029, h, 0.023], i > 14 ? honey : 0x78ffe1);
+  }
   for (const x of [-0.622, 0.652])
     for (const z of [-1.483, -0.963]) table.beam([x, 0.51, z], [x, 1.26, z], 0.057, timber, 0.046);
   for (let i = 0; i < 3; i++)
@@ -360,27 +328,26 @@ function makeDesk() {
     words.finish(stroke);
     pennedLines.push(stroke);
   }
-  // The rear uprights hold a narrow scalloped awning, leaving the writer and paper visible.
+  // A narrow solar awning leaves the writer and loose papers visible from the path.
   for (const x of [-1.1, 1.12]) {
     table.beam([x, 0.48, -2.36], [x, 3.0, -2.36], 0.065, blue);
     table.beam([x, 2.22, -2.36], [x, 2.88, -1.61], 0.044, brass);
   }
-  table.beam([-1.23, 2.91, -1.59], [1.23, 2.91, -1.59], 0.056, brass);
+  table.rounded([0, 2.895, -2.115], [2.628, 0.163, 1.152], 0.078, blue, [0.111, 0, 0]);
+  table.rounded([0, 2.993, -2.115], [2.752, 0.187, 1.235], 0.091, cream, [0.111, 0, 0]);
+  lights.box([0, 2.836, -1.546], [2.458, 0.049, 0.066], 0x78ffe1);
   for (let i = 0; i < 9; i++) {
-    const stripX = -1.105 + i * 0.278;
-    const cloth = i % 2 ? 0x578e80 : 0xe7d7a8;
-    table.box([stripX, 2.971, -2.11], [0.281, 0.061, 1.05], cloth, [0.132, 0, 0]);
-    table.box([stripX, 2.834, -1.59], [0.282, 0.114, 0.045], cloth);
-    table.egg([stripX, 2.784, -1.59], [0.14, 0.082, 0.025], cloth);
+    const stripX = -1.08 + i * 0.27;
+    table.box([stripX, 3.097, -2.101], [0.239, 0.032, 0.935], blue, [0.111, 0, 0]);
   }
-  table.beam([-1.13, 2.68, -1.61], [-1.13, 2.418, -1.61], 0.012, brass);
-  table.beam([-0.1, 2.68, -1.61], [-0.1, 2.418, -1.61], 0.012, brass);
-  table.box([-0.615, 2.321, -1.61], [1.19, 0.32, 0.065], blue);
-  enamel(root, [-0.615, 2.321, -1.569], 1.17, 0.303, 'HIGH WATER STATION', 'Author’s desk', '#204c50');
+  for (const x of [-1.178, -0.172]) table.beam([x, 2.885, -1.61], [x, 2.579, -1.61], 0.018, brass);
+  table.rounded([-0.675, 2.464, -1.61], [1.245, 0.397, 0.107], 0.051, blue);
+  enamel(root, [-0.675, 2.464, -1.55], 1.196, 0.337, 'HIGH WATER STATION', 'Author’s desk', '#173c47');
   // The high brass fog lamp and long pennant can be spotted above the reedbeds.
   table.beam([1.46, 0.47, -2.37], [1.46, 3.78, -2.37], 0.074, blue, 0.052);
   table.drum([1.46, 3.46, -2.37], 0.205, 0.145, 0.105, brass);
-  table.egg([1.46, 3.59, -2.37], [0.132, 0.161, 0.132], honey);
+  lights.drum([1.46, 3.59, -2.37], 0.121, 0.121, 0.204, honey);
+  lights.finish(root);
   for (let i = 0; i < 4; i++) {
     const a = (i * tau) / 4;
     table.beam(
@@ -580,7 +547,14 @@ export function createReviewStation(scene: THREE.Scene) {
     desk.hand.rotation.x = writing ? -0.11 + 0.018 * Math.cos(time * 9) : -0.2;
     desk.hand.position.x = 0.209 + (writing ? 0.036 * Math.sin(time * 4.3) : 0);
     desk.head.rotation.x = writing ? 0.19 + 0.018 * Math.cos(time * 8) : 0.04 * Math.sin(time * 2.1);
-    desk.head.rotation.y = writing ? -0.06 : 0.14 * Math.sin(time * 1.4);
+    const greeting = Math.max(0, Math.cos(time * 3.4)) * Math.min(1, cheer);
+    desk.head.rotation.y = writing ? -0.06 : 0.24 * Math.sin(time * 1.4);
+    desk.head.rotation.z = 0.08 * Math.sin(time * 2.3) + greeting * 0.16;
+    desk.head.position.y = 1.96 + 0.014 * Math.sin(time * 3.6) + greeting * 0.115;
+    desk.eyes.scale.y = Math.max(
+      0.055,
+      Math.min(1, 11 * Math.abs(Math.sin(time * 1.27 + 0.4 * Math.sin(time * 0.8))))
+    );
     desk.pennedLines.forEach((line, i) => {
       const progress = atDispatch && surge.state.outcome === 'filed' ? 1 : notebook.writing;
       line.scale.x = Math.max(0.001, Math.min(1, 4 * progress - i));
@@ -599,7 +573,14 @@ export function createReviewStation(scene: THREE.Scene) {
       sheet.rotation.set(-0.19 + fork * 0.5, Math.sin(i + time * 2.4) * 0.07, -0.025 * i + 0.063 * fork);
     });
     const at = atDispatch ? surge.origin : notebook.verified ? target : source;
-    focus.set(at.x, at.z);
+    const pad = world.dash.pad;
+    const towardPad =
+      pad &&
+      !world.dash.flight &&
+      !world.dash.onPad &&
+      Math.hypot(player.x - target.x, player.z - target.z) >
+        Math.hypot(pad.x - target.x, pad.z - target.z) - 1.7;
+    focus.set(towardPad ? pad.x : at.x, towardPad ? pad.z : at.z);
     fox.root.userData.entityId = at.id;
     if (
       !placed ||

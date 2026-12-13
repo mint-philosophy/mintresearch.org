@@ -1,81 +1,143 @@
 import * as T from 'three';
-import { biome, CHUNK_SIZE, elevation, hash, ridgesNear, STARTER_SITES, WATER_LEVEL } from './terrain';
-import type { HighGround } from './terrain';
+import {
+  biome,
+  CHUNK_SIZE,
+  elevation,
+  ridgesNear,
+  STARTER_SITES,
+  TERRAIN_STEPS,
+  WATER_LEVEL,
+} from './terrain';
+import type { HighGround, Vec3 } from './terrain';
+import { populateBotany } from './botany';
+import type { Weather } from './weather';
 
-const meadow = new T.Color('#96ad71'),
-  moss = new T.Color('#5f936e'),
-  shore = new T.Color('#c7b48c');
-const stone = new T.Color('#927e70'),
-  dry = new T.Color('#c8ad73'),
-  track = new T.Color('#d6bc89');
-const colors = Object.fromEntries(
-  Object.entries({
-    station: '#9fab77',
-    delta: '#719e7b',
-    exchange: '#b29e73',
-    compute: '#8da191',
-    canopy: '#76a36f',
-    uplands: '#9da483',
-  }).map(([name, color]) => [name, new T.Color(color)])
-);
-const twig = new T.CylinderGeometry(0.3, 0.43, 1, 6),
-  rock = new T.IcosahedronGeometry(1, 0);
-const crown = new T.IcosahedronGeometry(1, 0),
-  upperCrown = new T.DodecahedronGeometry(1, 0);
-const blade = new T.ConeGeometry(1, 1, 4),
-  cup = new T.IcosahedronGeometry(1, 0);
-const flora = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
-const earth = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
-const sightline = { value: new T.Vector3() };
-flora.onBeforeCompile = (shader) => {
-  shader.uniforms.clearPlayer = sightline;
-  shader.vertexShader =
-    'varying vec3 frWorldPoint;\n' +
-    shader.vertexShader.replace(
-      '#include <project_vertex>',
-      '#include <project_vertex>\nfrWorldPoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;'
-    );
-  shader.fragmentShader =
-    'uniform vec3 clearPlayer; varying vec3 frWorldPoint;\n' +
-    shader.fragmentShader.replace(
-      '#include <clipping_planes_fragment>',
-      `
-    #include <clipping_planes_fragment>
-    vec3 v=clearPlayer-cameraPosition; float f=dot(frWorldPoint-cameraPosition,v)/dot(v,v);
-    float gap=length(frWorldPoint-(cameraPosition+v*f));
-    if(f>0. && f<.97){float visibility=smoothstep(mix(2.4,.74,f),mix(3.45,1.2,f),gap);
-      if(visibility<fract(dot(floor(gl_FragCoord.xy),vec2(.754877,.56984))))discard;}`
-    );
+const colors = {
+  station: new T.Color('#83ae50'),
+  delta: new T.Color('#46977a'),
+  exchange: new T.Color('#c29e56'),
+  compute: new T.Color('#73a689'),
+  canopy: new T.Color('#50924e'),
+  uplands: new T.Color('#98ad63'),
 };
-export function clearViewAt(x: number, y: number, z: number) {
-  sightline.value.set(x, y, z);
+
+function groundMaterial(weather: Weather, footprints: T.Vector4[]) {
+  const earth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
+  earth.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, weather);
+    shader.uniforms.footprints = { value: footprints };
+    shader.vertexShader =
+      'attribute vec2 track; varying vec2 trail; varying vec3 site;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        trail = track;
+        site = position;
+      `
+      );
+    // All sample coordinates are in world metres so the painted layers, wind
+    // shadows and rock strata join up when a neighbouring chunk arrives.
+    shader.fragmentShader =
+      `
+      varying vec3 site;
+      varying vec2 trail;
+      uniform sampler2D field;
+      uniform float epoch;
+      uniform vec4 footprints[12];
+    ` +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      vec2 q = site.xz;
+      vec4 heath = texture2D(field,q*.015);
+      vec4 soil = texture2D(field,q*.087);
+      vec4 grit = texture2D(field,q*.64);
+      vec4 pebble = texture2D(field,q*.29+soil.ga*.012);
+      float scree = smoothstep(.67,.78,pebble.a)*smoothstep(.34,.54,soil.g);
+      float strata = texture2D(field,vec2(q.x+q.y,site.y*5.+soil.g)*.06).g;
+      float tilt = trail.y + .21*(soil.a-.5) + .26*(heath.g-.5);
+      float stone = smoothstep(.35,.74,tilt);
+      float margin = trail.x + .29*(soil.a-.5) + .16*(grit.a-.5) + .5*(heath.g-.5);
+      float path = 1.-smoothstep(.52,1.09,margin);
+      float bank = 1.-smoothstep(-1.57,-.68,site.y+.27*(soil.g-.5));
+      vec3 pasture = mix(diffuseColor.rgb*.56, diffuseColor.rgb*vec3(1.54,1.22,.83),smoothstep(.22,.71,heath.g));
+      pasture *= .82 + soil.g*.36;
+      pasture = mix(pasture,vec3(.42,.43,.085),smoothstep(.68,.8,soil.g)*.55);
+      vec3 cliff = mix(vec3(.125,.128,.146),vec3(.57,.455,.325),smoothstep(.2,.74,strata));
+      vec3 sand = mix(vec3(.41,.214,.095),vec3(.84,.574,.269),soil.g);
+      vec3 pigment = mix(pasture,cliff,stone);
+      pigment = mix(pigment,sand, max(path*.95,bank));
+      pigment *= 1. - .17*smoothstep(.65,.93,margin)*(1.-smoothstep(.93,1.42,margin));
+      pigment *= .79 + .22*grit.a + .19*grit.r;
+      pigment = mix(pigment,cliff*1.34,scree*.7);
+      float shadows = texture2D(field,q*.004+vec2(-epoch*.0017,.2)).g;
+      float contact = 0.;
+      for(int i=0;i<12;i++){
+        vec2 delta = q - footprints[i].xy;
+        float fade = max(0.,1.-dot(delta,delta)*footprints[i].z);
+        contact = max(contact,fade*fade*footprints[i].w);
+      }
+      diffuseColor.rgb = pigment*(.70+.30*smoothstep(.25,.53,shadows))*(1.-contact);
+    `
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      vec3 relief = vec3(grit.a-.5,0.,soil.a-.5);
+      normal=normalize(normal+mat3(viewMatrix)*relief*(.095+.26*stone+.18*scree));
+    `
+        );
+  };
+  return earth;
 }
-const dummy = new T.Object3D();
-type Plant = [
-  T.BufferGeometry,
-  T.ColorRepresentation,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number?,
-];
+
+function riverMaterial(weather: Weather) {
+  return new T.ShaderMaterial({
+    uniforms: weather,
+    vertexShader: `
+      varying vec3 bed;
+      void main() {
+        bed=position;
+        gl_Position=projectionMatrix*viewMatrix*vec4(position.x,${WATER_LEVEL + 0.015},position.z,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 bed;
+      uniform sampler2D field;
+      uniform float epoch;
+      void main(){
+        float depth=${WATER_LEVEL + 0.015}-bed.y;
+        if(depth<0.) discard;
+        vec2 p=bed.xz;
+        vec3 view=normalize(cameraPosition-vec3(p.x,${WATER_LEVEL},p.y));
+        float t=epoch;
+        vec4 pool=texture2D(field,p*.068+vec2(.0,-.007*t));
+        vec4 flow=texture2D(field,p*vec2(.145,.29)+pool.ga*.035+vec2(-.008*t,-.03*t));
+        vec3 norm=normalize(vec3(.25*(pool.a-.5),1.,.34*(flow.a-.5)));
+        vec3 reflected=reflect(-view,norm);
+        float sky=smoothstep(.055,.22,reflected.y);
+        vec3 lake=mix(vec3(.26,.79,.695),vec3(.038,.37,.49),smoothstep(0.,1.4,depth));
+        lake=mix(lake,mix(vec3(.15,.405,.41),vec3(.78,.92,.96),sky),.75*pow(1.-max(0.,dot(norm,view)),2.));
+        float ripples=sin(27.*depth+9.*flow.g-t*2.);
+        float white=smoothstep(.74,1.,ripples)*(1.-smoothstep(.0,.56,depth));
+        float glitter=pow(max(.0,dot(reflected,normalize(vec3(.19,.48,-.98)))),88.);
+        lake+=vec3(.95,.845,.61)*(glitter+.24*smoothstep(.68,.84,flow.a));
+        lake=mix(lake,vec3(.98,1.,.92),clamp(white*.8+1.-smoothstep(.02,.135,depth),0.,1.));
+        lake=mix(lake,vec3(.72,.86,.87),smoothstep(23.,92.,distance(cameraPosition,bed))*.75);
+        gl_FragColor=vec4(lake,1.);
+      }`,
+  });
+}
+
 function pathDistance(x: number, z: number) {
   return Math.min(
     ...STARTER_SITES.map((site) => {
       const f = Math.max(0, Math.min(1, (x * site.x + z * site.z) / (site.x * site.x + site.z * site.z)));
       return Math.hypot(x - site.x * f - Math.sin(f * 6) * 1.3, z - site.z * f);
     })
-  );
-}
-function clearAround(x: number, z: number) {
-  return (
-    Math.hypot(x, z) < 5 ||
-    STARTER_SITES.some((s) => Math.hypot(s.x - x, s.z - z) < 5.5) ||
-    pathDistance(x, z) < 1.15
   );
 }
 // A scuffed footpath follows the real saddle. Its middle disappears first as water rises.
@@ -95,218 +157,94 @@ function ridgePathDistance(x: number, z: number, ridges: readonly HighGround[]) 
   }
   return nearest;
 }
-export function terrainChunk(seed: number, cx: number, cz: number) {
-  const group = new T.Group(),
-    startX = cx * CHUNK_SIZE,
-    startZ = cz * CHUNK_SIZE,
-    grid = 16,
-    spacing = CHUNK_SIZE / grid;
-  const ridges = ridgesNear(seed, startX + CHUNK_SIZE * 0.5, startZ + CHUNK_SIZE * 0.5, CHUNK_SIZE * 1.12);
-  const positions: number[] = [],
-    shades: number[] = [],
-    indices: number[] = [];
-  for (let iz = 0; iz <= grid; iz++)
-    for (let ix = 0; ix <= grid; ix++) {
-      const x = startX + ix * spacing,
-        z = startZ + iz * spacing,
-        y = elevation(seed, x, z);
-      positions.push(x, y, z);
-      const grit = hash(seed + 71, cx * grid + ix, cz * grid + iz);
-      const broad = (Math.sin(x * 0.27 + Math.cos(z * 0.18)) * Math.cos(z * 0.25) + 1) * 0.5;
-      const slope = Math.max(
-        Math.abs(elevation(seed, x + 0.7, z) - y),
-        Math.abs(elevation(seed, x, z + 0.7) - y)
-      );
-      const c = colors[biome(seed, x, z)].clone().lerp(broad > 0.5 ? meadow : moss, 0.2 + broad * 0.12);
-      if (slope > 0.32) c.lerp(stone, Math.min(0.88, (slope - 0.32) * 1.6));
-      if (y < WATER_LEVEL + 1) c.lerp(shore, Math.min(0.9, Math.max(0, 1 - (y - WATER_LEVEL) * 0.75)));
-      if (y > 4) c.lerp(dry, Math.min(0.55, (y - 4) * 0.1));
-      const trodden = Math.max(1 - pathDistance(x, z) / 1.25, 1 - ridgePathDistance(x, z, ridges) / 1.45);
-      c.lerp(track, Math.max(0, trodden) * 0.67).multiplyScalar(0.93 + grit * 0.12);
-      shades.push(c.r, c.g, c.b);
-      if (ix < grid && iz < grid) {
-        const a = iz * (grid + 1) + ix,
-          b = a + 1,
-          c = a + grid + 1,
-          d = c + 1;
-        if ((ix + iz) % 2) indices.push(a, c, b, b, c, d);
-        else indices.push(a, c, d, a, d, b);
-      }
-    }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  const ground = new T.Mesh(geo, earth);
-  ground.receiveShadow = true;
-  group.add(ground);
-  const plants: Plant[] = [];
-  for (let n = 0; n < 224; n++) {
-    const a = cx * 151 + n,
-      b = cz * 151,
-      roll = (k: number) => hash(seed + k * 193, a, b);
-    const x = startX + roll(1) * CHUNK_SIZE,
-      z = startZ + roll(2) * CHUNK_SIZE,
-      y = elevation(seed, x, z);
-    const land = biome(seed, x, z),
-      v = roll(3),
-      yaw = roll(4) * Math.PI * 2,
-      size = 0.65 + roll(5) * 0.8;
-    if (clearAround(x, z) || y < WATER_LEVEL - 0.3) continue;
-    const pass = ridgePathDistance(x, z, ridges);
-    // Keep sightlines open from the trophy to the high beacon; sedges can still fringe the path.
-    if (pass < (n < 28 ? 3.5 : 0.64)) continue;
-    if (
-      n < 14 &&
-      v < (land === 'canopy' ? 0.9 : land === 'delta' ? 0.46 : land === 'station' ? 0.17 : 0.36) &&
-      y > WATER_LEVEL + 0.6
-    ) {
-      const h = (2.6 + roll(9) * 3.1) * size;
-      plants.push([twig, '#755d46', x, y + h * 0.31, z, 0.48 * size, h * 0.64, 0.48 * size, yaw, 0.075]);
-      const greens =
-        land === 'exchange'
-          ? ['#8b9356', '#acac60', '#c5ad69']
-          : land === 'delta'
-            ? ['#476e59', '#65865e', '#8eab76']
-            : ['#497c63', '#64956c', '#92ae72'];
-      plants.push(
-        [crown, greens[0], x, y + h * 0.62, z, h * 0.29, h * 0.23, h * 0.31, yaw],
-        [
-          upperCrown,
-          greens[1],
-          x - 0.18 * size,
-          y + h * 0.79,
-          z + 0.13 * size,
-          h * 0.27,
-          h * 0.25,
-          h * 0.25,
-          yaw + 0.4,
-        ],
-        [crown, greens[2], x + 0.31 * size, y + h * 0.9, z + 0.1 * size, h * 0.18, h * 0.17, h * 0.2, yaw + 1]
-      );
-      if (v < 0.21) {
-        plants.push(
-          [twig, '#856c4c', x + 0.35 * size, y + h * 0.52, z, 0.24 * size, h * 0.36, 0.24 * size, yaw, -0.39],
-          [crown, greens[1], x + 0.74 * size, y + h * 0.66, z, h * 0.18, h * 0.16, h * 0.17, yaw]
-        );
-      }
-    } else if (n < 28 && v < 0.67) {
-      plants.push([
-        rock,
-        v < 0.35 ? '#718980' : '#9c9b80',
-        x,
-        y + 0.1 * size,
-        z,
-        0.45 * size,
-        0.28 * size,
-        0.64 * size,
-        yaw,
-      ]);
-    } else if (y < WATER_LEVEL + 1.25 || (land === 'delta' && v < 0.52)) {
-      for (let k = 0; k < 4; k++) {
-        const ox = (roll(10 + k) - 0.5) * 0.52,
-          oz = (roll(18 + k) - 0.5) * 0.44,
-          h = (0.4 + roll(20 + k) * 0.8) * size;
-        plants.push([
-          blade,
-          k % 2 ? '#84985a' : '#abb27a',
-          x + ox,
-          y + h * 0.45,
-          z + oz,
-          0.065,
-          h,
-          0.06,
-          yaw + k,
-          0.15,
-        ]);
-        if (k === 0)
-          plants.push([
-            twig,
-            '#966e45',
-            x + ox + 0.04,
-            y + h * 0.9,
-            z + oz,
-            0.115,
-            h * 0.26,
-            0.115,
-            yaw,
-            0.15,
-          ]);
-      }
-    } else if (v < 0.61) {
-      for (let k = 0; k < 3; k++)
-        plants.push([
-          blade,
-          k === 0 ? '#8c9e57' : '#b5b875',
-          x + 0.13 * k,
-          y + 0.13 * size,
-          z - 0.09 * k,
-          0.07,
-          0.33 * size,
-          0.08,
-          yaw + 0.6 * k,
-          0.32,
-        ]);
-      if (v < 0.23)
-        for (let k = 0; k < 3; k++)
-          plants.push([
-            cup,
-            v < 0.1 ? '#db9b9b' : '#f6db82',
-            x + 0.14 * k,
-            y + (0.28 + 0.07 * k) * size,
-            z - 0.1 * k,
-            0.08,
-            0.055,
-            0.08,
-            yaw,
-          ]);
-    }
-  }
-  const batches = new Map<T.BufferGeometry, Plant[]>();
-  for (const plant of plants) {
-    const list = batches.get(plant[0]) || [];
-    list.push(plant);
-    batches.set(plant[0], list);
-  }
-  for (const [shape, list] of batches) {
-    const mesh = new T.InstancedMesh(shape, flora, list.length);
-    list.forEach(([, color, x, y, z, sx, sy, sz, ry, rz = 0], i) => {
-      dummy.position.set(x, y, z);
-      dummy.rotation.set(0, ry, rz);
-      dummy.scale.set(sx, sy, sz);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, new T.Color(color));
-    });
-    mesh.castShadow = shape !== blade && shape !== cup;
-    mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
-  }
-  group.userData.dispose = () => {
-    geo.dispose();
-    for (const obj of group.children) if (obj instanceof T.InstancedMesh) obj.dispose();
-  };
-  return group;
-}
 
-export function makeWater() {
-  const material = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { clock: { value: 0 } },
-    vertexShader: `varying vec2 wp; varying float depth;void main(){vec4 p=modelMatrix*vec4(position,1.0);wp=p.xz;vec4 mv=viewMatrix*p;depth=-mv.z;gl_Position=projectionMatrix*mv;}`,
-    fragmentShader: `varying vec2 wp;varying float depth;uniform float clock;
-    float rnd(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545);}
-    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rnd(i),rnd(i+vec2(1,0)),f.x),mix(rnd(i+vec2(0,1)),rnd(i+vec2(1)),f.x),f.y);}
-    void main(){float t=clock;float flow=noise(wp*.38+vec2(0.,-t*.08));float ripple=sin(wp.y*8.2+wp.x*1.5+t*1.8+flow*7.);
-      float glint=smoothstep(.89,.99,ripple)*smoothstep(.50,.72,noise(wp*vec2(2.1,.85)+vec2(0.,-t*.16)));
-      vec3 tone=mix(vec3(.16,.42,.46),vec3(.48,.72,.65),flow);tone=mix(tone,vec3(.90,.88,.71),glint*.68);tone=mix(tone,vec3(.72,.80,.74),smoothstep(28.,100.,depth)*.6);gl_FragColor=vec4(tone,.86);}`,
-  });
-  const mesh = new T.Mesh(new T.PlaneGeometry(240, 240), material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = WATER_LEVEL + 0.015;
-  mesh.renderOrder = 1;
-  return { mesh, material };
+// Cache one extra row on each edge so the normals are identical on either
+// side of a chunk seam. Flood and river share the same alternating diagonals.
+export function createLandscape(seed: number, weather: Weather) {
+  const contacts = Array.from({ length: 12 }, () => new T.Vector4());
+  function shadows(p: Vec3, cast: T.Object3D[]) {
+    // A short contact shadow beneath the cast follows the exact triangulated
+    // surface, including the break in slope along the waterline.
+    let count = 0;
+    const shade = (where: Vec3, radius: number) => {
+      if (count === contacts.length || Math.abs(where.x - p.x) > 12 || Math.abs(where.z - p.z) > 12) return;
+      const gap = Math.max(0, where.y - elevation(seed, where.x, where.z));
+      contacts[count++].set(where.x, where.z, 1 / (radius + 0.21 * gap) ** 2, 0.52 / (1 + gap));
+    };
+    shade(p, 0.7);
+    for (const group of cast) if (group.visible) shade(group.position, 0.57);
+    for (; count < contacts.length; count++) contacts[count].w = 0;
+  }
+  const earth = groundMaterial(weather, contacts),
+    water = riverMaterial(weather);
+  const grid = TERRAIN_STEPS,
+    spacing = CHUNK_SIZE / grid;
+  const pitch = grid + 3,
+    heights = new Float32Array(pitch * pitch);
+  const index: number[] = [];
+  for (let j = 0; j < grid; j++)
+    for (let i = 0; i < grid; i++) {
+      const a = j * (grid + 1) + i,
+        b = a + 1,
+        c = a + grid + 1,
+        d = c + 1;
+      if ((i + j) % 2) index.push(a, c, b, b, c, d);
+      else index.push(a, c, d, a, d, b);
+    }
+  const normal = new T.Vector3();
+  function chunk(cx: number, cz: number) {
+    const group = new T.Group(),
+      x0 = cx * CHUNK_SIZE,
+      z0 = cz * CHUNK_SIZE;
+    const ridges = ridgesNear(seed, x0 + CHUNK_SIZE * 0.5, z0 + CHUNK_SIZE * 0.5, CHUNK_SIZE * 1.12);
+    const distance = (x: number, z: number) => Math.min(pathDistance(x, z), ridgePathDistance(x, z, ridges));
+    const positions: number[] = [],
+      shades: number[] = [],
+      normals: number[] = [],
+      trail: number[] = [];
+    let wet = false;
+    for (let j = 0; j < pitch; j++)
+      for (let i = 0; i < pitch; i++)
+        heights[j * pitch + i] = elevation(seed, x0 + (i - 1) * spacing, z0 + (j - 1) * spacing);
+    for (let j = 0; j <= grid; j++)
+      for (let i = 0; i <= grid; i++) {
+        const k = (j + 1) * pitch + i + 1,
+          x = x0 + i * spacing,
+          z = z0 + j * spacing,
+          y = heights[k];
+        if (y < WATER_LEVEL + 0.015) wet = true;
+        positions.push(x, y, z);
+        normal
+          .set(heights[k - 1] - heights[k + 1], 2 * spacing, heights[k - pitch] - heights[k + pitch])
+          .normalize();
+        normals.push(normal.x, normal.y, normal.z);
+        const tone = colors[biome(seed, x, z)];
+        shades.push(tone.r, tone.g, tone.b);
+        trail.push(Math.min(3, distance(x, z)), Math.sqrt(1 - normal.y ** 2));
+      }
+    const geo = new T.BufferGeometry();
+    geo.setIndex(index);
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('track', new T.Float32BufferAttribute(trail, 2));
+    geo.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
+    const tile = new T.Mesh(geo, earth);
+    tile.receiveShadow = true;
+    group.add(tile);
+    if (wet) group.add(new T.Mesh(geo, water));
+    populateBotany(group, seed, cx, cz, distance, geo);
+    group.userData.dispose = () => {
+      group.userData.disposeBotany();
+      geo.dispose();
+    };
+    return group;
+  }
+  return {
+    chunk,
+    shadows,
+    dispose() {
+      earth.dispose();
+      water.dispose();
+    },
+  };
 }

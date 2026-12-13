@@ -5,12 +5,12 @@ import { ridgeNamesFor } from './ridge-route';
 
 const interval = 2;
 const landTints: Record<Biome, readonly [number, number, number]> = {
-  delta: [137, 161, 130],
-  canopy: [149, 170, 126],
-  uplands: [182, 168, 126],
-  compute: [151, 163, 148],
-  exchange: [180, 167, 127],
-  station: [187, 177, 141],
+  delta: [29, 88, 86],
+  canopy: [28, 82, 68],
+  uplands: [46, 89, 78],
+  compute: [30, 78, 85],
+  exchange: [49, 83, 73],
+  station: [41, 82, 74],
 };
 const metres = (n: number) => n.toFixed(1) + ' m';
 type RidgePoint = 'knoll' | 'saddle' | 'summit';
@@ -25,7 +25,7 @@ type Grid = {
   rows: number;
   height: Float32Array;
   slopes: Float32Array;
-  bands: Int16Array;
+  contours: Path2D;
   land?: Uint8Array;
   flooded: Uint8Array;
   surface: HTMLCanvasElement;
@@ -35,7 +35,9 @@ const grids = new WeakMap<HTMLCanvasElement, Grid>();
 
 /** Sample at fixed world positions so the shore and contours stay still as Minty moves. */
 export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scale: number, mini: boolean) {
-  const { width, height } = ctx.canvas,
+  const density = ctx.getTransform().a,
+    width = ctx.canvas.width / density,
+    height = ctx.canvas.height / density,
     pitch = mini ? 4 : 3,
     step = pitch / scale;
   const cols = Math.ceil(width / pitch) + 3,
@@ -53,7 +55,7 @@ export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scal
     grid.rows !== rows
   ) {
     const heights = new Float32Array(cols * rows),
-      bands = new Int16Array(heights.length),
+      contours = new Path2D(),
       slopes = new Float32Array(heights.length);
     const surface =
       grid?.cols === cols && grid.rows === rows ? grid.surface : document.createElement('canvas');
@@ -69,7 +71,7 @@ export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scal
         const k = j * cols + i,
           h = w.heightAt(x + i * step, z + j * step);
         heights[k] = h;
-        bands[k] = Math.floor(h / interval);
+
         if (land) land.set(landTints[w.biomeAt(x + i * step, z + j * step)], k * 3);
       }
     for (let j = 0; j < rows; j++)
@@ -78,6 +80,25 @@ export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scal
           left = i ? heights[k - 1] : heights[k],
           up = j ? heights[k - cols] : heights[k];
         slopes[k] = Math.max(-1, Math.min(1, (left + up - 2 * heights[k]) / step));
+        if (!i || !j) continue;
+        // Trace sub-cell height crossings once per tile, independently of the flood.
+        const a = heights[k - cols - 1],
+          b = up,
+          c = heights[k],
+          d = left;
+        const start = Math.ceil(Math.min(a, b, c, d) / interval) * interval;
+        const end = Math.max(a, b, c, d);
+        for (let t = start; t <= end; t += interval) {
+          let count = 0;
+          const cross = (u: number, v: number) => {
+            if (count++ % 2) contours.lineTo((i - 1 + u) * pitch, (j - 1 + v) * pitch);
+            else contours.moveTo((i - 1 + u) * pitch, (j - 1 + v) * pitch);
+          };
+          if (a < t !== b < t) cross((t - a) / (b - a), 0);
+          if (b < t !== c < t) cross(1, (t - b) / (c - b));
+          if (c < t !== d < t) cross((t - d) / (c - d), 1);
+          if (d < t !== a < t) cross(0, (t - a) / (d - a));
+        }
       }
     grid = {
       seed: w.seed,
@@ -87,7 +108,7 @@ export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scal
       cols,
       rows,
       height: heights,
-      bands,
+      contours,
       slopes,
       surface,
       pixels,
@@ -105,30 +126,28 @@ export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scal
         depth = w.surge.floodHeightAt(x + i * step, z + j * step) - h;
       const flooded = w.surge.strength > 0.01 && depth > 0.025;
       wet[k] = Number(flooded);
-      const contour =
-        (i > 0 && grid.bands[k] !== grid.bands[k - 1]) || (j > 0 && grid.bands[k] !== grid.bands[k - cols]);
       const shore = flooded && ((i > 0 && !wet[k - 1]) || (j > 0 && !wet[k - cols]));
       const relief = Math.max(0, Math.min(1, (h + 2) / 15));
       let r: number, g: number, b: number;
       if (flooded) {
         const deep = Math.min(1, Math.max(0, depth / 4));
-        r = (mini ? 130 : 157) - deep * 39;
-        g = (mini ? 104 : 128) - deep * 42;
-        b = (mini ? 74 : 100) - deep * 28;
+        r = 204 - deep * 72;
+        g = 126 - deep * 67;
+        b = 75 - deep * 37;
         if (shore) {
-          r += 43;
-          g += 36;
-          b += 24;
+          r += 47;
+          g += 40;
+          b += 32;
         }
       } else if (h < WATER_LEVEL) {
-        r = mini ? 51 : 99;
-        g = mini ? 99 : 150;
-        b = mini ? 107 : 151;
+        r = 13;
+        g = 52;
+        b = 70;
       } else {
-        r = (grid.land?.[k * 3] ?? 46) + relief * (mini ? 84 : 60);
-        g = (grid.land?.[k * 3 + 1] ?? 82) + relief * (mini ? 57 : 43);
-        b = (grid.land?.[k * 3 + 2] ?? 75) + relief * 33;
-        const light = grid.slopes[k] * 19 - (contour ? (mini ? 16 : 26) : 0);
+        r = (grid.land?.[k * 3] ?? 23) + relief * 107;
+        g = (grid.land?.[k * 3 + 1] ?? 77) + relief * 100;
+        b = (grid.land?.[k * 3 + 2] ?? 72) + relief * 64;
+        const light = grid.slopes[k] * 24;
         r += light;
         g += light;
         b += light;
@@ -141,14 +160,12 @@ export function drawRelief(ctx: CanvasRenderingContext2D, w: FrontierWorld, scal
     }
   grid.surface.getContext('2d')!.putImageData(grid.pixels, 0, 0);
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    grid.surface,
-    width / 2 + (x - w.player.x) * scale - pitch / 2,
-    height / 2 + (z - w.player.z) * scale - pitch / 2,
-    cols * pitch,
-    rows * pitch
-  );
+  ctx.imageSmoothingEnabled = true;
+  ctx.translate(width / 2 + (x - w.player.x) * scale, height / 2 + (z - w.player.z) * scale);
+  ctx.drawImage(grid.surface, -pitch / 2, -pitch / 2, cols * pitch, rows * pitch);
+  ctx.lineWidth = mini ? 0.75 : 0.95;
+  ctx.strokeStyle = '#bbfbdc70';
+  ctx.stroke(grid.contours);
   ctx.restore();
 }
 
@@ -168,8 +185,8 @@ export function addRidgeProfile(parent: HTMLElement, w: FrontierWorld) {
   cap.append(title, forecast);
   figure.append(cap);
   const canvas = document.createElement('canvas');
-  canvas.width = 550;
-  canvas.height = 88;
+  canvas.width = 1100;
+  canvas.height = 176;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute(
     'aria-label',
@@ -198,9 +215,10 @@ export function addRidgeProfile(parent: HTMLElement, w: FrontierWorld) {
   const floor = Math.min(...pts.map((pt) => pt.h)) - 0.9,
     px = (i: number) => 8 + (i * 534) / 110;
   const py = (h: number) => Math.max(1, Math.min(88, 81 - ((h - floor) / (top - floor)) * 72));
-  c.fillStyle = '#eae4cf';
+  c.scale(2, 2);
+  c.fillStyle = '#0d272b';
   c.fillRect(0, 0, 550, 88);
-  c.strokeStyle = '#d3ceb8';
+  c.strokeStyle = '#acdbe01c';
   c.lineWidth = 1;
   for (let h = Math.ceil(floor / interval) * interval; h <= top; h += interval) {
     c.beginPath();
@@ -213,9 +231,12 @@ export function addRidgeProfile(parent: HTMLElement, w: FrontierWorld) {
   pts.forEach((pt, i) => c.lineTo(px(i), py(pt.h)));
   c.lineTo(px(110), 88);
   c.closePath();
-  c.fillStyle = '#6b8572';
+  const fill = c.createLinearGradient(0, 0, 0, 88);
+  fill.addColorStop(0, '#68cba4');
+  fill.addColorStop(1, '#194747');
+  c.fillStyle = fill;
   c.fill();
-  c.strokeStyle = '#37584c';
+  c.strokeStyle = '#bcffe6';
   c.lineWidth = 2;
   c.beginPath();
   pts.forEach((pt, i) => (i ? c.lineTo(px(i), py(pt.h)) : c.moveTo(px(i), py(pt.h))));
@@ -225,7 +246,7 @@ export function addRidgeProfile(parent: HTMLElement, w: FrontierWorld) {
       const l = pts[i - 1],
         r = pts[i];
       if (l.water <= l.h && r.water <= r.h) continue;
-      c.fillStyle = '#846347c9';
+      c.fillStyle = '#e18752ba';
       c.beginPath();
       c.moveTo(px(i - 1), py(l.h));
       c.lineTo(px(i - 1), py(Math.max(l.h, l.water)));
@@ -236,7 +257,7 @@ export function addRidgeProfile(parent: HTMLElement, w: FrontierWorld) {
     }
   }
   c.setLineDash([5, 4]);
-  c.strokeStyle = '#99582f';
+  c.strokeStyle = '#ffb071';
   c.lineWidth = 1.6;
   c.beginPath();
   c.moveTo(1, py(s.crestLevel));
@@ -248,8 +269,8 @@ export function addRidgeProfile(parent: HTMLElement, w: FrontierWorld) {
     [Math.round(split * 110), saddle],
     [110, summit],
   ] as const) {
-    c.fillStyle = '#f8efd7';
-    c.strokeStyle = '#355848';
+    c.fillStyle = '#fafff6';
+    c.strokeStyle = '#1a6558';
     c.beginPath();
     c.arc(px(i), py(spot.y), 3.3, 0, 2 * Math.PI);
     c.fill();

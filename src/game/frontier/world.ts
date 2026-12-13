@@ -1,3 +1,5 @@
+import { Birdwatch } from './birdwatch';
+import { DashTrail } from './dash-trail';
 import { CHUNK_SIZE, STARTER_SITES, WATER_LEVEL, biome, elevation, ridgesNear } from './terrain';
 import { layOutRidge, ridgeNamesFor, type RidgeCrossing } from './ridge-route';
 import { RESEARCH, localCall, makeEntities, nextLead, siteName } from './sites';
@@ -56,6 +58,8 @@ export class FrontierWorld {
   readonly player: Player;
   readonly surge: PaperSurge;
   readonly mobs: MobWorld;
+  readonly dash: DashTrail;
+  readonly birds: Birdwatch;
   chorus = 0;
   entities: FrontierEntity[] = [];
   ridges = new Map<string, RidgeCrossing>();
@@ -93,6 +97,8 @@ export class FrontierWorld {
     const y = clamp(this.data.player.y ?? floor, floor, floor + 30);
     this.player = { x, z, y, vx: 0, vy: 0, vz: 0, heading: this.data.heading, grounded: y <= floor + 0.002 };
     this.surge = new PaperSurge(this.seed, this.player, this.data.surge);
+    this.birds = new Birdwatch(this.data.birds ?? [], this.surge);
+    this.dash = new DashTrail(this.seed, this.surge, this.data.dash);
     this.chorus = this.data.surge?.chorus ?? 0;
     this.mobs = new MobWorld(this.seed);
     this.refreshArea();
@@ -641,7 +647,7 @@ export class FrontierWorld {
           (this.surge.phase === 'ebb' && flat(this.player, this.surge.origin) < 3.2)
         )
           continue;
-        if (!this.chorus) this.surge.addInk(event.amount);
+        if (!this.chorus && !this.dash.shield) this.surge.addInk(event.amount);
         this.player.vx += event.dx;
         this.player.vz += event.dz;
       }
@@ -758,7 +764,7 @@ export class FrontierWorld {
     const swinging = this.rope?.kind === 'swing';
     this.coyote = p.grounded ? 0.115 : Math.max(0, this.coyote - dt);
     if (this.jumpBuffer > 0 && (this.coyote > 0 || swinging)) {
-      p.vy = Math.max(6.8, p.vy + 1.9);
+      if (swinging || !this.dash.launch(p)) p.vy = Math.max(6.8, p.vy + 1.9);
       p.grounded = false;
       if (swinging) this.rope = null;
       this.coyote = 0;
@@ -769,9 +775,14 @@ export class FrontierWorld {
     const wet = this.heightAt(p.x, p.z) < WATER_LEVEL - 0.15 && p.y < WATER_LEVEL + 0.1;
     if (p.grounded) {
       const blend = 1 - Math.exp(-dt * (len > 0.06 ? 15 : 11)),
-        speed = (wet ? 3.1 : 6.2) * (this.chorus > 0 ? 1 : this.surge.wadingSpeed);
+        speed = (wet ? 3.1 : 6.2) * (this.chorus > 0 || this.dash.shield > 0 ? 1 : this.surge.wadingSpeed);
       p.vx += (ix * speed - p.vx) * blend;
       p.vz += (iz * speed - p.vz) * blend;
+    } else if (this.dash.flight > 0 && !swinging) {
+      // A gentle steering bias lets a player leave the arc without a held
+      // forward key making a clean launch overshoot the upper terrace.
+      p.vx += ix * 1.25 * dt;
+      p.vz += iz * 1.25 * dt;
     } else {
       const carrySpeed = Math.hypot(p.vx, p.vz);
       p.vx += ix * (swinging ? 12 : 8) * dt;
@@ -902,7 +913,7 @@ export class FrontierWorld {
         this.chorus > 0 ||
         (this.surge.near === 'desk' && this.surge.state.rewrite >= 0 && !this.surge.notebook.written);
       this.updateMobs(dt, mobAction, input.actionTargetId);
-      const outcome = this.surge.step(dt, this.chorus > 0);
+      const outcome = this.surge.step(dt, this.chorus > 0 || this.dash.shield > 0);
       if (advancing && dt > 0) this.dirty = true;
       if (outcome === 'spill') {
         const safe = this.surge.origin;
@@ -934,6 +945,8 @@ export class FrontierWorld {
             ' for another survey.',
           7
         );
+      this.dash.step(this.player, dt);
+      if (dt > 0 && this.birds.step(this.player, this.surge, dt)) this.dirty = true;
       if (outcome) this.save();
     }
     this.refreshArea();
@@ -950,7 +963,11 @@ export class FrontierWorld {
     this.data.chunks = [...this.visited];
     this.surge.state.chorus = this.chorus;
     this.data.surge = this.surge.state;
+    this.data.birds = this.birds.seen.map((b) => b.id);
+    this.data.dash = this.dash.saved;
     const imported = writeSave(this.storage, this.data);
+    this.dash.saved = this.data.dash;
+    this.birds.restore(this.data.birds);
     if (imported.surge && this.data.surge) {
       this.surge.restore(this.data.surge);
       this.chorus = this.data.surge.chorus ?? 0;

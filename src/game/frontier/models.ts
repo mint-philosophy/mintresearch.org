@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 import type { FrontierEntity, Species } from './types';
 
 type V = [number, number, number];
@@ -9,9 +11,26 @@ const TAU = Math.PI * 2,
 const O: V = [0, 0, 0],
   ONE: V = [1, 1, 1];
 const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79, metalness: 0.06 });
+export const enamel = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.42,
+  metalness: 0.16,
+});
+export const lamps = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+const seaGlass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.035 });
+// A thin pearl edge keeps the tentacles legible in shadow without adding lights to the world.
+seaGlass.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+    float pearl = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+    outgoingLight += vec3(.095, .48, .39) * pearl * pearl * pearl + diffuseColor.rgb * .14;
+    #include <opaque_fragment>`
+  );
+};
 const mantleInk = new THREE.MeshBasicMaterial({ color: 0x152641, side: THREE.BackSide });
 const prototypes = new Map<string, THREE.Group>();
-const joints = new WeakMap<THREE.Group, Record<string, THREE.Group>>();
+const joints = new WeakMap<THREE.Group, Record<string, THREE.Object3D>>();
 const c = {
   ink: 0x182838,
   moss: 0x63774e,
@@ -28,6 +47,10 @@ const c = {
   jade: 0x79c6ae,
   cream: 0xf4e4be,
   brick: 0xa65e46,
+  ivory: 0xf2edd2,
+  petrol: 0x164655,
+  amber: 0xffa733,
+  aqua: 0x75ffe4,
 };
 
 function v(p: V) {
@@ -44,6 +67,7 @@ function joint(parent: THREE.Group, name: string, at: V = O) {
 // Merge each rigid piece of a character or building. Clones share its geometry and material.
 export class Clay {
   private parts: THREE.BufferGeometry[] = [];
+  constructor(private readonly material: THREE.Material = paint) {}
 
   put(source: THREE.BufferGeometry, col: number, at: V = O, size: V = ONE, rot: V = O) {
     const geo = source.index ? source.toNonIndexed() : source;
@@ -56,20 +80,26 @@ export class Clay {
         v(size)
       )
     );
-    const rgb = new THREE.Color(col),
-      n = geo.getAttribute('position').count;
-    const color = new Float32Array(n * 3);
-    for (let i = 0; i < color.length; i += 3) {
-      color[i] = rgb.r;
-      color[i + 1] = rgb.g;
-      color[i + 2] = rgb.b;
+    if (!geo.hasAttribute('color')) {
+      const rgb = new THREE.Color(col),
+        n = geo.getAttribute('position').count;
+      const color = new Float32Array(n * 3);
+      for (let i = 0; i < color.length; i += 3) {
+        color[i] = rgb.r;
+        color[i + 1] = rgb.g;
+        color[i + 2] = rgb.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
     this.parts.push(geo);
+    return geo;
   }
 
   box(at: V, size: V, col: number, rot: V = O) {
     this.put(new THREE.BoxGeometry(), col, at, size, rot);
+  }
+  rounded(at: V, size: V, radius: number, col: number, rot: V = O) {
+    this.put(new RoundedBoxGeometry(...size, 1, radius), col, at, ONE, rot);
   }
   egg(at: V, radii: V, col: number, rot: V = O) {
     this.put(new THREE.SphereGeometry(1, 16, 10), col, at, radii, rot);
@@ -100,26 +130,33 @@ export class Clay {
     );
     this.put(geo, col, start.lerp(end, 0.5).toArray() as V);
   }
-  tube(points: V[], radii: number[], col: number, sides = 8) {
+  tube(points: V[], radii: number[], col: number, sides = 8, roundTip = false) {
     const curve = new THREE.CatmullRomCurve3(points.map(v)),
-      n = (points.length - 1) * 4;
+      n = (points.length - 1) * 4,
+      last = roundTip ? n + 4 : n;
     const frames = curve.computeFrenetFrames(n, false);
     const vertices: number[] = [],
       indices: number[] = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n,
+    for (let i = 0; i <= last; i++) {
+      const row = Math.min(i, n),
+        t = row / n,
         center = curve.getPointAt(t),
         u = t * (radii.length - 1),
         k = Math.floor(u);
-      const radius = THREE.MathUtils.lerp(radii[k], radii[Math.min(k + 1, radii.length - 1)], u - k);
+      let radius = THREE.MathUtils.lerp(radii[k], radii[Math.min(k + 1, radii.length - 1)], u - k);
+      if (i > n) {
+        const angle = ((i - n) / (last - n)) * 1.49;
+        center.addScaledVector(frames.tangents[n], radius * Math.sin(angle));
+        radius *= Math.cos(angle);
+      }
       for (let j = 0; j < sides; j++) {
         const a = (j * TAU) / sides;
         const p = center
           .clone()
-          .addScaledVector(frames.normals[i], radius * Math.cos(a))
-          .addScaledVector(frames.binormals[i], radius * Math.sin(a));
+          .addScaledVector(frames.normals[row], radius * Math.cos(a))
+          .addScaledVector(frames.binormals[row], radius * Math.sin(a));
         vertices.push(p.x, p.y, p.z);
-        if (i < n) {
+        if (i < last) {
           const a0 = i * sides + j,
             b0 = i * sides + ((j + 1) % sides);
           indices.push(a0, b0, a0 + sides, b0, b0 + sides, a0 + sides);
@@ -127,15 +164,15 @@ export class Clay {
       }
     }
     for (let j = 1; j < sides - 1; j++)
-      indices.push(0, j + 1, j, n * sides, n * sides + j, n * sides + j + 1);
-    this.surface(vertices, indices, col);
+      indices.push(0, j + 1, j, last * sides, last * sides + j, last * sides + j + 1);
+    return this.surface(vertices, indices, col);
   }
   surface(vertices: number[], indices: number[], col: number) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     g.setIndex(indices);
     g.computeVertexNormals();
-    this.put(g, col);
+    return this.put(g, col);
   }
   hull(rings: Ring[], col: number, segments = 28) {
     const p: number[] = [],
@@ -151,17 +188,21 @@ export class Clay {
         }
       }
     });
-    this.surface(p, ix, col);
+    return this.surface(p, ix, col);
   }
-  finish(parent: THREE.Group, outline = 0) {
+  finish(parent: THREE.Group, outline = 0, rig?: THREE.Skeleton) {
     if (!this.parts.length) return;
     const geo = mergeGeometries(this.parts, false);
     if (!geo) throw new Error('Incompatible Frontier sculpture geometry');
-    const mesh = new THREE.Mesh(geo, paint);
-    mesh.userData.sharedGeometry = true;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
+    function addMesh(geometry: THREE.BufferGeometry, material: THREE.Material) {
+      const mesh = rig ? new THREE.SkinnedMesh(geometry, material) : new THREE.Mesh(geometry, material);
+      mesh.userData.sharedGeometry = true;
+      parent.add(mesh);
+      if (rig && mesh instanceof THREE.SkinnedMesh) mesh.bind(rig);
+      return mesh;
+    }
+    const mesh = addMesh(geo, this.material);
+    mesh.castShadow = mesh.receiveShadow = this.material !== lamps;
     if (outline) {
       const edgeGeometry = geo.clone(),
         positions = edgeGeometry.getAttribute('position'),
@@ -173,23 +214,85 @@ export class Clay {
           positions.getY(i) + outline * normals.getY(i),
           positions.getZ(i) + outline * normals.getZ(i)
         );
-      const edge = new THREE.Mesh(edgeGeometry, mantleInk);
-      edge.userData.sharedGeometry = true;
-      parent.add(edge);
+      addMesh(edgeGeometry, mantleInk);
     }
     this.parts = [];
   }
 }
 
-const mint = 0x4ed2bc,
-  shade = 0x33a997,
-  light = 0x85ead3;
+const mint = 0x27d5b7,
+  shade = 0x148c85,
+  light = 0x97ffe0;
+
+// A surveyor's satchel. Its compass, map and leather bindings face the chase camera.
+function fieldPack(parent: THREE.Group) {
+  const pack = joint(parent, 'satchel', [0, 0.87, -0.284]),
+    m = new Clay(enamel),
+    l = new Clay(lamps);
+  const leather = 0x8f412b,
+    canvas = 0xe57424,
+    brass = 0xffb83d;
+  m.rounded([0, -0.03, -0.065], [0.49, 0.435, 0.225], 0.07, c.ink);
+  m.rounded([0, -0.023, -0.103], [0.457, 0.406, 0.22], 0.062, canvas);
+  m.rounded([0, -0.109, -0.21], [0.378, 0.181, 0.064], 0.031, leather);
+  m.rounded([0, -0.103, -0.222], [0.36, 0.139, 0.06], 0.03, c.amber);
+  m.rounded([0, 0.065, -0.197], [0.461, 0.176, 0.118], 0.046, brass);
+  // Scrolled chart with two securing straps and a brass sighting tube.
+  m.drum([0, 0.202, -0.09], 0.069, 0.069, 0.566, c.ivory, [0, 0, HALF_PI], 16);
+  for (const s of [-1, 1]) {
+    m.drum([s * 0.284, 0.202, -0.09], 0.04, 0.04, 0.005, c.oak, [0, 0, HALF_PI]);
+    m.drum([s * 0.15, 0.202, -0.09], 0.073, 0.073, 0.043, leather, [0, 0, HALF_PI], 16);
+    m.rounded([s * 0.15, 0.016, -0.245], [0.047, 0.278, 0.044], 0.019, leather);
+    m.rounded([s * 0.15, -0.072, -0.268], [0.069, 0.056, 0.015], 0.007, brass);
+    m.box([s * 0.15, -0.072, -0.277], [0.041, 0.029, 0.008], c.ink);
+    m.tube(
+      [
+        [s * 0.21, 0.089, -0.04],
+        [s * 0.287, 0.13, 0.065],
+        [s * 0.337, 0.068, 0.12],
+        [s * 0.326, -0.14, 0.12],
+        [s * 0.21, -0.186, -0.038],
+      ],
+      [0.031, 0.034, 0.031],
+      c.petrol
+    );
+  }
+  m.drum([0.245, -0.039, -0.087], 0.052, 0.052, 0.279, c.petrol);
+  for (const y of [0.089, -0.067, -0.166]) m.drum([0.245, y, -0.087], 0.056, 0.056, 0.028, brass);
+  // The long and short points of the star stay distinct at game scale.
+  m.drum([0, 0.015, -0.249], 0.111, 0.111, 0.042, c.ink, [HALF_PI, 0, 0], 24);
+  m.rim([0, 0.015, -0.27], 0.102, 0.009, c.cream);
+  l.rim([0, 0.015, -0.272], 0.088, 0.008, c.aqua);
+  for (const s of [-1, 1]) {
+    l.beam([0, 0.015, -0.278], [0, 0.015 + s * 0.089, -0.278], 0.032, 0xfaffeb, 0.001, 4);
+    l.beam([0, 0.015, -0.278], [s * 0.068, 0.015, -0.278], 0.022, c.aqua, 0.001, 4);
+  }
+  m.finish(pack);
+  l.finish(pack);
+  // A forked pennant swings clear of the curl of the left arm.
+  const pennant = joint(pack, 'ribbon', [-0.222, 0.174, -0.134]);
+  for (const s of [-1, 1]) {
+    m.tube(
+      [
+        [0, 0, 0],
+        [-0.064, -0.049, -0.081],
+        [-0.128, s * 0.044 - 0.095, -0.167],
+        [-0.205, s * 0.061 - 0.107, -0.245 + s * 0.038],
+      ],
+      [0.034, 0.039, 0.024, 0.005],
+      s > 0 ? 0xff6241 : 0xbf2d30,
+      5
+    );
+  }
+  m.finish(pennant);
+}
 
 function mantle() {
   const root = new THREE.Group(),
     puppet = joint(root, 'mantle');
-  const shell = new Clay();
-  shell.hull(
+  const skin = new Clay(seaGlass),
+    shell = new Clay(enamel);
+  const body = skin.hull(
     [
       [0.43, 0.02, 0.02],
       [0.45, 0.255, 0.215],
@@ -208,9 +311,17 @@ function mantle() {
     mint,
     40
   );
+  const pigment = body.getAttribute('color'),
+    positions = body.getAttribute('position'),
+    top = new THREE.Color(0x48edc3),
+    tone = new THREE.Color();
+  for (let i = 0; i < positions.count; i++) {
+    tone.set(0x11aa9f).lerp(top, THREE.MathUtils.smoothstep(positions.getY(i), 0.43, 1.46));
+    pigment.setXYZ(i, tone.r, tone.g, tone.b);
+  }
   // Mantle fins fold away from the face, with the pointed tips visible from the back.
   for (const s of [-1, 1]) {
-    shell.tube(
+    skin.tube(
       [
         [s * 0.24, 1.29, -0.01],
         [s * 0.36, 1.21, -0.06],
@@ -220,7 +331,7 @@ function mantle() {
       [0.083, 0.097, 0.07, 0.014],
       mint
     );
-    shell.tube(
+    skin.tube(
       [
         [s * 0.328, 1.22, -0.08],
         [s * 0.443, 1.13, -0.1],
@@ -230,18 +341,29 @@ function mantle() {
       shade
     );
   }
-  shell.finish(puppet, 0.017);
+  skin.finish(puppet, 0.012);
+  fieldPack(puppet);
   // Each eye pixel follows the curved surface of the mantle. Both pixel silhouettes and the
   // recess around the mouth follow the red/blue 114×124 campaign sprite.
-  const eyeRows = ['.1111.', '122221', '123421', '122321', '122221', '.1111.'];
+  const eyeRows = ['.1111.', '122221', '123421', '122321', '122221', '.1111.'],
+    eyes = joint(puppet, 'eyes'),
+    glints = new Clay(lamps);
   function faceDepth(x: number, y: number) {
     const rx = y < 0.62 ? 0.386 : 0.4,
       rz = y < 0.62 ? 0.284 : 0.302;
     return rz * Math.sqrt(Math.max(0.03, 1 - (x / rx) ** 2));
   }
-  function pixel(x: number, y: number, width: number, height: number, color: number, relief: number) {
+  function pixel(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    color: number,
+    relief: number,
+    luminous = false
+  ) {
     const slope = (faceDepth(x + 0.006, y) - faceDepth(x - 0.006, y)) / 0.012;
-    shell.box(
+    (luminous ? glints : shell).box(
       [x, y, faceDepth(x, y) + 0.009 + relief],
       [width * Math.hypot(1, slope) * 1.012, height, 0.014 + relief],
       color,
@@ -250,38 +372,57 @@ function mantle() {
   }
   for (const s of [-1, 1]) {
     const palette =
-      s < 0 ? [0, 0x40191d, 0x961e25, 0x60191a, 0xffb6a9] : [0, 0x0a1335, 0x182954, 0x0a193b, 0x93dccc];
+      s < 0 ? [0, 0x40191d, 0xa11e25, 0x60191a, 0xffefe7] : [0, 0x0a1335, 0x182954, 0x0a193b, 0xe3fffc];
     eyeRows.forEach((row, iy) =>
       [...row].forEach((digit, ix) => {
         if (digit !== '.')
           pixel(
-            s * 0.207 + (ix - 2.5) * 0.034,
-            0.735 + (2.5 - iy) * 0.036,
-            0.034,
-            0.036,
+            s * 0.199 + (ix - 2.5) * 0.038,
+            0.773 + (2.5 - iy) * 0.041,
+            0.038,
+            0.041,
             palette[+digit],
-            digit === '4' ? 0.012 : 0.004
+            digit === '4' ? 0.012 : 0.004,
+            digit === '4'
           );
       })
     );
+    pixel(s * 0.199 - 0.041, 0.735, 0.019, 0.021, s < 0 ? 0xff9c7d : 0x84e1e5, 0.012, true);
   }
+  shell.finish(eyes);
+  glints.finish(eyes);
   for (const [x, y] of [
-    [-0.067, 0.536],
-    [-0.034, 0.508],
-    [0, 0.508],
-    [0.034, 0.508],
-    [0.067, 0.536],
+    [-0.067, 0.586],
+    [-0.034, 0.558],
+    [0, 0.558],
+    [0.034, 0.558],
+    [0.067, 0.586],
   ])
     pixel(x, y, 0.036, 0.029, 0x10273a, 0.003);
+  shell.finish(joint(puppet, 'smile'));
+  for (const s of [-1, 1]) {
+    pixel(s * 0.232, 0.605, 0.067, 0.026, 0xff9c92, 0.004, true);
+    pixel(s * 0.276, 0.61, 0.019, 0.018, 0xffd1b5, 0.004, true);
+  }
   // Three small stepped highlights run up one side of the pointed hood.
   for (const [x, y, z, w, h] of [
     [0.175, 1.305, 0.194, 0.053, 0.07],
     [0.109, 1.398, 0.161, 0.057, 0.037],
     [0.128, 1.35, 0.187, 0.055, 0.063],
   ]) {
-    shell.box([-x, y, z], [w, h, 0.011], light, [0, -0.48, 0]);
+    glints.box([-x, y, z], [w, h, 0.011], light, [0, -0.48, 0]);
   }
-  shell.finish(puppet);
+  for (const s of [-1, 1]) {
+    for (const [x, y, z, r] of [
+      [0.306, 1.23, -0.142, 0.03],
+      [0.374, 1.202, -0.152, 0.023],
+      [0.416, 1.16, -0.144, 0.014],
+      [0.175, 1.266, -0.209, 0.028],
+      [0.233, 1.23, -0.197, 0.017],
+    ])
+      glints.put(new THREE.SphereGeometry(1, 8, 5), light, [x * s, y, z], [r, r, r * 0.38], [0, -s * 0.6, 0]);
+  }
+  glints.finish(puppet);
   const arms: { root: V; points: V[]; radii: number[] }[] = [];
   for (const s of [-1, 1]) {
     arms.push({
@@ -326,34 +467,63 @@ function mantle() {
       radii: [0.088, 0.08, 0.059, 0.03],
     });
   }
+  // A single skin blends each arm into its independently animated curl. The outline
+  // follows the same weights, so there are no joints to split open mid-stride.
+  const bones: THREE.Bone[] = [];
   arms.forEach(({ root: at, points, radii }, i) => {
-    const arm = joint(puppet, 'arm' + i, at),
-      a = new Clay(),
-      cut = 2;
-    a.tube(points.slice(0, cut + 1), radii.slice(0, cut + 1), mint);
-    a.finish(arm, 0.007);
-    const end = joint(arm, 'curl' + i, points[cut]),
-      b = new Clay();
-    const local = points.slice(cut).map((p) => p.map((val, j) => val - points[cut][j]) as V);
-    b.egg([0, 0, 0], [radii[cut] * 0.96, radii[cut] * 0.96, radii[cut] * 0.96], mint);
-    b.tube(local, radii.slice(cut), mint);
-    if (i % 4 === 0) {
-      for (const u of [0.4, 0.72]) {
-        const q = new THREE.CatmullRomCurve3(local.map(v)).getPoint(u);
-        b.egg([q.x, q.y, q.z + 0.045], [0.024, 0.026, 0.009], light);
+    const arm = new THREE.Bone(),
+      end = new THREE.Bone(),
+      side = i % 4 === 0;
+    arm.name = 'arm' + i;
+    end.name = 'curl' + i;
+    arm.position.set(...at);
+    end.position.set(...points[2]);
+    puppet.add(arm);
+    arm.add(end);
+    bones.push(arm, end);
+    function weight(part: THREE.BufferGeometry) {
+      const pos = part.getAttribute('position'),
+        indices = new THREE.Uint16BufferAttribute(new Uint16Array(pos.count * 4), 4),
+        weights = new THREE.Float32BufferAttribute(new Float32Array(pos.count * 4), 4);
+      for (let k = 0; k < pos.count; k++) {
+        const curl = side
+          ? THREE.MathUtils.smoothstep(Math.abs(pos.getX(k)), 0.13, 0.26)
+          : THREE.MathUtils.smoothstep(-pos.getY(k), 0.17, 0.37);
+        indices.setXY(k, i * 2, i * 2 + 1);
+        weights.setXY(k, 1 - curl, curl);
+      }
+      part.setAttribute('skinIndex', indices);
+      part.setAttribute('skinWeight', weights);
+      part.translate(...at);
+    }
+    weight(skin.tube(points, radii, mint, 12, true));
+    if (side) {
+      const curve = new THREE.CatmullRomCurve3(points.map(v));
+      for (const u of [0.68, 0.795, 0.897]) {
+        const q = curve.getPointAt(u);
+        weight(
+          skin.put(
+            new THREE.SphereGeometry(1, 8, 5),
+            light,
+            [q.x, q.y, q.z + 0.055 - (u - 0.68) * 0.074],
+            [0.021, 0.021, 0.012]
+          )
+        );
       }
     }
-    b.finish(end, 0.007);
   });
+  puppet.updateMatrixWorld();
+  skin.finish(puppet, 0.007, new THREE.Skeleton(bones));
   return root;
 }
 
 function instance(key: string, build: () => THREE.Group) {
   if (!prototypes.has(key)) prototypes.set(key, build());
-  const result = prototypes.get(key)!.clone(true),
-    parts: Record<string, THREE.Group> = {};
+  const source = prototypes.get(key)!,
+    result = key === 'minty' ? (cloneRig(source) as THREE.Group) : source.clone(true),
+    parts: Record<string, THREE.Object3D> = {};
   result.traverse((obj) => {
-    if (obj instanceof THREE.Group && obj.name) parts[obj.name] = obj;
+    if (obj.name && (obj instanceof THREE.Group || obj instanceof THREE.Bone)) parts[obj.name] = obj;
   });
   joints.set(result, parts);
   return result;
@@ -366,22 +536,48 @@ export function poseMinty(group: THREE.Group, t: number, speed: number, airborne
   const j = joints.get(group);
   if (!j) return;
   const step = Math.min(1, Math.abs(speed) / 6),
-    pulse = Math.sin(t * (airborne ? 4.4 : 8.8));
-  j.mantle.position.y = Math.sin(t * 2.5) * 0.014 + Math.abs(pulse) * step * 0.068;
+    pulse = Math.sin(t * 8.8),
+    stride = airborne ? 0 : step,
+    breath = Math.sin(t * 2.5),
+    hello = airborne ? 0 : (1 - step) * THREE.MathUtils.smoothstep(Math.sin(t * 0.77 - 1.8), 0.81, 0.983),
+    stretch = airborne ? 0.037 : 0.011 * breath + stride * 0.032 * (2 * Math.abs(pulse) - 1);
+  j.mantle.position.y = breath * 0.01 + Math.abs(pulse) * stride * 0.066;
   j.mantle.rotation.x = hooked ? -0.18 : airborne ? -0.08 : 0.09 * step;
-  j.mantle.scale.set(1 + step * pulse * 0.013, 1 - step * pulse * 0.022, 1 + step * pulse * 0.013);
+  j.mantle.rotation.y = -hello * 0.185;
+  j.mantle.rotation.z = Math.sin(t * 1.6) * 0.012 - pulse * stride * 0.042 - 0.044 * hello;
+  j.mantle.scale.set(1 - stretch / 2, 1 + stretch, 1 - stretch / 2);
+  // Keep the centre of both eyes fixed during a blink. The two cycles vary the interval.
+  const blink = Math.max(
+    0.065,
+    Math.min(1, Math.abs(Math.sin(t * 0.91 + 1.1 + 0.32 * Math.sin(t * 1.3))) * 9)
+  );
+  j.eyes.scale.y = blink;
+  j.eyes.position.y = 0.773 * (1 - blink);
+  j.smile.scale.x = 1 + hello * 0.18;
+  j.smile.scale.y = airborne ? 1.33 : 1 + 0.32 * hello;
+  j.smile.position.y = 0.56 * (1 - j.smile.scale.y);
+  j.satchel.position.y = 0.87 - Math.cos(t * 17.6 - 0.6) * stride * 0.022;
+  j.satchel.rotation.z = Math.sin(t * 8.8 - 0.45) * stride * 0.064;
+  j.ribbon.rotation.set(0.34 * step + 0.21 * Math.sin(t * 6), 0.11 * Math.sin(t * 4.5), breath * 0.105);
   for (let i = 0; i < 8; i++) {
     const s = i < 4 ? -1 : 1,
-      phase = t * (2.2 + step * 6.2) + (i % 4) * 1.59 + (s > 0 ? 2.9 : 0);
+      offset = (i % 4) * 1.59 + (s > 0 ? Math.PI : 0),
+      phase = t * 8.8 + offset,
+      rest = t * 2.2 + offset;
     j['arm' + i].rotation.set(
-      Math.sin(phase) * (0.055 + step * 0.38) + (airborne ? 0.16 : 0),
+      Math.sin(rest) * 0.055 + Math.sin(phase) * stride * 0.43 + (airborne ? 0.16 : 0),
       0,
-      s * Math.sin(phase * 0.71) * 0.057 + (hooked && i % 4 === 0 ? -s * 0.45 : 0)
+      s * Math.sin(rest * 0.71) * 0.057 +
+        (i % 4 === 0
+          ? s * (hooked ? 0.91 : airborne ? 0.46 : s > 0 ? hello * (0.73 + 0.18 * pulse) : 0)
+          : airborne
+            ? s * (0.22 + Math.sin(phase) * 0.173)
+            : 0)
     );
     j['curl' + i].rotation.set(
-      Math.sin(phase - 0.8) * (0.09 + 0.19 * step),
-      s * Math.cos(phase) * 0.06,
-      s * Math.cos(phase - 0.7) * 0.13
+      Math.sin(rest - 0.8) * 0.09 + Math.sin(phase - 0.8) * stride * 0.23,
+      s * Math.cos(rest) * 0.06,
+      s * Math.cos(rest - 0.7) * 0.13 + (i === 4 ? hello * Math.sin(t * 14) * 0.49 : 0)
     );
   }
 }
@@ -427,49 +623,32 @@ function leaf(clay: Clay, a: V, b: V, width: number, depth: number, normal: V, c
   clay.surface(verts, ix, color);
 }
 
-function beak(clay: Clay, root: V, tip: V, width: number, height: number, upper: number, lower: number) {
-  const [x, y, z] = root,
-    [tx, ty, tz] = tip;
-  const vertices = [
-    x - width,
-    y,
-    z,
-    x + width,
-    y,
-    z,
-    x,
-    y + height,
-    z - 0.017,
-    x,
-    y - height * 0.56,
-    z,
-    tx,
-    ty,
-    tz,
-  ];
-  clay.surface(vertices, [0, 4, 2, 2, 4, 1, 0, 2, 1], upper);
-  clay.surface(vertices, [1, 4, 3, 3, 4, 0, 1, 3, 0], lower);
-}
 function eye(clay: Clay, where: V, side: number, scale: number, iris: number) {
   const [x, y, z] = where;
-  clay.egg([x, y, z], [scale * 0.52, scale, scale], iris);
-  clay.egg([x + side * 0.008, y + 0.001, z + 0.004], [scale * 0.52, scale * 0.69, scale * 0.73], 0x1c2231);
-  clay.egg(
-    [x + side * scale * 0.51, y + scale * 0.27, z + scale * 0.19],
-    [0.006, scale * 0.21, scale * 0.19],
-    0xfff5d9
-  );
+  const sphere = (dx: number, dy: number, dz: number, w: number, h: number, d: number, col: number) => {
+    clay.put(
+      new THREE.SphereGeometry(1, 12, 8),
+      col,
+      [x + dx * scale, y + dy * scale, z + dz * scale],
+      [w * scale, h * scale, d * scale],
+      [0, 0.409 * side, 0]
+    );
+  };
+  sphere(0, 0, 0, 1, 1.09, 0.706, iris);
+  sphere(side * 0.091, 0.04, 0.213, 0.906, 0.976, 0.649, 0x1b1b30);
+  sphere(side * 0.205 - 0.211, 0.351, 0.753, 0.223, 0.239, 0.131, 0xfffff8);
+  sphere(side * 0.23 + 0.192, -0.214, 0.713, 0.093, 0.102, 0.085, 0xfee4af);
 }
 
 function bird(species: 'reedskipper' | 'tickerjay') {
   const rail = species === 'reedskipper',
     root = new THREE.Group(),
     body = joint(root, 'body'),
-    chest = new Clay();
-  const back = rail ? 0xa5673c : 0x426d9b,
-    breast = rail ? 0xd6a165 : 0xa9c8c6;
-  chest.egg([0, 0.43, -0.025], [0.195, 0.193, rail ? 0.31 : 0.255], back, [-0.27, 0, 0]);
-  chest.egg([0, 0.428, 0.082], [0.182, 0.178, 0.195], breast, [-0.32, 0, 0]);
+    chest = new Clay(enamel);
+  const back = rail ? 0xbd6a36 : 0x3363b4,
+    breast = rail ? 0xffcd82 : 0xc9f5f3;
+  chest.egg([0, 0.421, -0.025], [0.211, 0.221, rail ? 0.31 : 0.255], back, [-0.27, 0, 0]);
+  chest.egg([0, 0.403, 0.089], [0.199, 0.209, 0.206], breast, [-0.32, 0, 0]);
   if (rail) {
     for (const s of [-1, 1])
       for (let i = 0; i < 3; i++)
@@ -484,50 +663,53 @@ function bird(species: 'reedskipper' | 'tickerjay') {
     chest.egg([0, 0.511, 0.14], [0.141, 0.072, 0.148], 0xdeebda);
   }
   chest.finish(body);
-  const neck = joint(body, 'head', [0, 0.56, 0.14]),
-    h = new Clay();
-  h.egg(
-    [0, 0.054, 0.015],
-    [rail ? 0.118 : 0.155, rail ? 0.099 : 0.134, rail ? 0.151 : 0.146],
-    rail ? 0xae753f : 0x4b79a4
+  const neck = joint(body, 'head', [0, 0.557, 0.136]),
+    h = new Clay(enamel);
+  h.put(
+    new THREE.SphereGeometry(1, 22, 14),
+    rail ? 0xd58046 : 0x4f98cf,
+    [0, 0.073, 0.01],
+    [rail ? 0.177 : 0.19, rail ? 0.153 : 0.17, 0.177]
   );
   for (const s of [-1, 1]) {
-    h.egg(
-      [s * (rail ? 0.093 : 0.121), 0.031, 0.052],
-      [rail ? 0.026 : 0.033, 0.047, 0.084],
-      rail ? 0xce9756 : 0xe6e9c9
-    );
-    leaf(
-      h,
-      [s * (rail ? 0.106 : 0.133), 0.077, 0.098],
-      [s * (rail ? 0.106 : 0.14), 0.07, -0.035],
-      0.019,
-      0.008,
-      [s, 0.2, 0],
-      rail ? 0x513d2d : 0x233d55
-    );
-    eye(h, [s * (rail ? 0.112 : 0.143), 0.083, 0.061], s, rail ? 0.023 : 0.028, rail ? 0xd6a34a : 0xe6b455);
-  }
-  if (!rail) {
-    for (let i = -1; i <= 1; i++)
-      leaf(
-        h,
-        [i * 0.036, 0.107, -0.015],
-        [i * 0.042, 0.196 - Math.abs(i) * 0.016, -0.085],
-        0.031,
-        0.015,
-        [0, 1, 0.2],
-        i === 0 ? 0x395f83 : 0x4f85af
+    h.egg([s * 0.073, 0.027, 0.086], [0.091, 0.067, 0.077], rail ? 0xffd890 : 0xe6f6e9);
+    if (rail)
+      h.tube(
+        [
+          [s * 0.119, 0.094, 0.122],
+          [s * 0.157, 0.101, 0.051],
+          [s * 0.171, 0.101, -0.044],
+        ],
+        [0.018, 0.025, 0.001],
+        0x793722
       );
+    h.egg([s * 0.123, 0.024, 0.145], [0.026, 0.013, 0.011], rail ? 0xff9074 : 0xa3d1ed, [0, s * 0.47, 0]);
+    eye(h, [s * 0.094, 0.091, 0.148], s, rail ? 0.046 : 0.052, rail ? 0xf9b443 : 0x96dfed);
   }
-  beak(
-    h,
-    [0, 0.054, rail ? 0.142 : 0.143],
-    [0, rail ? 0.037 : 0.048, rail ? 0.371 : 0.248],
-    rail ? 0.042 : 0.052,
-    rail ? 0.026 : 0.043,
-    rail ? 0xc69255 : 0x36434d,
-    rail ? 0x996b3c : 0x202c38
+  for (let i = -1; i <= 1; i++) {
+    const lift = (rail ? 0.275 : 0.341) - Math.abs(i) * 0.034;
+    h.tube(
+      [
+        [i * 0.042, 0.202, 0.017],
+        [i * 0.051, lift - 0.038, -0.013],
+        [i * 0.067, lift, -0.066],
+        [i * 0.083, lift - 0.012, -0.112],
+      ],
+      [0.026, 0.038, 0.026, 0.004],
+      rail ? (i ? 0x90472e : 0xf5a34c) : i ? 0x284d98 : 0x65c4e9
+    );
+  }
+  h.egg([0, 0.023, 0.19], [0.051, 0.03, 0.072], rail ? 0xca6532 : 0x223149);
+  h.tube(
+    [
+      [0, 0.056, 0.143],
+      [0, 0.057, 0.193],
+      [0, 0.045, rail ? 0.29 : 0.229],
+      [0, 0.037, rail ? 0.372 : 0.285],
+    ],
+    [0.042, 0.048, 0.028, 0.004],
+    rail ? 0xffb336 : 0x2b4167,
+    12
   );
   h.finish(neck);
   const tail = joint(body, 'tail', [0, 0.44, -0.19]),
@@ -543,8 +725,8 @@ function bird(species: 'reedskipper' | 'tickerjay') {
   }
   fan.finish(tail);
   for (const s of [-1, 1]) {
-    const wing = joint(body, 'wing' + s, [s * 0.143, 0.511, 0.055]),
-      w = new Clay();
+    const wing = joint(body, 'wing' + s, [s * 0.17, 0.511, 0.055]),
+      w = new Clay(enamel);
     w.egg([s * 0.013, -0.025, -0.08], [0.049, 0.094, 0.166], rail ? 0x897042 : 0x416b98, [
       -0.29,
       0,
@@ -575,7 +757,7 @@ function bird(species: 'reedskipper' | 'tickerjay') {
     w.finish(wing);
     const leg = joint(body, 'leg' + s, [s * 0.069, 0.31, 0]),
       foot = new Clay(),
-      footColor = rail ? 0xa7854b : 0x52606a;
+      footColor = rail ? 0xed9f39 : 0x37385b;
     foot.tube(
       [
         [0, 0, 0],
@@ -583,10 +765,11 @@ function bird(species: 'reedskipper' | 'tickerjay') {
         [s * 0.018, -0.255, 0.003],
         [s * 0.02, -0.278, 0.023],
       ],
-      [0.022, 0.017, 0.012, 0.012],
+      [0.027, 0.023, 0.018, 0.02],
       footColor,
       6
     );
+    foot.egg([s * 0.02, -0.271, 0.043], [0.048, 0.031, 0.076], footColor);
     for (const direction of [-1, 0, 1]) {
       const len = rail ? 0.15 : 0.083;
       foot.tube(
@@ -595,7 +778,7 @@ function bird(species: 'reedskipper' | 'tickerjay') {
           [s * 0.02 + direction * len * 0.35, -0.286, 0.056],
           [s * 0.02 + direction * len * 0.57, -0.295, 0.035 + len * (1 - Math.abs(direction) * 0.12)],
         ],
-        [0.012, 0.009, 0.002],
+        [0.017, 0.014, 0.009],
         footColor,
         5
       );
@@ -625,14 +808,27 @@ function coilback() {
   }
   b.finish(body);
   const head = joint(body, 'head', [0, 0.258, 0.215]),
-    h = new Clay();
-  h.egg([0, 0.021, 0.073], [0.166, 0.093, 0.173], 0x58a799);
-  h.egg([0, -0.012, 0.113], [0.153, 0.062, 0.13], 0x96c39d);
+    h = new Clay(enamel);
+  h.egg([0, 0.021, 0.073], [0.213, 0.13, 0.194], 0x56c5a8);
+  h.egg([0, -0.038, 0.117], [0.19, 0.087, 0.156], 0xbae7b0);
   for (const s of [-1, 1]) {
-    h.egg([s * 0.106, 0.068, 0.11], [0.053, 0.055, 0.069], 0x3e837c);
-    eye(h, [s * 0.141, 0.079, 0.131], s, 0.036, 0xe3b759);
-    h.egg([s * 0.061, 0.052, 0.212], [0.012, 0.006, 0.009], 0x2a5b59);
+    h.egg([s * 0.119, 0.08, 0.127], [0.085, 0.09, 0.089], 0x49b09c);
+    eye(h, [s * 0.131, 0.094, 0.19], s, 0.052, 0xffce6d);
+    h.egg([s * 0.046, 0.043, 0.26], [0.012, 0.009, 0.007], 0x2a5b59);
+    h.egg([s * 0.156, 0.008, 0.202], [0.027, 0.011, 0.01], 0xf9b59b, [0, 0.78 * s, 0]);
   }
+  h.tube(
+    [
+      [-0.098, 0.002, 0.251],
+      [-0.059, -0.017, 0.269],
+      [0, -0.022, 0.274],
+      [0.059, -0.017, 0.269],
+      [0.098, 0.002, 0.251],
+    ],
+    [0.003, 0.007, 0.007, 0.007, 0.003],
+    0x1e4e55,
+    6
+  );
   h.finish(head);
   const tail = joint(body, 'tail', [0, 0.23, -0.276]),
     t = new Clay();
@@ -708,17 +904,24 @@ function wheel(clay: Clay, radius: number, count: number, spoke: number, rim: nu
 }
 
 function guideRing(clay: Clay, at: V, radius: number) {
-  clay.rim(at, radius, radius * 0.194, c.brass);
-  clay.rim([at[0], at[1], at[2] + radius * 0.072], radius * 0.76, radius * 0.067, c.jade);
-  for (const x of [-1, 1])
-    clay.egg([at[0] + x * radius, at[1], at[2]], [radius * 0.23, radius * 0.27, radius * 0.26], c.gold);
+  clay.rim(at, radius, radius * 0.194, c.amber);
+  clay.rim(at, radius * 0.803, radius * 0.075, c.aqua);
+  for (const s of [-1, 1])
+    clay.drum(
+      [at[0] + s * radius, at[1], at[2]],
+      0.225 * radius,
+      0.225 * radius,
+      0.51 * radius,
+      c.ivory,
+      [0, 0, 0.14]
+    );
 }
 
 function anchor(bough: boolean) {
   const root = new THREE.Group(),
     shaft = joint(root, 'support'),
-    p = new Clay(),
-    top = new Clay();
+    p = new Clay(bough ? paint : enamel),
+    top = new Clay(lamps);
   if (bough) {
     p.tube(
       [
@@ -788,24 +991,51 @@ function anchor(bough: boolean) {
     }
     for (let i = 0; i < 3; i++)
       p.rim([-0.39 + i * 0.075, 0.22 + i * 0.055, 0.025], 0.17, 0.025, c.brass, [0, 0.2, -0.85]);
+    p.finish(shaft);
   } else {
     const a: V = [-0.93, -7.8, -0.28],
-      b: V = [-0.62, 0.46, -0.18];
-    p.beam(a, b, 0.21, c.blue, 0.14, 8);
-    p.beam([-1.48, -7.8, -0.36], [-0.93, -3.1, -0.24], 0.14, c.iron, 0.096);
-    for (let i = 0; i < 7; i++) {
-      const y = -7 + i * 0.93;
-      p.box([-0.82 + i * 0.026, y, -0.15], [0.51, 0.07, 0.23], c.brass);
+      b: V = [-0.65, -0.411, -0.18];
+    p.beam(a, b, 0.183, c.petrol, 0.118, 12);
+    p.beam([-1.34, -7.8, -0.36], [-0.859, -3.42, -0.24], 0.13, c.copper, 0.068);
+    const axis = (y: number) =>
+      v(a)
+        .lerp(v(b), (y - a[1]) / (b[1] - a[1]))
+        .toArray() as V;
+    for (let i = 0; i < 3; i++) {
+      const y = -6.89 + i * 2.013,
+        radius = 0.201 - i * 0.014;
+      p.beam(axis(y), axis(y + 1.698), radius, c.ivory, radius - 0.015, 12);
+      p.beam(axis(y), axis(y + 0.121), radius + 0.018, c.copper, radius + 0.018, 12);
+      p.beam(axis(y - 0.145), axis(y - 0.081), radius - 0.01, c.amber, radius - 0.01, 12);
     }
-    p.beam([-0.74, -1.03, -0.18], [0.1, 0.49, 0], 0.072, c.iron);
-    p.beam([-0.72, 0.49, -0.18], [0.13, 0.49, 0], 0.115, c.gold);
-    p.drum([-0.88, -7.3, -0.25], 0.37, 0.48, 0.5, c.iron);
-    p.box([-0.63, -0.62, -0.04], [0.41, 0.67, 0.12], c.teal);
-    for (let i = 0; i < 3; i++) p.box([-0.63, -0.79 + i * 0.16, 0.023], [0.28, 0.045, 0.04], c.cream);
+    p.drum([-0.94, -7.28, -0.261], 0.289, 0.483, 0.479, c.petrol);
+    // The bracket is fixed to the ring. Only the mast stretches on steep terrain.
+    p.finish(shaft);
+    p.tube(
+      [
+        [-0.713, -1.069, -0.198],
+        [-0.633, 0.31, -0.192],
+        [-0.47, 0.577, -0.15],
+        [0.114, 0.577, 0.026],
+      ],
+      [0.116, 0.143, 0.13, 0.087],
+      c.petrol,
+      10
+    );
+    p.beam([-0.717, -0.008, -0.22], [-0.235, 0.572, -0.059], 0.044, c.copper);
+    p.rounded([-0.642, -0.679, -0.128], [0.386, 0.73, 0.293], 0.087, c.petrol);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        p.box([-0.642, -0.85 + 0.134 * i, -0.128 + s * 0.15], [0.254, 0.053, 0.031], c.amber);
+      }
+    }
+    p.drum([-0.625, 0.566, -0.171], 0.124, 0.179, 0.231, c.copper);
+    p.rim(O, 0.404, 0.05, c.copper);
+    top.drum([-0.625, 0.734, -0.171], 0.094, 0.113, 0.146, c.aqua);
+    p.finish(root);
   }
-  p.finish(shaft);
-  top.beam([0, 0.49, 0], [0, 0.33, 0], 0.072, c.iron);
-  guideRing(top, O, 0.31);
+  top.beam([0, bough ? 0.49 : 0.579, 0], [0, 0.362, 0], 0.064, c.iron);
+  guideRing(top, O, 0.356);
   top.finish(root);
   return root;
 }
@@ -939,11 +1169,12 @@ function roof(m: Clay, at: V, width: number, length: number, rise: number, color
 }
 function porch(m: Clay, at: V, width: number, depth: number) {
   const [x, y, z] = at;
-  m.box(at, [width, 0.17, depth], c.pine);
-  for (let n = 0; n < 8; n++)
+  m.rounded([x, y - 0.074, z], [width - 0.14, 0.25, depth - 0.14], 0.085, c.petrol);
+  m.rounded(at, [width, 0.17, depth], 0.074, c.ivory);
+  for (let n = 0; n < 12; n++)
     m.box(
-      [x - width * 0.435 + n * width * 0.124, y + 0.1, z],
-      [width * 0.117, 0.043, depth - 0.02],
+      [x - width * 0.44 + n * width * 0.08, y + 0.1, z],
+      [width * 0.078, 0.043, depth - 0.11],
       n % 2 ? c.oak : 0xaa7b53
     );
   for (const s of [-1, 1])
@@ -955,17 +1186,43 @@ function porch(m: Clay, at: V, width: number, depth: number) {
         c.iron,
         0.089
       );
-      m.drum([x + s * width * 0.45, y - 0.17, z + f * depth * 0.4], 0.128, 0.128, 0.082, c.brass);
+      m.drum([x + s * width * 0.45, y - 0.21, z + f * depth * 0.4], 0.19, 0.128, 0.16, c.copper);
+      m.drum([x + s * (width * 0.45 + 0.06), 0.07, z + f * depth * 0.4], 0.15, 0.21, 0.31, c.petrol);
     }
 }
 function pad(m: Clay, color: number) {
-  m.drum([0, 0.046, 0], 0.54, 0.6, 0.09, c.iron, O, 12);
+  m.drum([0, 0.046, 0], 0.54, 0.6, 0.09, c.petrol, O, 24);
+  m.drum([0, 0.093, 0], 0.26, 0.27, 0.024, c.ink);
   m.rim([0, 0.097, 0], 0.49, 0.035, color, [HALF_PI, 0, 0]);
   for (let i = 0; i < 4; i++) {
     const a = i * HALF_PI;
     m.box([Math.sin(a) * 0.345, 0.103, Math.cos(a) * 0.345], [0.085, 0.025, 0.16], color, [0, a, 0]);
+    m.beam([0, 0.111, 0], [Math.sin(a) * 0.225, 0.111, Math.cos(a) * 0.225], 0.061, c.ivory, 0.001, 4);
   }
 }
+// Use the same scale, type and paint on the workbench, the summit signs and district buildings.
+export function drawPlaque(
+  pen: CanvasRenderingContext2D,
+  height: number,
+  title: string,
+  line: string,
+  color: string
+) {
+  pen.fillStyle = color;
+  pen.fillRect(0, 0, 512, height);
+  pen.strokeStyle = '#efbd6d';
+  pen.lineWidth = 3;
+  pen.strokeRect(5, 5, 502, height - 10);
+  pen.textAlign = 'center';
+  pen.fillStyle = '#fff9e7';
+  pen.font = '800 ' + Math.round(height * 0.41) + 'px "Avenir Next", sans-serif';
+  pen.fillText(title, 256, height * 0.5, 468);
+  pen.fillStyle = '#a9ffde';
+  pen.font = 'bold ' + Math.round(height * 0.205) + 'px "Menlo", monospace';
+  pen.fillText(line, 256, height * 0.8, 463);
+  for (const x of [14, 493]) pen.fillRect(x, height * 0.36, 5, height * 0.28);
+}
+
 // Painted signs are part of the building prototypes, so every outpost reuses its district's artwork.
 function enamelSign(
   root: THREE.Group,
@@ -977,122 +1234,276 @@ function enamelSign(
 ) {
   if (typeof document === 'undefined') return;
   const sheet = document.createElement('canvas');
-  sheet.width = 512;
-  sheet.height = 112;
+  sheet.width = 1024;
+  sheet.height = 224;
   const pen = sheet.getContext('2d');
   if (!pen) return;
-  pen.fillStyle = color;
-  pen.fillRect(0, 0, 512, 112);
-  pen.strokeStyle = '#e2ce94';
-  pen.lineWidth = 4;
-  pen.strokeRect(5, 5, 502, 102);
-  pen.textAlign = 'center';
-  pen.fillStyle = '#fff0c9';
-  pen.font = 'bold 38px Georgia, serif';
-  pen.fillText(title, 256, 54, 480);
-  pen.font = 'bold 22px monospace';
-  pen.fillText(line, 256, 86, 476);
+  pen.scale(2, 2);
+  drawPlaque(pen, 112, title, line, color);
   const ink = new THREE.CanvasTexture(sheet);
   ink.colorSpace = THREE.SRGBColorSpace;
+  ink.anisotropy = 4;
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(width, (width * sheet.height) / sheet.width),
-    new THREE.MeshBasicMaterial({ map: ink })
+    new THREE.MeshBasicMaterial({ map: ink, toneMapped: false })
   );
   sign.position.set(...position);
   root.add(sign);
 }
 function station() {
   const root = new THREE.Group(),
-    m = new Clay();
+    m = new Clay(enamel),
+    light = new Clay(lamps);
   pad(m, c.jade);
   porch(m, [0, 0.61, -2.15], 3.0, 1.8);
-  m.box([0.03, 1.51, -2.53], [2.56, 1.75, 0.92], 0x557c73);
-  for (const x of [-0.86, -0.42, 0.03, 0.48, 0.93]) m.box([x, 1.49, -2.051], [0.044, 1.63, 0.034], c.oak);
-  m.box([0.18, 1.45, -2.012], [0.69, 1.22, 0.055], c.pine);
-  m.box([0.18, 1.64, -1.97], [0.51, 0.52, 0.035], 0x8fc8c3);
-  m.box([-0.72, 1.77, -1.999], [0.57, 0.48, 0.088], c.brass);
-  m.box([-0.72, 1.77, -1.936], [0.48, 0.39, 0.047], 0x92bfc0);
-  for (const x of [-1.19, 1.23]) m.beam([x, 0.73, -1.42], [x, 2.53, -1.42], 0.074, c.oak);
-  roof(m, [0, 2.42, -2.15], 3.2, 2.21, 0.66, c.teal);
-  m.beam([-1.38, 0.64, -2.65], [-1.38, 3.52, -2.65], 0.047, c.brass);
-  leaf(m, [-1.37, 3.48, -2.65], [-0.63, 3.23, -2.65], 0.141, 0.018, [0, 0, 1], c.brick);
-  m.box([0.9, 1.11, -1.3], [0.54, 0.44, 0.4], c.iron, [0.1, 0, 0]);
-  m.box([0.9, 1.25, -1.085], [0.35, 0.13, 0.025], c.jade);
-  enamelSign(root, [0, 2.37, -1.03], 1.76, 'Field Station', 'SLOP SURVEY · 2026', '#295950');
+  // Wrap-around glazing under a broad visor. Keep the approach to the compass pad clear.
+  m.rounded([0, 1.54, -2.52], [2.62, 1.76, 1.09], 0.21, c.ivory);
+  m.rounded([0, 1.711, -2.5], [2.68, 0.86, 1.16], 0.18, c.petrol);
+  m.rounded([0, 1.73, -2.49], [2.71, 0.61, 1.19], 0.18, 0x317689);
+  for (const s of [-1, 1]) {
+    for (const x of [0.8, 1.1]) m.box([x * s, 1.72, -1.894], [0.054, 0.72, 0.062], c.petrol);
+    light.box([s * 0.8, 1.973, -1.884], [0.72, 0.037, 0.023], c.aqua);
+    m.rounded([s * 0.85, 1.254, -1.936], [0.8, 0.102, 0.13], 0.038, c.copper);
+    for (let i = 0; i < 4; i++)
+      m.box([s * 1.307, 1.05, -2.71 + i * 0.136], [0.021, 0.266, 0.059], c.iron, [0.19, 0, 0]);
+    // Splayed front supports with cable channels.
+    m.beam([s * 1.31, 0.7, -1.4], [s * 1.43, 2.53, -1.36], 0.079, c.petrol, 0.052);
+    m.beam([s * 1.31, 0.71, -1.4], [s * 1.337, 1.1, -1.39], 0.113, c.copper, 0.1);
+    m.beam([s * 1.41, 2.04, -1.36], [s * 1.03, 2.56, -1.36], 0.061, c.copper);
+    light.beam([s * 1.34, 1.15, -1.33], [s * 1.4, 2, -1.3], 0.018, c.aqua);
+    m.rounded([s * 0.183, 1.465, -1.825], [0.354, 1.48, 0.15], 0.064, c.petrol);
+    m.rounded([s * 0.183, 1.755, -1.75], [0.239, 0.59, 0.055], 0.027, 0x5fa4ab);
+    m.box([s * 0.081, 1.236, -1.735], [0.035, 0.32, 0.052], c.amber);
+  }
+  for (let i = 0; i < 3; i++) {
+    const z = -0.763 - i * 0.195;
+    m.rounded([0, 0.12 + i * 0.21, z], [1.13, 0.188, 0.271], 0.045, c.petrol);
+    m.box([0, 0.16 + i * 0.21, z + 0.137], [0.97, 0.038, 0.026], c.amber);
+  }
+  m.rounded([0, 2.466, -2.106], [3.205, 0.29, 2.235], 0.143, c.petrol);
+  m.rounded([0, 2.661, -2.085], [3.365, 0.315, 2.41], 0.155, c.ivory);
+  m.rounded([0, 2.82, -2.32], [2.84, 0.175, 1.47], 0.082, c.petrol);
+  for (let i = 0; i < 7; i++)
+    m.box([0.734, 2.921, -2.9 + i * 0.188], [1.18, 0.043, 0.159], i % 2 ? c.blue : c.edge, [0.21, 0, 0]);
+  for (const x of [-1.227, 1.227]) light.box([x, 2.63, -0.881], [0.51, 0.065, 0.033], c.aqua);
+  m.rounded([0, 2.43, -1.008], [1.924, 0.486, 0.285], 0.083, c.copper);
+  enamelSign(root, [0, 2.43, -0.858], 1.84, 'Field Station', 'SLOP SURVEY · 2026', '#133b46');
+  // Survey dish turns on its own bearing. The feed stays fixed to the dish.
+  m.drum([-0.63, 3.028, -2.27], 0.22, 0.373, 0.3, c.copper);
+  m.drum([-0.63, 3.297, -2.27], 0.079, 0.137, 0.266, c.petrol);
+  const azimuth = joint(root, 'dish', [-0.63, 3.51, -2.27]),
+    dish = joint(azimuth, 'receiver');
+  dish.rotation.x = 0.84;
   m.finish(root);
+  m.lathe(
+    O,
+    [
+      [0.001, -0.087],
+      [0.245, -0.067],
+      [0.52, 0.027],
+      [0.738, 0.19],
+      [0.72, 0.221],
+      [0.49, 0.083],
+      [0.221, 0.015],
+      [0.001, 0],
+    ],
+    c.ivory,
+    32
+  );
+  m.rim([0, 0.207, 0], 0.729, 0.043, c.copper, [HALF_PI, 0, 0]);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * TAU) / 3;
+    m.beam([Math.cos(a) * 0.713, 0.21, Math.sin(a) * 0.713], [0, 0.602, 0], 0.019, c.petrol);
+  }
+  m.drum([0, 0.562, 0], 0.087, 0.115, 0.212, c.petrol);
+  m.drum([0, 0.664, 0], 0.102, 0.102, 0.067, c.amber);
+  m.finish(dish);
+  // A separate radio aerial doubles as a status beacon.
+  m.beam([1.19, 2.89, -2.85], [1.19, 3.99, -2.85], 0.052, c.petrol, 0.023);
+  m.drum([1.19, 3.841, -2.85], 0.089, 0.089, 0.093, c.copper);
+  light.drum([1.19, 3.978, -2.85], 0.066, 0.071, 0.193, c.amber);
+  m.rounded([0.919, 1.014, -1.45], [0.465, 0.574, 0.38], 0.07, c.petrol);
+  m.rounded([0.919, 1.33, -1.427], [0.594, 0.16, 0.41], 0.06, c.ivory, [0.45, 0, 0]);
+  light.box([0.919, 1.403, -1.381], [0.484, 0.027, 0.288], c.aqua, [0.45, 0, 0]);
+  m.finish(root);
+  light.finish(root);
   return root;
 }
 
 function deltaMill() {
   const root = new THREE.Group(),
-    m = new Clay();
+    m = new Clay(enamel),
+    light = new Clay(lamps);
   pad(m, c.jade);
   porch(m, [0, 1.05, -2.65], 4.12, 2.35);
-  m.box([0.55, 2.0, -2.91], [2.51, 1.85, 1.69], 0x9d7753);
-  for (let j = 0; j < 8; j++) m.box([-0.58 + j * 0.323, 2.0, -2.047], [0.028, 1.63, 0.047], c.pine);
-  m.box([0.56, 2.21, -2.008], [1.57, 0.9, 0.1], c.edge);
-  m.box([0.56, 2.21, -1.94], [1.42, 0.74, 0.044], 0x39676c);
-  for (let j = 0; j < 8; j++)
-    m.box([-0.03 + j * 0.17, 2.21, -1.9], [0.038, 0.7, 0.034], c.brass, [0, 0, -0.09]);
-  roof(m, [0.5, 2.95, -2.87], 2.97, 2.17, 0.89, c.teal);
-  m.drum([1.25, 3.67, -3.14], 0.14, 0.2, 1.25, c.edge);
-  m.drum([1.25, 4.31, -3.14], 0.25, 0.23, 0.09, c.copper);
-  m.drum([-1.47, 1.48, -3.12], 0.6, 0.49, 0.75, c.blue, O, 18);
-  m.rim([-1.47, 1.86, -3.12], 0.56, 0.075, c.copper, [HALF_PI, 0, 0]);
-  m.drum([-1.47, 1.79, -3.12], 0.51, 0.51, 0.083, 0x78b3a3);
-  m.tube(
-    [
-      [-1.47, 1.72, -2.8],
-      [-1.49, 1.74, -2.35],
-      [-1.6, 1.49, -1.96],
-      [-1.78, 1.47, -1.75],
-    ],
-    [0.12, 0.13, 0.12, 0.11],
-    c.teal
+  // A barrel-vaulted press building, with arch ribs and an exposed print head.
+  m.rounded([0.55, 1.943, -2.92], [2.57, 1.823, 1.75], 0.11, c.petrol);
+  const vault = new THREE.Shape();
+  vault.absarc(0, 0, 1.355, 0, Math.PI, false);
+  vault.closePath();
+  m.put(
+    new THREE.ExtrudeGeometry(vault, {
+      depth: 1.907,
+      curveSegments: 18,
+      bevelThickness: 0.055,
+      bevelSize: 0.053,
+      bevelSegments: 2,
+    }),
+    c.ivory,
+    [0.55, 2.789, -3.919],
+    ONE
   );
-  m.box([-0.3, 0.38, -0.79], [1.12, 0.18, 1.26], c.edge, [-0.19, 0, 0]);
-  for (let j = 0; j < 7; j++)
-    m.box([-0.77 + j * 0.152, 0.49, -0.8], [0.048, 0.1, 1.23], c.brass, [-0.19, 0, 0]);
-  const rotor = joint(root, 'mill-wheel', [-1.51, 1.19, -1.46]),
-    w = new Clay();
-  wheel(w, 1.0, 10, c.oak, c.iron);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * TAU) / 12;
-    w.box([Math.cos(a), Math.sin(a), -0.08], [0.11, 0.38, 0.39], i % 2 ? c.oak : c.timber, [0, 0, a]);
+  for (const z of [-3.834, -3.224, -2.603, -2.067])
+    m.put(new THREE.TorusGeometry(1.403, 0.047, 6, 36, Math.PI), c.copper, [0.55, 2.789, z]);
+  for (const s of [-1, 1]) {
+    m.rounded([0.55 + s * 1.239, 2.05, -2.009], [0.26, 1.77, 0.316], 0.069, c.ivory);
+    m.rounded([0.55 + s * 1.239, 1.376, -2.004], [0.297, 0.36, 0.356], 0.063, c.copper);
+    m.beam([0.55 + s * 1.39, 2.789, -3.921], [0.55 + s * 1.39, 2.789, -1.963], 0.078, c.copper);
+    for (let j = 0; j < 5; j++)
+      m.box([0.55 + s * 1.292, 2.167, -3.486 + j * 0.231], [0.046, 0.752, 0.147], c.blue, [0.22, 0, 0]);
+    light.box([0.55 + s * 1.239, 2.038, -1.845], [0.059, 0.763, 0.021], c.amber);
   }
-  w.finish(rotor);
+  m.drum([0.55, 3.21, -1.935], 0.729, 0.729, 0.115, c.petrol, [HALF_PI, 0, 0], 32);
+  m.rim([0.55, 3.21, -1.866], 0.687, 0.033, c.amber);
+  for (let i = 0; i < 7; i++) {
+    const a = ((i - 3) * Math.PI) / 7;
+    m.beam(
+      [0.55, 3.21, -1.855],
+      [0.55 + Math.sin(a) * 0.66, 3.21 + Math.cos(a) * 0.66, -1.855],
+      0.017,
+      c.blue
+    );
+  }
+  light.drum([0.55, 3.21, -1.834], 0.238, 0.238, 0.075, 0xffd373, [HALF_PI, 0, 0], 24);
+  m.rounded([0.55, 2.932, -1.877], [2.506, 0.583, 0.237], 0.083, c.copper);
   enamelSign(
     root,
-    [0.54, 2.86, -1.76],
-    2.14,
+    [0.55, 2.932, -1.752],
+    2.38,
     'The Paper Mill',
     'A MILLION MANUSCRIPTS · TWO REVIEWERS',
-    '#5d4230'
+    '#173c47'
   );
+  m.rounded([0.55, 1.995, -2.013], [1.922, 1.091, 0.214], 0.077, c.ink);
+  for (const y of [1.594, 2.327]) {
+    m.drum([0.55, y, -1.828], 0.131, 0.131, 1.688, c.edge, [0, 0, HALF_PI], 16);
+    for (const s of [-1, 1])
+      m.drum([0.55 + s * 0.836, y, -1.828], 0.172, 0.172, 0.149, c.copper, [0, 0, HALF_PI]);
+  }
+  m.rounded([0.55, 1.981, -1.926], [1.423, 0.417, 0.114], 0.052, 0x3e8b8b);
+  for (let i = 0; i < 9; i++)
+    light.box([-0.068 + i * 0.154, 1.981, -1.864], [0.032, 0.244, 0.023], c.aqua, [0, 0, -0.29]);
+  // Papers spool from the top roller as the water wheel turns.
+  const sheet = joint(root, 'mill-sheet', [0.55, 2.329, -1.67]),
+    paper = new Clay();
+  paper.box([0, -0.385, 0], [0.991, 0.77, 0.023], c.ivory);
+  for (let i = 0; i < 7; i++)
+    paper.box(
+      [0, -0.085 - i * 0.089, 0.015],
+      [i === 0 ? 0.551 : i === 6 ? 0.41 : 0.76, i === 0 ? 0.052 : 0.023, 0.017],
+      c.iron
+    );
+  paper.finish(sheet);
+  // Stacked heat fins and a diagnostic band around the high chimney.
+  m.drum([1.583, 3.647, -3.184], 0.212, 0.328, 2.359, c.petrol, O, 18);
+  for (let i = 0; i < 4; i++) m.drum([1.583, 4.057 + i * 0.108, -3.184], 0.298, 0.306, 0.06, c.ivory, O, 18);
+  m.drum([1.583, 4.735, -3.184], 0.32, 0.231, 0.22, c.copper, O, 18);
+  light.drum([1.583, 4.555, -3.184], 0.229, 0.229, 0.076, c.aqua, O, 18);
+  m.drum([-1.47, 1.713, -3.12], 0.6, 0.49, 1.131, c.petrol, O, 18);
+  m.rim([-1.47, 2.267, -3.12], 0.56, 0.075, c.copper, [HALF_PI, 0, 0]);
+  light.drum([-1.47, 2.239, -3.12], 0.517, 0.517, 0.067, c.aqua, O, 18);
+  m.tube(
+    [
+      [-1.47, 2.157, -2.89],
+      [-1.458, 2.157, -2.441],
+      [-1.61, 1.782, -2.137],
+      [-1.78, 1.47, -1.745],
+    ],
+    [0.121, 0.134, 0.12, 0.11],
+    c.copper
+  );
+  m.tube(
+    [
+      [-1.47, 1.793, -3.154],
+      [-1.47, 2.85, -3.154],
+      [-1.211, 3.047, -3.154],
+      [-0.813, 3.047, -3.154],
+    ],
+    [0.098, 0.11, 0.128, 0.11],
+    c.copper
+  );
+  m.beam([-1.51, 1.19, -2.602], [-1.51, 1.19, -1.351], 0.166, c.iron);
+  const rotor = joint(root, 'mill-wheel', [-1.51, 1.19, -1.266]),
+    w = new Clay(enamel);
+  wheel(w, 0.954, 8, c.petrol, c.copper);
+  w.rim([0, 0, -0.21], 0.934, 0.053, c.iron);
+  w.rim([0, 0, 0.069], 0.821, 0.041, c.petrol);
+  w.drum([0, 0, 0.055], 0.265, 0.265, 0.165, c.petrol, [HALF_PI, 0, 0], 24);
+  w.drum([0, 0, 0.146], 0.187, 0.187, 0.067, c.ivory, [HALF_PI, 0, 0], 8);
+  w.drum([0, 0, 0.195], 0.103, 0.103, 0.063, c.copper, [HALF_PI, 0, 0], 6);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * TAU) / 16;
+    w.box([Math.cos(a), Math.sin(a), -0.087], [0.118, 0.253, 0.43], i % 2 ? c.amber : c.ivory, [
+      0,
+      0,
+      a + 0.18,
+    ]);
+    if (i % 2 === 0)
+      w.drum(
+        [Math.cos(a) * 0.821, Math.sin(a) * 0.821, 0.073],
+        0.072,
+        0.072,
+        0.083,
+        c.amber,
+        [HALF_PI, 0, 0],
+        8
+      );
+  }
+  w.finish(rotor);
   m.finish(root);
+  light.finish(root);
   return root;
 }
 
 function bellExchange() {
   const root = new THREE.Group(),
-    m = new Clay();
+    m = new Clay(enamel),
+    lights = new Clay(lamps);
   pad(m, c.gold);
-  m.box([0, 0.19, -2.72], [3.78, 0.37, 2.67], 0x8d7764);
-  m.box([0, 0.44, -2.72], [3.53, 0.15, 2.47], c.cream);
+  m.rounded([0, 0.19, -2.72], [3.78, 0.37, 2.67], 0.14, c.petrol);
+  m.rounded([0, 0.44, -2.72], [3.53, 0.15, 2.47], 0.063, c.ivory);
+  m.rounded([0, 0.26, -1.334], [2.19, 0.186, 0.537], 0.057, c.copper);
+  m.rounded([0, 0.087, -1.084], [2.338, 0.172, 0.511], 0.064, c.ivory);
+  m.drum([0, 0.551, -2.64], 0.742, 0.872, 0.09, c.petrol, O, 24);
+  lights.rim([0, 0.599, -2.64], 0.61, 0.021, c.amber, [HALF_PI, 0, 0]);
   for (const x of [-1.3, 1.3])
     for (const z of [-3.55, -1.87]) {
-      m.box([x, 0.73, z], [0.49, 0.47, 0.48], c.brick);
-      m.drum([x, 1.95, z], 0.16, 0.23, 2.0, c.oak, O, 8);
+      m.rounded([x, 0.73, z], [0.529, 0.47, 0.531], 0.084, c.petrol);
+      m.drum([x, 1.95, z], 0.16, 0.212, 2.0, c.ivory, O, 12);
+      m.drum([x, 1.041, z], 0.215, 0.251, 0.165, c.copper, O, 12);
       m.drum([x, 2.96, z], 0.31, 0.21, 0.22, c.copper, O, 8);
-      m.box([x, 3.13, z], [0.47, 0.18, 0.46], c.pine);
-      m.beam([x, 2.47, z], [x * 0.58, 3.2, z], 0.085, c.oak);
+      m.box([x, 3.13, z], [0.47, 0.18, 0.46], c.petrol);
+      m.beam([x, 2.47, z], [x * 0.58, 3.2, z], 0.063, c.copper);
+      m.beam([x, 1.176, z + 0.198], [x, 2.782, z + 0.156], 0.049, c.petrol);
+      lights.beam([x, 1.27, z + 0.247], [x, 2.612, z + 0.209], 0.018, c.aqua);
     }
-  m.box([0, 3.24, -2.7], [3.6, 0.24, 2.3], c.pine);
-  roof(m, [0, 3.39, -2.73], 4.0, 2.83, 0.94, c.copper);
+  m.rounded([0, 3.24, -2.7], [3.6, 0.24, 2.3], 0.081, c.petrol);
+  roof(m, [0, 3.39, -2.73], 4.0, 2.83, 0.94, c.ivory);
+  // Market chart fills the gable. Two roof fins form the rising arrow at its apex.
+  for (const s of [-1, 1]) {
+    m.beam([s * 1.994, 3.39, -1.317], [0, 4.34, -1.317], 0.069, c.copper);
+    m.beam([s * 0.212, 4.395, -2.73], [0, 4.591, -2.73], 0.062, c.brass);
+  }
+  m.rounded([0, 3.488, -1.532], [2.754, 0.683, 0.451], 0.076, c.petrol);
+  for (let i = -6; i <= 6; i++) {
+    const h = 0.114 + 0.253 * (1 - Math.abs(i / 6)) + 0.093 * Math.sin(i * 3.9);
+    m.box([i * 0.135, 3.764 + h / 2, -1.563], [0.096, h, 0.201], c.petrol);
+    lights.box([i * 0.135, 3.764 + h, -1.461], [0.087, 0.048, 0.036], i % 3 ? c.aqua : c.amber);
+  }
   m.drum([0, 4.48, -2.73], 0.08, 0.18, 0.31, c.brass);
   m.egg([0, 4.68, -2.73], [0.094, 0.14, 0.094], c.gold);
   const bell = joint(root, 'bell', [0, 3.11, -2.43]),
-    b = new Clay();
+    b = new Clay(enamel);
   b.lathe(
     O,
     [
@@ -1113,6 +1524,8 @@ function bellExchange() {
     28
   );
   b.rim([0, -0.9, 0], 0.59, 0.029, c.gold, [HALF_PI, 0, 0]);
+  b.rim([0, -0.727, 0], 0.49, 0.02, c.copper, [HALF_PI, 0, 0]);
+  b.rim([0, -0.341, 0], 0.369, 0.023, c.gold, [HALF_PI, 0, 0]);
   b.beam([0, -0.19, 0], [0, -1.0, 0], 0.036, c.iron);
   b.egg([0, -1.04, 0], [0.106, 0.14, 0.106], c.pine);
   b.finish(bell);
@@ -1136,21 +1549,23 @@ function bellExchange() {
   l.finish(lever);
   enamelSign(
     root,
-    [0, 3.26, -1.38],
-    2.52,
+    [0, 3.488, -1.296],
+    2.614,
     'The Float Exchange',
     'IPO TODAY · VOTES SOLD SEPARATELY',
-    '#64413c'
+    '#163943'
   );
+  lights.finish(root);
   m.finish(root);
   return root;
 }
 
 function coolingWorks() {
   const root = new THREE.Group(),
-    m = new Clay();
+    m = new Clay(enamel),
+    light = new Clay(lamps);
   pad(m, c.jade);
-  m.box([0, 0.16, -3.53], [6.3, 0.32, 3.9], c.iron);
+  m.rounded([0, 0.16, -3.53], [6.3, 0.32, 3.9], 0.136, c.petrol);
   for (const [i, x, z, h] of [
     [0, -1.6, -3.63, 4.65],
     [1, 0.95, -4.07, 5.85],
@@ -1169,8 +1584,8 @@ function coolingWorks() {
         [r * 0.69, h],
         [r * 0.59, h * 0.8],
       ],
-      i ? 0x869995 : 0x759090,
-      24
+      i ? c.ivory : 0x8cc1bb,
+      32
     );
     for (const [e, rad] of [
       [0.045, 0.99],
@@ -1178,7 +1593,29 @@ function coolingWorks() {
       [0.78, 0.67],
       [0.99, 0.8],
     ])
-      m.rim([x, 0.3 + h * e, z], r * rad, 0.052, i ? c.copper : c.edge, [HALF_PI, 0, 0]);
+      m.rim([x, 0.3 + h * e, z], r * rad, 0.052, i ? c.copper : c.petrol, [HALF_PI, 0, 0]);
+    m.drum([x, 0.3 + h * 0.858, z], 0.792 * r, 0.692 * r, h * 0.135, c.petrol, O, 32);
+    m.drum([x, 0.3 + h * 0.315, z], 0.781 * r, 0.802 * r, h * 0.057, c.petrol, O, 32);
+    light.drum([x, 0.3 + h * 0.316, z], 0.795 * r, 0.802 * r, h * 0.014, c.aqua, O, 32);
+    // A ring of intake vanes, with status lights visible from any approach.
+    for (let k = 0; k < 24; k++) {
+      const a = (k * TAU) / 24;
+      m.box(
+        [x + Math.sin(a) * r * 0.748, 0.3 + h * 0.858, z + Math.cos(a) * r * 0.748],
+        [0.061, h * 0.136, 0.082],
+        i ? c.copper : c.ivory,
+        [0.157, a, 0]
+      );
+      if (k % 3 === 0) {
+        const b = a + Math.PI / 24;
+        light.beam(
+          [x + Math.sin(b) * r * 0.742, 0.3 + h * 0.836, z + Math.cos(b) * r * 0.742],
+          [x + Math.sin(b) * r * 0.778, 0.3 + h * 0.881, z + Math.cos(b) * r * 0.778],
+          0.032,
+          i ? c.aqua : c.amber
+        );
+      }
+    }
     for (let k = 0; k < 10; k++) {
       const a = (k * TAU) / 10;
       m.beam(
@@ -1206,13 +1643,14 @@ function coolingWorks() {
     blades.egg(O, [0.14, 0.065, 0.14], c.brass);
     blades.finish(fan);
   }
-  m.box([0.91, 1.03, -1.81], [2.66, 1.47, 0.75], c.blue);
+  m.rounded([0.91, 1.03, -1.81], [2.66, 1.47, 0.75], 0.096, c.ivory);
   for (let i = 0; i < 12; i++)
     m.box([-0.27 + i * 0.211, 1.03, -1.381], [0.087, 1.23, 0.14], i % 2 ? c.iron : c.edge);
-  for (const x of [-0.27, 2.06]) m.box([x, 1.86, -1.8], [0.54, 0.18, 0.83], c.copper);
+  for (const x of [-0.27, 2.06]) m.rounded([x, 1.86, -1.8], [0.54, 0.18, 0.83], 0.069, c.copper);
+  m.rounded([0.93, 1.54, -1.348], [2.346, 0.578, 0.144], 0.059, c.petrol);
   enamelSign(
     root,
-    [0.93, 1.54, -1.28],
+    [0.93, 1.54, -1.269],
     2.24,
     'Projected sales  $3.7T',
     'WASHER REQUISITION PENDING',
@@ -1253,6 +1691,7 @@ function coolingWorks() {
     w = new Clay();
   wheel(w, 0.38, 6, c.copper, c.brick);
   w.finish(valve);
+  light.finish(root);
   m.finish(root);
   return root;
 }
@@ -1456,7 +1895,13 @@ export function poseEntity(group: THREE.Group, entity: FrontierEntity, t: number
     if (rig['log-drawer']) rig['log-drawer'].position.z = -1.2 + 0.39 * progress;
     if (rig['reading-light'])
       rig['reading-light'].scale.setScalar(0.75 + 0.25 * progress + 0.038 * Math.sin(a * 1.6));
-    if (rig['mill-wheel']) rig['mill-wheel'].rotation.z = a * (working ? 0.65 : 0.07);
+    if (rig.dish) rig.dish.rotation.y = 1.17 * Math.sin(a * 0.36);
+    if (rig['mill-wheel']) {
+      rig['mill-wheel'].rotation.z = a * (working ? 0.65 : 0.07);
+      const feed = working ? 0.3 : (a * 0.71) % 1;
+      rig['mill-sheet'].scale.y = 0.27 + 0.75 * feed;
+      rig['mill-sheet'].rotation.x = 0.136 + Math.sin(a * 5) * feed * 0.036;
+    }
     if (rig.bell) {
       rig.bell.rotation.z = Math.sin(a * 2.75) * (working ? 0.012 : 0.2 + (entity.meter ?? 0) * 0.22);
       rig.balance.rotation.z = working ? -0.24 : Math.sin(a * 1.36) * 0.18;

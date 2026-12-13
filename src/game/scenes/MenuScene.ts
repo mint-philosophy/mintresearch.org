@@ -192,6 +192,11 @@ export class MenuScene extends Phaser.Scene {
     };
     shortcut(107,207,'NATIONAL PARKS',this.stateManager.parkPractice?'P · Yosemite · Practice':'P · Yosemite · Challenge','P',true,() => this.startLevel(PARK_ENTRANCE));
     shortcut(107,272,'ARCADE CIRCUIT','A · Start at Hugging Face','A',true,() => this.startLevel(ARCADE_ENTRANCE));
+    shortcut(107,337,'THE SLOPLANDS','F · Open world','F',true,() => {
+      if (this.leaving) return;
+      // Let the title's gesture handlers finish before suspending Phaser.
+      queueMicrotask(() => window.dispatchEvent(new Event('data-dash-explore')));
+    });
     shortcut(GAME_WIDTH-107,207,'THE WARDROBE','T · Play for outfits','T',true,() => {
       if (this.leaving) return;
       this.leaving = true; audioEngine.stopTrack(); this.scene.start(SCENES.WARDROBE);
@@ -296,6 +301,7 @@ export class MenuScene extends Phaser.Scene {
         }, { signal: listeners.signal });
       }
     }
+    window.addEventListener('data-dash-explore', () => select(null), { signal: listeners.signal });
     if (audioEngine.unlocked) startOpening();
     this.input.on('pointerdown', startOpening);
     this.input.keyboard!.on('keydown', startOpening);

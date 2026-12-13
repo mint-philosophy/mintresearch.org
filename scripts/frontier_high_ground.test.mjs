@@ -308,3 +308,80 @@ test('a stale tab washed off the knoll cannot undo an intact notebook or double-
   assert.equal(next.notebook.verified, true);
   assert.equal(next.survivals, 1);
 });
+
+test('gold chains, spring landing and a filed survey survive a return visit', () => {
+  // 81984 previously allowed a random mast to block the upper shoulder.
+  for (const seed of [719, 81984, 0, 3544085502]) {
+    const store = storage(),
+      w = new FrontierWorld(store, seed);
+    const { surge, dash, player } = w;
+    assert.ok(walk(w, surge.source));
+    assert.ok(dash.combo >= 3 && dash.shield > 0);
+    frame(w, { interact: true });
+    assert.ok(surge.notebook.verified);
+    assert.ok(walk(w, surge.highGround.knoll));
+    assert.ok(dash.onPad);
+    const before = dash.score;
+    frame(w, { jump: true });
+    assert.ok(dash.flight > 1);
+    let peak = player.y;
+    for (let i = 0; i < 100; i++) {
+      frame(w);
+      peak = Math.max(peak, player.y);
+    }
+    assert.ok(peak > surge.highGround.summit.y + 1);
+    assert.equal(dash.saved.awards.slice(48).filter(Boolean).length, 7);
+    assert.ok(dash.score > before && walk(w, surge.target));
+    const earned = dash.score;
+    frame(w, { interact: true });
+    waitFor(w, () => surge.notebook.written, 4);
+    frame(w, { interact: true });
+    assert.equal(surge.archived, 1);
+    assert.equal(dash.score, earned + surge.score);
+    w.save();
+    const resumed = new FrontierWorld(store);
+    assert.equal(resumed.dash.score, dash.score);
+    assert.deepEqual(resumed.birds.seen, w.birds.seen);
+    assert.ok(resumed.birds.seen.some((b) => b.id === 'wren'));
+    assert.ok(resumed.birds.seen.some((b) => b.id === 'cardinal'));
+  }
+});
+
+test('old maps gain a bird book and collected gold papers do not pay out twice', () => {
+  const store = storage(),
+    old = new FrontierWorld(store, 719);
+  const save = JSON.parse(store.getItem(FRONTIER_SAVE_KEY));
+  delete save.dash;
+  delete save.birds;
+  store.setItem(FRONTIER_SAVE_KEY, JSON.stringify(save));
+  const a = new FrontierWorld(store);
+  assert.equal(a.seed, old.seed);
+  assert.equal(a.dash.score, 0);
+  assert.ok(walk(a, a.surge.source));
+  a.save();
+  const earned = a.dash.score;
+  const b = new FrontierWorld(store);
+  assert.ok(walk(b, b.surge.origin));
+  assert.equal(b.dash.score, earned);
+  assert.equal(b.dash.combo, 0);
+  const ids = new Set();
+  for (let leg = 1; leg <= 3; leg++) {
+    for (const spot of b.birds.spots) {
+      const { x, z } = spot;
+      Object.assign(b.player, { x, z, y: b.heightAt(x, z) });
+      frame(b);
+      frame(b);
+      ids.add(spot.bird.id);
+    }
+    if (b.birds.seen.length === b.birds.total) break;
+    completeSurvey(b);
+    frame(b);
+    Object.assign(b.player, b.surge.origin);
+    frame(b, { interact: true });
+  }
+  assert.equal(ids.size, 10);
+  assert.equal(b.birds.seen.length, 10);
+  b.save();
+  const returned = new FrontierWorld(store);
+  assert.deepEqual(returned.birds.seen, b.birds.seen);
+});

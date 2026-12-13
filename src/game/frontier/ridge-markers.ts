@@ -1,49 +1,46 @@
 import * as T from 'three';
-import { Clay } from './models';
+import { Clay, drawPlaque, enamel, lamps } from './models';
 import type { RidgeCrossing } from './ridge-route';
 
 type V = [number, number, number];
-const iron = 0x28494e,
+const iron = 0x164655,
   patina = 0x478476,
-  gold = 0xeab65b,
-  brass = 0xaa7743;
-const cream = 0xf2e5be,
-  rust = 0xaf563c,
+  gold = 0xffb93b,
+  brass = 0xc9793f;
+const cream = 0xf2edd2,
+  rust = 0xd76a35,
   red = 0xdf593d,
   timber = 0x735341;
 
 // An enamel plate can be read from either approach to the pass.
-function plate(parent: T.Group, at: V, width: number, title: string, sub: string, material: string) {
+function plate(
+  parent: T.Group,
+  at: V,
+  width: number,
+  title: string,
+  sub: string,
+  material: string,
+  depth = 0.09
+) {
   if (typeof document === 'undefined') return;
   const picture = document.createElement('canvas');
-  picture.width = 512;
-  picture.height = 154;
+  picture.width = 1024;
+  picture.height = 308;
   const pen = picture.getContext('2d');
   if (!pen) return;
-  pen.fillStyle = material;
-  pen.fillRect(0, 0, 512, 154);
-  pen.strokeStyle = '#e4ce99';
-  pen.lineWidth = 4;
-  pen.strokeRect(7, 7, 498, 140);
-  pen.fillStyle = '#fff0c8';
-  pen.textAlign = 'center';
-  pen.font = 'bold 54px Georgia, serif';
-  pen.fillText(title, 256, 73, 460);
-  pen.font = 'bold 27px sans-serif';
-  pen.fillText(sub, 256, 122, 463);
-  for (const x of [19, 493])
-    for (const y of [18, 136]) {
-      pen.beginPath();
-      pen.arc(x, y, 3, 0, Math.PI * 2);
-      pen.fill();
-    }
+  pen.scale(2, 2);
+  drawPlaque(pen, 154, title, sub, material);
   const map = new T.CanvasTexture(picture);
   map.colorSpace = T.SRGBColorSpace;
-  const sign = new T.Mesh(new T.PlaneGeometry(width, (width * 154) / 512), new T.MeshBasicMaterial({ map }));
+  map.anisotropy = 4;
+  const sign = new T.Mesh(
+    new T.PlaneGeometry(width, (width * 154) / 512),
+    new T.MeshBasicMaterial({ map, toneMapped: false })
+  );
   sign.position.set(...at);
   parent.add(sign);
   const back = sign.clone();
-  back.position.z -= 0.09;
+  back.position.z -= depth;
   back.rotation.y = Math.PI;
   parent.add(back);
 }
@@ -92,11 +89,12 @@ function pennant(root: T.Group, at: V, width: number, height: number, color: num
 }
 
 function buildTrophy(group: T.Group, historicalCrest: number, name: string) {
-  const clay = new Clay();
+  const clay = new Clay(enamel);
   const award = new T.Group();
   award.scale.setScalar(0.78);
   group.add(award);
-  clay.drum([0, 0.1, 0], 0.72, 0.88, 0.3, 0x81847a, [0, 0.2, 0], 7);
+  clay.drum([0, 0.1, 0], 0.72, 0.88, 0.3, iron, [0, 0.2, 0], 12);
+  clay.drum([0, 0.221, 0], 0.748, 0.773, 0.064, brass, [0, 0.2, 0], 12);
   // The trophy's plinth is a stack of heavily cited volumes. Their gilt spines face the climb.
   for (let i = 0; i < 3; i++) {
     const angle = (i - 1) * 0.115,
@@ -141,7 +139,7 @@ function buildTrophy(group: T.Group, historicalCrest: number, name: string) {
   }
   clay.beam([0, -0.13, 0.53], [0, 0.83, 0.53], 0.078, timber);
   clay.box([0, 0.64, 0.56], [1.79, 0.54, 0.085], 0x3e5a50);
-  plate(award, [0, 0.64, 0.606], 1.77, name, 'Highest point in our sample', '#435d52');
+  plate(award, [0, 0.64, 0.606], 1.77, name, 'Highest point in our sample', '#173d44');
   clay.finish(award);
   // A paper and strands of reed are still snagged on the old drift line beside the cup.
   const snag = Math.max(0.45, historicalCrest);
@@ -228,7 +226,8 @@ export function makeRidgeMarkers(crossing: RidgeCrossing) {
   const setGauge = buildGauge(fixture(relative(staff)), ground.crestLevel - staff.y);
   const foot = relative(mast),
     tower = fixture(foot);
-  const cross = new Clay(),
+  const cross = new Clay(enamel),
+    signal = new Clay(lamps),
     knuckle = -foot[1] + 0.96;
   const legs: V[] = [
     [-0.62, -0.3, -0.47],
@@ -238,8 +237,14 @@ export function makeRidgeMarkers(crossing: RidgeCrossing) {
   legs.forEach(([x, , z], i) => {
     const nx = legs[(i + 1) % 3][0],
       nz = legs[(i + 1) % 3][2];
-    cross.drum([x, 0.15, z], 0.25, 0.32, 0.6, 0x858374, [0, 0.1, 0], 7);
+    cross.drum([x, 0.15, z], 0.214, 0.333, 0.6, iron, [0, 0.1, 0], 10);
+    cross.drum([x, 0.387, z], 0.232, 0.25, 0.094, brass, [0, 0.1, 0], 10);
     cross.beam([x, 0.21, z], [x * 0.32, knuckle + 0.6, z * 0.32], 0.127, iron, 0.076);
+    const axis = (t: number): V => [x * (1 - 0.68 * t), 0.21 + t * (knuckle + 0.39), z * (1 - 0.68 * t)];
+    cross.beam(axis(0.061), axis(0.469), 0.152, cream, 0.133);
+    cross.beam(axis(0.432), axis(0.487), 0.141, brass, 0.138);
+    cross.beam(axis(0.535), axis(0.875), 0.129, cream, 0.116);
+    signal.beam(axis(0.498), axis(0.52), 0.124, 0x73ffdf);
     cross.beam([x * 0.92, 0.64, z * 0.92], [nx * 0.67, knuckle * 0.52, nz * 0.67], 0.053, patina);
     cross.beam([nx * 0.92, 0.64, nz * 0.92], [x * 0.67, knuckle * 0.52, z * 0.67], 0.045, iron);
     cross.beam([x * 0.67, knuckle * 0.52, z * 0.67], [nx * 0.35, knuckle - 0.3, nz * 0.35], 0.045, patina);
@@ -267,7 +272,8 @@ export function makeRidgeMarkers(crossing: RidgeCrossing) {
       iron
     );
   }
-  cross.drum([0, knuckle + 0.55, 0], 0.58, 0.32, 0.27, patina, [0, 0, 0], 8);
+  cross.drum([0, knuckle + 0.55, 0], 0.58, 0.32, 0.27, cream, [0, 0, 0], 16);
+  cross.drum([0, knuckle + 0.41, 0], 0.37, 0.338, 0.089, iron, [0, 0, 0], 16);
   cross.drum([0, knuckle + 0.76, 0], 0.38, 0.42, 0.19, brass, [0, 0, 0], 8);
   for (let i = 0; i < 6; i++) {
     const x = Math.cos((i * Math.PI) / 3) * 0.35,
@@ -278,26 +284,36 @@ export function makeRidgeMarkers(crossing: RidgeCrossing) {
   cross.drum([0, knuckle + 1.7, 0], 0.065, 0.54, 0.31, rust, [0, 0, 0], 8);
   cross.beam([0, knuckle + 1.72, 0], [0, knuckle + 2.89, 0], 0.066, brass, 0.042);
   cross.egg([0, knuckle + 2.91, 0], [0.091, 0.106, 0.091], gold);
-  cross.box([0, 1.67, 0.37], [1.97, 0.59, 0.09], iron);
+  // Mount a plate outside each face so the centre strut cannot hide the destination.
+  for (const [z, reach] of [
+    [0.794, 0.462],
+    [-0.611, -0.329],
+  ]) {
+    cross.rounded([0, 1.67, z], [2.054, 0.674, 0.119], 0.058, iron);
+    cross.box([0, 1.67, (z + reach) / 2], [1.025, 0.216, Math.abs(z - reach)], brass);
+  }
   const district = ground.id.startsWith('survey:')
     ? 'Station ' + String(Number(ground.id.slice(7)) + 1).padStart(2, '0')
     : 'Grid ' + ground.id.split(':').at(-1);
-  plate(tower, [0, 1.67, 0.419], 1.93, crossing.names.summit, district + ' · rescue line', '#275454');
+  plate(tower, [0, 1.67, 0.86], 1.938, crossing.names.summit, district + ' · rescue line', '#173d44', 1.537);
   cross.finish(tower);
+  signal.finish(tower);
   const lens = new T.Mesh(
     new T.CylinderGeometry(0.31, 0.31, 0.59, 12),
-    new T.MeshBasicMaterial({ color: 0xffdb71 })
+    new T.MeshBasicMaterial({ color: 0xffdb71, toneMapped: false })
   );
   lens.position.y = knuckle + 1.08;
   tower.add(lens);
   const flag = pennant(tower, [0.04, knuckle + 2.64, 0], 1.9, 0.66, red);
   const tail = pennant(tower, [0.04, knuckle + 1.97, 0], 1.14, 0.25, patina);
   const tackle = new T.Group(),
-    pulley = new Clay();
+    pulley = new Clay(enamel);
   pulley.beam([0, 0.35, 0], [0, 0.91, 0], 0.085, iron);
   pulley.rim([0, 0.77, 0], 0.16, 0.062, brass);
   pulley.rim([0, 0, 0], 0.43, 0.088, gold);
   pulley.rim([0, 0, -0.016], 0.52, 0.039, iron);
+  signal.rim([0, 0, 0], 0.353, 0.031, 0x73ffdf);
+  signal.finish(tackle);
   for (const side of [-1, 1]) pulley.egg([side * 0.42, -0.035, 0.016], [0.089, 0.115, 0.105], cream);
   pulley.finish(tackle);
   // A hit on the painted tackle hooks the same ring as F/Line. Other scenery is independent.
@@ -316,7 +332,7 @@ export function makeRidgeMarkers(crossing: RidgeCrossing) {
       root.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;
         o.geometry.dispose();
-        if (o.material instanceof T.MeshBasicMaterial) {
+        if (o.material instanceof T.MeshBasicMaterial && o.material !== lamps) {
           o.material.map?.dispose();
           o.material.dispose();
         }
