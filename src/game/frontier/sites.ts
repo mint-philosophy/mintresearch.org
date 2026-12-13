@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, STARTER_SITES, WATER_LEVEL, elevation, hash } from './terrain';
+import { CHUNK_SIZE, STARTER_SITES, WATER_LEVEL, elevation, hash, ridgesNear } from './terrain';
 import { EXHIBITS } from './encounters';
 import type { District, FrontierEntity, Species } from './types';
 
@@ -228,7 +228,15 @@ export function makeEntities(seed: number, cx: number, cz: number): FrontierEnti
       // Every puzzle supplies its own gantry. Keep random trunks off its load path and animal signs.
       if (
         sites.some((s) => Math.hypot(x - s.x, z - s.z) < 9) ||
-        EXHIBITS.some((e) => Math.hypot(x - e.x, z - e.z) < 4.5)
+        EXHIBITS.some((e) => Math.hypot(x - e.x, z - e.z) < 4.5) ||
+        // The summit already has a rescue jib. Keep random mast feet out of
+        // the flight corridor, including the approach to the landing desk.
+        ridgesNear(seed, x, z, 13).some(({ knoll, summit }) => {
+          const dx = summit.x - knoll.x,
+            dz = summit.z - knoll.z;
+          const t = Math.min(1, Math.max(0, ((x - knoll.x) * dx + (z - knoll.z) * dz) / (dx * dx + dz * dz)));
+          return Math.hypot(x - knoll.x - dx * t, z - knoll.z - dz * t) < 3.7;
+        })
       )
         continue;
       const r = hash(seed + 103, ix, iz);

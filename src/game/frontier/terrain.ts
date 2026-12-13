@@ -12,6 +12,7 @@ export interface HighGround {
 }
 
 export const CHUNK_SIZE = 28;
+export const TERRAIN_STEPS = 32;
 export const WATER_LEVEL = -1.5;
 export const STARTER_SITES: ReadonlyArray<{ district: District; x: number; z: number }> = [
   { district: 'delta', x: 6, z: -13 },

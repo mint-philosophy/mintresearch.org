@@ -1,29 +1,47 @@
+import { trailBirds } from './trail-birds';
+import { SPRING_TIME } from './dash-trail';
+import { dashEffects } from './dash-effects';
 import * as T from 'three';
-import { CHUNK_SIZE, hash } from './terrain';
+import { CHUNK_SIZE } from './terrain';
 import type { FrontierWorld } from './world';
 import type { FrontierEntity, Vec3 } from './types';
 import { createMinty, poseMinty, createEntityModel, poseEntity } from './models';
-import { terrainChunk, makeWater, clearViewAt } from './landscape';
+import { createLandscape } from './landscape';
+import { updateBotany } from './botany';
+import { weatherField } from './weather';
+import { createSky, sunlight } from './sky';
+import { createSkyrail } from './skyrail';
 import { makeEffluent } from './effluent';
 import { makePaperDrift } from './paper-flow';
 import { createMobView } from './mob-models';
 import { createReviewStation } from './review-station';
 import { makeRidgeMarkers } from './ridge-markers';
 
-const sky = 0xb5cfc1;
+const sky = 0xaed6dc;
 const TAU = Math.PI * 2;
 export class FrontierView {
   private gl: T.WebGLRenderer;
   private scene = new T.Scene();
-  private camera = new T.PerspectiveCamera(40, 1, 0.13, 230);
-  private sun = new T.DirectionalLight('#ffe2ac', 2.35);
+  private camera = new T.PerspectiveCamera(55, 1, 0.075, 520);
+  private sun = new T.DirectionalLight('#ffdfac', 3.05);
   private target = new T.Vector3();
   private hero = createMinty();
+  private effects = dashEffects();
+  private birds = trailBirds();
+  private landed = 1;
+  private grounded = true;
   private chunks = new Map<string, T.Group>();
   private actors = new Map<string, T.Group>();
   private ridges = new Map<string, ReturnType<typeof makeRidgeMarkers>>();
-  private water = makeWater();
-  private horizon = new T.Group();
+  private weather: ReturnType<typeof weatherField>;
+  private landscape: ReturnType<typeof createLandscape>;
+  private sky: ReturnType<typeof createSky>;
+  private skyrail: ReturnType<typeof createSkyrail>;
+  private photo = false;
+  private quality: 'auto' | 'high' | 'performance' = 'auto';
+  private scale = 1;
+  private samples = 0;
+  private elapsed = 0;
   private ropeGeometry = new T.BufferGeometry();
   private rope = new T.Line(this.ropeGeometry, new T.LineBasicMaterial({ color: '#f9cf72' }));
   private selection = new T.Mesh(
@@ -33,9 +51,12 @@ export class FrontierView {
   private ray = new T.Raycaster();
   private lastChunk = '';
   yaw = 0.33;
-  private pitch = 0.31;
-  private distance = 15.7;
+  private pitch = 0.095;
+  private distance = 8.5;
   private cameraRise = 0;
+  private lastStop = '';
+  private frameGoal?: Vec3;
+  private turnLeft = 0;
   private liquid: ReturnType<typeof makeEffluent>;
   private papers: ReturnType<typeof makePaperDrift>;
   private mobView: ReturnType<typeof createMobView>;
@@ -56,23 +77,32 @@ export class FrontierView {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
     this.gl.outputColorSpace = T.SRGBColorSpace;
     this.gl.toneMapping = T.ACESFilmicToneMapping;
-    this.gl.toneMappingExposure = 1.06;
+    this.gl.toneMappingExposure = 1.02;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = T.PCFShadowMap;
     this.scene.background = new T.Color(sky);
     this.scene.fog = new T.FogExp2(sky, 0.014);
-    this.scene.add(new T.HemisphereLight('#e8eff1', '#9a8a70', 1.65), this.sun, this.sun.target);
+    this.scene.add(new T.HemisphereLight('#d4efff', '#c5aa90', 1.47), this.sun, this.sun.target);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(this.sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 100 });
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.035;
-    this.camera.fov = 49;
-    this.buildHorizon();
-    this.scene.add(this.hero, this.water.mesh, this.horizon, this.rope, this.selection);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 100 });
+    this.sun.shadow.bias = -0.00024;
+    this.sun.shadow.normalBias = 0.022;
+    this.weather = weatherField(world.seed);
+    this.landscape = createLandscape(world.seed, this.weather);
+    this.sky = createSky(world.seed, this.weather);
+    this.skyrail = createSkyrail(world.seed);
+    this.scene.add(
+      this.hero,
+      this.effects.group,
+      this.birds.group,
+      this.sky.group,
+      this.skyrail.group,
+      this.rope,
+      this.selection
+    );
     this.liquid = makeEffluent(world);
     this.papers = makePaperDrift(world, this.liquid);
     this.scene.add(this.liquid.mesh, this.papers.group);
@@ -89,103 +119,108 @@ export class FrontierView {
       world.surge.phase === 'warning' &&
       Math.hypot(p.x - world.surge.origin.x, p.z - world.surge.origin.z) < 12
     ) {
-      const summit = world.surge.highGround.summit;
-      this.yaw = Math.atan2(p.x - summit.x, p.z - summit.z) + 0.22;
+      const goal = world.surge.notebook.verified ? world.surge.highGround.knoll : world.surge.source;
+      this.yaw = Math.atan2(p.x - goal.x, p.z - goal.z) - 0.1;
+    } else {
+      const goal = world.surge.awaitingDispatch
+        ? world.surge.origin
+        : world.surge.notebook.verified
+          ? world.surge.target
+          : world.surge.source;
+      this.yaw =
+        Math.hypot(goal.x - p.x, goal.z - p.z) > 2
+          ? Math.atan2(p.x - goal.x, p.z - goal.z)
+          : p.heading + Math.PI;
     }
     this.target.set(p.x, p.y + 0.8, p.z);
     this.resize();
     this.update(0, 0);
   }
-  private buildHorizon() {
-    const dome = new T.Mesh(
-      new T.SphereGeometry(171, 36, 18),
-      new T.ShaderMaterial({
-        side: T.BackSide,
-        depthWrite: false,
-        vertexShader:
-          'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader: `varying vec3 dir;void main(){vec3 n=normalize(dir);float h=clamp(n.y,0.,1.);
-      vec3 col=mix(vec3(.79,.86,.75),vec3(.38,.67,.74),smoothstep(.00,.49,h));col=mix(col,vec3(.18,.43,.61),smoothstep(.42,1.,h));
-      float d=distance(n,normalize(vec3(-.56,.22,-.72)));col+=vec3(.16,.11,.055)*exp(-d*4.);col=mix(col,vec3(1.,.91,.68),1.-smoothstep(.044,.052,d));gl_FragColor=vec4(col,1.);}`,
-      })
-    );
-    dome.renderOrder = -10;
-    this.horizon.add(dome);
-    new T.TextureLoader().load('/assets/data-dash-sky.webp', (texture) => {
-      if (this.disposed) {
-        texture.dispose();
-        return;
-      }
-      texture.colorSpace = T.SRGBColorSpace;
-      texture.wrapS = T.MirroredRepeatWrapping;
-      texture.repeat.set(2, 1);
-      const paperSky = new T.Mesh(
-        new T.CylinderGeometry(135, 135, 81, 96, 1, true),
-        new T.MeshBasicMaterial({
-          map: texture,
-          side: T.BackSide,
-          depthWrite: false,
-          fog: false,
-          toneMapped: false,
-        })
-      );
-      paperSky.position.y = 29;
-      paperSky.rotation.y = -0.64;
-      paperSky.renderOrder = -9;
-      this.horizon.add(paperSky);
-    });
-    const hillGeo = new T.ConeGeometry(1, 1, 9, 1),
-      hillPaint = new T.MeshStandardMaterial({ color: '#638f85', flatShading: true, roughness: 1 });
-    const hills = new T.InstancedMesh(hillGeo, hillPaint, 44),
-      o = new T.Object3D();
-    for (let i = 0; i < 44; i++) {
-      const a = (TAU * i) / 44,
-        h = 5 + hash(this.world.seed, i, 113) * 11,
-        r = 75 + hash(this.world.seed, i, 105) * 35;
-      o.position.set(Math.sin(a) * r, h * 0.5 - 4, Math.cos(a) * r);
-      o.scale.set(19 + hash(9, i, 8) * 12, h, 17 + hash(9, i, 5) * 18);
-      o.rotation.y = a;
-      o.updateMatrix();
-      hills.setMatrixAt(i, o.matrix);
+  setPhotoMode(active: boolean) {
+    this.photo = active;
+    this.resize();
+  }
+  setQuality(mode: 'auto' | 'high' | 'performance') {
+    this.quality = mode;
+    this.scale = 1;
+    this.samples = this.elapsed = 0;
+    const size = mode === 'performance' ? 1024 : 2048;
+    const shadow = this.sun.shadow;
+    if (size !== shadow.mapSize.x) {
+      shadow.mapSize.set(size, size);
+      shadow.map?.dispose();
+      shadow.map = null;
     }
-    this.horizon.add(hills);
-    const clouds = new T.InstancedMesh(
-      new T.IcosahedronGeometry(1, 1),
-      new T.MeshBasicMaterial({ color: '#f7edde', fog: true }),
-      55
-    );
-    for (let i = 0; i < 55; i++) {
-      const cluster = Math.floor(i / 5),
-        a = (cluster / 11) * TAU + 0.13,
-        r = 73 + hash(187, cluster, 7) * 32,
-        j = i % 5;
-      o.position.set(
-        Math.sin(a) * r + (j - 2) * 3.15,
-        17 + hash(3, cluster, 3) * 10 + Math.sin(j * 0.74) * 2,
-        Math.cos(a) * r
-      );
-      o.scale.set(5.2, 2 + hash(11, i, 2) * 2.2, 3.4);
-      o.rotation.y = a;
-      o.updateMatrix();
-      clouds.setMatrixAt(i, o.matrix);
-    }
-    this.horizon.add(clouds);
+    this.resize();
   }
   resize() {
     const w = Math.max(1, this.canvas.clientWidth),
       h = Math.max(1, this.canvas.clientHeight);
-    this.gl.setSize(w, h, false);
+    const economy = this.quality === 'performance',
+      full = this.quality === 'high' || (this.photo && !economy);
+    const pixels = full ? 9_000_000 : economy ? 1_350_000 : 4_200_000;
+    const scale = full || economy ? 1 : this.scale;
+    const dpr = Math.min(window.devicePixelRatio || 1, economy ? 1 : 3, Math.sqrt(pixels / (w * h)));
+    const max = this.gl.capabilities.maxTextureSize / Math.max(w, h);
+    this.gl.setDrawingBufferSize(w, h, Math.min(max, dpr * scale));
     this.camera.aspect = w / h;
+    this.camera.fov = 57 + 12 * Math.max(0, 1 - w / h);
     this.camera.updateProjectionMatrix();
   }
+  private adaptResolution(dt: number) {
+    if (!dt || this.photo || this.quality !== 'auto') return;
+    this.elapsed += dt;
+    this.samples++;
+    if (this.elapsed < 2) return;
+    // Use separate thresholds to avoid chasing frame time on slower GPUs.
+    const fps = this.samples / this.elapsed;
+    const next = T.MathUtils.clamp(this.scale + (fps < 36 ? -0.12 : fps > 55 ? 0.06 : 0), 0.58, 1);
+    this.samples = this.elapsed = 0;
+    if (next !== this.scale) {
+      this.scale = next;
+      this.resize();
+    }
+  }
+  // Frame the next leg at a hand-off. Steering sideways or orbiting hands
+  // control straight back to the player. No tracking on an ordinary detour.
+  private followHandoff(dt: number) {
+    const { surge, dash, player } = this.world;
+    const stop = surge.awaitingDispatch
+      ? 'home'
+      : !surge.notebook.verified
+        ? 'stand'
+        : dash.flight > 0 || dash.onPad
+          ? 'jump'
+          : 'measured';
+    if (stop !== this.lastStop) {
+      if (this.lastStop && stop !== 'home' && !(this.lastStop === 'jump' && stop === 'measured')) {
+        this.frameGoal =
+          stop === 'stand' ? surge.source : stop === 'measured' ? surge.highGround.knoll : surge.target;
+        this.turnLeft = 0.58;
+      }
+      this.lastStop = stop;
+    }
+    if (!dt || !this.frameGoal || this.turnLeft <= 0) return;
+    this.turnLeft -= dt;
+    const dx = player.x - this.frameGoal.x,
+      dz = player.z - this.frameGoal.z;
+    if (Math.hypot(dx, dz) < 1.1) {
+      this.turnLeft = 0;
+      return;
+    }
+    const turn = Math.atan2(dx, dz) - this.yaw;
+    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 8.4));
+  }
   orbit(dx: number, dy = 0) {
+    if (dx || dy) this.turnLeft = 0;
     this.yaw = T.MathUtils.euclideanModulo(this.yaw - dx * 0.006, TAU);
-    this.pitch = T.MathUtils.clamp(this.pitch + dy * 0.003, 0.29, 0.92);
+    this.pitch = T.MathUtils.clamp(this.pitch + dy * 0.003, -0.26, 1.19);
   }
   zoom(delta: number) {
-    this.distance = T.MathUtils.clamp(this.distance + delta * 0.012, 11, 27);
+    this.distance = T.MathUtils.clamp(this.distance + delta * 0.009, 3.65, 27);
   }
   movement(x: number, z: number) {
+    if (Math.abs(x) > 0.27 || z > 0.1) this.turnLeft = 0;
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw);
     return { x: x * c + z * s, z: -x * s + z * c };
@@ -241,7 +276,7 @@ export class FrontierView {
           id = a + ',' + b;
         keep.add(id);
         if (!this.chunks.has(id)) {
-          const group = terrainChunk(this.world.seed, a, b);
+          const group = this.landscape.chunk(a, b);
           this.scene.add(group);
           this.chunks.set(id, group);
         }
@@ -297,17 +332,42 @@ export class FrontierView {
     if (this.disposed) return;
     const w = this.world,
       p = w.player;
+    this.followHandoff(dt);
+    this.adaptResolution(dt);
     this.setChunks(p.x, p.z);
     this.setActors(w.entities, time);
     this.setRidges(time);
     this.hero.position.set(p.x, p.y, p.z);
-    this.hero.rotation.y = p.heading;
+    // Ease into turns and bank through the spring jump around Minty's centre.
+    const turn = Math.atan2(
+      Math.sin(p.heading - this.hero.rotation.y),
+      Math.cos(p.heading - this.hero.rotation.y)
+    );
+    this.hero.rotation.y += turn * (dt ? 1 - Math.exp(-dt * 17) : 1);
+    const arc = w.dash.flight / SPRING_TIME,
+      hop = Math.sin(Math.PI * arc);
+    this.hero.rotation.z =
+      arc > 0 ? Math.PI * 2 * (arc * arc * (3 - 2 * arc)) : Math.max(-0.14, Math.min(0.14, turn * 0.13));
+    this.hero.position.y += 0.8 * (1 - Math.cos(this.hero.rotation.z));
+    this.hero.position.x += 0.8 * Math.sin(this.hero.rotation.z) * Math.cos(this.hero.rotation.y);
+    this.hero.position.z -= 0.8 * Math.sin(this.hero.rotation.z) * Math.sin(this.hero.rotation.y);
+    const squash = Math.max(0, 1 - this.landed * 6);
+    if (dt && p.grounded && !this.grounded) this.landed = 0;
+    this.grounded = p.grounded;
+    this.landed += dt;
+    this.hero.scale.set(1 + 0.12 * squash, 1 - 0.17 * squash, 1 + 0.12 * squash);
     poseMinty(this.hero, time, Math.hypot(p.vx, p.vz), !p.grounded, !!w.rope);
-    this.aim.set(p.x - Math.sin(this.yaw) * 1.25, p.y + 1.25, p.z - Math.cos(this.yaw) * 1.25);
+    const lead = Math.min(0.95, this.distance * 0.1);
+    this.aim.set(
+      p.x - Math.sin(this.yaw) * lead,
+      p.y + 0.94 + Math.min(0.91, this.distance * 0.097),
+      p.z - Math.cos(this.yaw) * lead
+    );
     this.target.lerp(this.aim, dt ? 1 - Math.exp(-dt * 8) : 1);
     this.target.y = Math.max(this.target.y, w.heightAt(this.target.x, this.target.z) + 0.68);
-    const radius = this.distance * Math.cos(this.pitch),
-      height = this.distance * Math.sin(this.pitch);
+    const pitch = this.pitch + 0.33 * hop;
+    const radius = (this.distance + 1.2 * hop) * Math.cos(pitch),
+      height = this.distance * Math.sin(pitch);
     const boomX = Math.sin(this.yaw) * radius,
       boomZ = Math.cos(this.yaw) * radius;
     // Orbiting from the saddle can otherwise put half the camera inside the taller shoulder.
@@ -317,7 +377,7 @@ export class FrontierView {
       const terrain = w.heightAt(this.target.x + f * boomX, this.target.z + f * boomZ);
       rise = Math.max(rise, (terrain + 0.45 - this.target.y) / f - height);
     }
-    this.cameraRise = Math.max(rise, this.cameraRise * Math.exp(-dt * 4.8));
+    this.cameraRise = dt ? Math.max(rise, this.cameraRise * Math.exp(-dt * 4.8)) : rise;
     this.camera.position.set(
       this.target.x + boomX,
       this.target.y + height + this.cameraRise,
@@ -325,7 +385,6 @@ export class FrontierView {
     );
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
-    clearViewAt(p.x, p.y + 0.67, p.z);
     const cameraPos = this.camera.position;
     for (const e of w.entities) {
       const model = this.actors.get(e.id);
@@ -337,20 +396,36 @@ export class FrontierView {
       model.visible = !(s > 0.11 && s < 1.03 && lateral < (e.kind === 'anchor' ? 0.8 : 1.45));
     }
     this.liquid.update(time);
+    updateBotany(time, this.tmp.set(p.x, p.y + 0.85, p.z), this.camera.position, (x, z) => {
+      const pool = this.liquid.sample(x, z, time);
+      return pool.wet > 0.01 ? pool.y : w.surge.floodHeightAt(x, z);
+    });
     this.papers.update(time);
     this.mobView.update(w.mobs.actors, time);
+    for (const mob of this.mobView.root.children) {
+      if (!mob.userData.entityId) continue;
+      const near = Math.hypot(cameraPos.x - mob.position.x, cameraPos.z - mob.position.z);
+      mob.visible = near > 1.8 || Math.abs(cameraPos.y - mob.position.y) > 2.8;
+    }
     this.reviewStation.update(w, dt, time);
+    this.effects.update(w, time, this.yaw);
+    this.birds.update(w, dt, time, this.yaw);
+    this.landscape.shadows(p, [
+      this.reviewStation.targets[0],
+      ...this.birds.group.children,
+      ...this.mobView.root.children,
+    ]);
     const pressure = w.surge.phase === 'warning' ? w.surge.strength * 0.45 : w.surge.strength;
     const fog = this.scene.fog as T.FogExp2;
     fog.color.copy(this.clearSky).lerp(this.floodSky, pressure * 0.77);
-    fog.density = 0.0135 + pressure * 0.003;
-    this.sun.intensity = 2.35 - pressure * 0.42;
-    this.sun.position.set(p.x - 17, p.y + 30, p.z + 14);
+    fog.density = 0.014 + pressure * 0.0026;
+    this.sun.intensity = 3.05 - pressure * 0.47;
     this.sun.target.position.set(p.x, p.y, p.z);
-    this.horizon.position.set(p.x, 0, p.z);
-    this.water.mesh.position.x = p.x;
-    this.water.mesh.position.z = p.z;
-    this.water.material.uniforms.clock.value = time;
+    this.sun.position.copy(this.sun.target.position).addScaledVector(sunlight, 44);
+    this.weather.epoch.value = time;
+    this.weather.storm.value = pressure;
+    this.sky.update(cameraPos);
+    this.skyrail.update(time);
     const dest = w.rope && w.entities.find((e) => e.id === w.rope!.targetId);
     this.rope.visible = !!dest;
     if (dest) {
@@ -372,7 +447,7 @@ export class FrontierView {
       this.ropeGeometry.attributes.position.needsUpdate = true;
     }
     const target = w.target;
-    this.selection.visible = !!target && !w.rope;
+    this.selection.visible = !this.photo && !!target && !w.rope;
     if (target) {
       this.selection.position.set(
         target.pos.x,
@@ -396,10 +471,18 @@ export class FrontierView {
       props.dispose();
     }
     this.ridges.clear();
-    for (const chunk of this.chunks.values()) chunk.userData.dispose();
+    for (const chunk of this.chunks.values()) {
+      this.scene.remove(chunk);
+      chunk.userData.dispose();
+    }
+    this.landscape.dispose();
+    this.weather.field.value.dispose();
+    this.sun.shadow.dispose();
     const geometries = new Set<T.BufferGeometry>(),
       materials = new Set<T.Material>();
     this.scene.traverse((o) => {
+      if (o instanceof T.InstancedMesh) o.dispose();
+      if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
       if (o instanceof T.Mesh || o instanceof T.Line) {
         geometries.add(o.geometry);
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m);

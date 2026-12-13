@@ -1,12 +1,12 @@
 import * as T from 'three';
-import { CHUNK_SIZE, WATER_LEVEL } from './terrain';
+import { CHUNK_SIZE, TERRAIN_STEPS, WATER_LEVEL } from './terrain';
 import { FLOOD_STAGE_GLSL } from './surge';
 import type { FrontierWorld } from './world';
 import type { FrontierEntity } from './types';
 
 // Exact terrain triangles let the waterline trace the actual islands and passes.
-const cells = 88;
-const pitch = CHUNK_SIZE / 16;
+const cells = TERRAIN_STEPS * 5.5;
+const pitch = CHUNK_SIZE / TERRAIN_STEPS;
 const common = `
 uniform float clock;
 uniform float tide;

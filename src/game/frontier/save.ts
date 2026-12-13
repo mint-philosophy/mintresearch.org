@@ -1,3 +1,4 @@
+import { mergeDash, readDash, type DashSave } from './dash-trail';
 import type { District, Point } from './terrain';
 import type { EncounterId, Investigations } from './encounters';
 import { mergeSurge, readSurge } from './surge';
@@ -17,6 +18,8 @@ export interface SavedWorld {
   cargo: Record<string, CargoPosition>;
   investigations: Investigations;
   surge?: SurgeSave;
+  dash?: DashSave;
+  birds?: string[];
   places: Record<string, Point & { district: District }>;
 }
 export function blank(seed: number): SavedWorld {
@@ -24,7 +27,7 @@ export function blank(seed: number): SavedWorld {
     version: 1,
     seed: seed >>> 0,
     player: { x: 0, z: 0 },
-    heading: 0.3,
+    heading: 2.61,
     chunks: [],
     work: {},
     cargo: {},
@@ -51,6 +54,8 @@ export function readSave(storage: WorldStorage | null): SavedWorld | null {
     if (!v || v.version !== 1 || !Number.isInteger(v.seed) || v.seed < 0 || v.seed > 0xffffffff) return null;
     const result = blank(v.seed);
     result.surge = readSurge(v.surge);
+    result.dash = readDash(v.dash);
+    if (Array.isArray(v.birds)) result.birds = v.birds.filter((id: unknown) => typeof id === 'string');
     if (point(v.player)) {
       result.player = { x: v.player.x, z: v.player.z };
       const y = (v.player as Point & { y?: number }).y;
@@ -101,6 +106,8 @@ export function writeSave(storage: WorldStorage | null, current: SavedWorld) {
           imported.surge = true;
         }
       }
+      if (previous.birds) current.birds = [...new Set([...previous.birds, ...(current.birds ?? [])])];
+      if (previous.dash) current.dash = current.dash ? mergeDash(current.dash, previous.dash) : previous.dash;
       current.chunks = [...new Set([...previous.chunks, ...current.chunks])];
       for (const [id, place] of Object.entries(previous.places)) {
         if (!current.places[id]) {
