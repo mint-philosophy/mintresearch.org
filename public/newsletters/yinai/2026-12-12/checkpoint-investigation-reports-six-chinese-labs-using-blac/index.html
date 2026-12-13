@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Will DePue finds traces of Blackwell chips in Tencent and Alibaba models — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-12">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-12">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 12 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Will DePue finds traces of Blackwell chips in Tencent and Alibaba models</h1>
+<p class="dek">In separate test records, DePue linked 48 chips to Alibaba machine names suggesting Ulanqab or Shanghai, though he could not verify their locations.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 12 December 2026</span> <span class="chip">812 words · ~4 min</span></div>
+<div class="article-body">
+<p>Numerical patterns in Tencent and Alibaba models suggest that Nvidia’s Blackwell chips generated their starting values, Will DePue of Unemployment Labs reports. In <a href="https://unemploymentlabs.com/checkpoint-forensics-2"><em>Checkpoint Forensics 2</em></a>, published December 12, he identifies such patterns in models from six Chinese labs. DePue also found records of Alibaba testing Blackwell chips on machines whose names suggest locations in mainland China. He could neither verify the machines’ locations nor tie them to a particular training run.</p>
+
+<p>In his <a href="https://unemploymentlabs.com/checkpoint-forensics">first investigation</a>, which we <a href="https://mintresearch.org/newsletters/yinai/2026-11-12/">covered on November 12</a>, DePue found the pattern in six models from DeepSeek, Moonshot AI, MiniMax and Ant Group.</p>
+
+<p>Before training begins, software divides the work of generating a model’s starting values, or weights, among the chip’s processing units. The number of units helps determine where each value goes. Some weights change so little during training that researchers can recreate entire rows of them. The Institute for Progress <a href="https://github.com/Institute-for-Progress/checkpoint-forensics-verification-public">reproduced DePue’s earlier matches</a> for DeepSeek-V4-Flash and MiniMax-M3 on a Blackwell B200.</p>
+
+<p>For <a href="https://huggingface.co/tencent/Hy4-flash">Tencent’s Hy4-flash</a>, DePue used the layout of a GB200 or GB300 to reproduce 119 rows of 3,072 numbers each, down to the last bit. Training had changed the weights of <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Alibaba’s Qwen4-35B-A3B</a> much more. DePue used one set of rows to find a likely pattern, then tested it on three sets he’d held back. The Blackwell layout matched each set better than 21 alternatives, though a specially configured AMD chip could produce the same pattern.</p>
+
+<p>In another Alibaba model, Qwen3.5-35B-A3B, the part that connects images to text matched Blackwell, while the output of the language model matched Nvidia’s older Hopper chips.</p>
+
+<p>DePue turned to public records of hardware tests for clues to where the chips ran. On X he <a href="https://x.com/willdepue/status/2131865785115246998">reported finding Blackwell chips in logs from eight Chinese organizations</a>. His <a href="https://unemploymentlabs.com/checkpoint-forensics-2/evidence.zip">published tables</a> list 121 distinct identifiers for graphics processing units (GPUs) under seven labels. He describes Sand AI’s test machines separately, without individual GPU identifiers.</p>
+
+<p>Charles Yang <a href="https://x.com/charlesxjyang/status/2131910957240635893">highlighted an example on X</a> from a Peking University seminar. The <a href="https://github.com/lcpu-club/wmhpc-training-camp-x-lcpu-ai-infra-seminars/blob/main/assignment02/README.md">instructors require a Blackwell B300</a> for several exercises and tell students to collect their own measurements. DePue found 12 performance recordings from assignments, while <a href="https://github.com/bianwoyali-design/c1-flashkda/tree/956856853531ac42c16de982631ade7bd431a81b/experiments">separate experiment files</a> identify four distinct B300s. Students could have used those chips remotely.</p>
+
+<p>Alibaba accounted for 90 of the 121 identifiers. Of those, 40 appeared alongside machine names <a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/performance/SUMMARY.json#L31-L32">containing “wlcb”</a> and eight alongside names <a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_fp8/performance/SUMMARY.json#L31-L32">containing “sh”</a>. DePue reads the abbreviations as Ulanqab in Inner Mongolia and Shanghai, which <a href="https://www.alibabacloud.com/help/en/ecs/user-guide/regions-and-zones">Alibaba Cloud lists</a> as “cn-wulanchabu” and “cn-shanghai”. In the <a href="https://x.com/willdepue/status/2131865781931753511">announcement</a> that Andrew Curran <a href="https://x.com/AndrewCurran_/status/2131892368425267487">shared on X</a>, DePue called the logs “direct evidence” of Blackwell installations on the mainland.</p>
+
+<p>As we <a href="https://mintresearch.org/newsletters/yinai/2026-12-11/">reported on December 11</a>, Andrew Gritsevskiy of Promontory Labs had already <a href="https://promontorylabs.com/blog/chips-1/">traced a B300 to a machine marked “wlcb”</a>. In a link to an Alibaba dashboard for a related group of machines, he found the abbreviation alongside a site code for Ulanqab. A project note described two test machines called L20D, each carrying eight B300s.</p>
+
+<p>DePue found conflicting descriptions of the hardware in 201 files recording how fast the chips ran particular tasks. In each file, one field identified an L20, a chip marketed in China, while another identified <a href="https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.105.08/src/nvidia/generated/g_nv_name_released.h#L5480">a B300</a>. <a href="https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.105.08/src/nvidia/src/kernel/gpu/bus/kern_bus_ctrl.c#L202-L209">Nvidia’s driver</a> derives one identifier from the other, so they should agree. DePue <a href="https://x.com/willdepue/status/2131865802681045251">suspects deliberate concealment</a>, though the records leave open who chose the names.</p>
+
+<p>None of those files contained a unique GPU identifier. DePue could link just one file to a possible location. The names and timings of <a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_postconv_mtp_bf16_state_bf16/performance/ncu/0.csv">the first five operations in that file</a> matched those in <a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_postconv_mtp_bf16_state_bf16/performance/ncu/result.json#L737-L752">another test record</a>, and the second record identified a chip that also appeared on <a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/performance/ACCEPTANCE.json#L265-L270">a machine marked “wlcb”</a>.</p>
+
+<p>To estimate how many chips the labs needed, DePue assumes they trained each model on the hardware that generated its starting values, even in the nine cases where only the image connector matched Blackwell. By his estimate, training all 16 cases once would take about 10,500 GPUs if the labs shared equipment and 19,500 if each used its own. He also estimates how many chips the labs use for other work and how many more they can rent from cloud providers. On those assumptions, he puts the number of Blackwell GPUs accessible to Chinese operators worldwide at 126,000, including 27,000 to 40,000 on the mainland.</p>
+
+<p>On X, Noah Smith <a href="https://x.com/Noahpinion/status/2131905390778753311">inferred that Nvidia had sold large numbers of chips to China</a>. The records identify no seller and establish no violation of <a href="https://www.law.cornell.edu/cfr/text/15/742.6">export licensing rules</a>. <a href="https://dealroom.co/news/181351-blackwell-gpu-fingerprints-found-in-six-chinese-ai-labs-models/">Dealroom found no public reply</a> from Nvidia, Alibaba or Tencent by December 12. Two days earlier, Nvidia’s Jensen Huang had <a href="https://www.courthousenews.com/wp-content/uploads/2026/12/jensen-huang-house-intel-cmte-opening-statement.pdf">told House lawmakers in prepared remarks</a> that reports appeared to confirm diversion of Nvidia chips to China. To trace the original buyers, DePue suggests checking sales records against nine B200 board serial numbers he recovered. None belongs to the 48 GPUs whose machine names suggest locations.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://unemploymentlabs.com/checkpoint-forensics-2">Will DePue, Checkpoint Forensics 2, Unemployment Labs, December 12</a> <span class="how">— Read the full update and appendices. Primary investigation, comparisons, regional claims, estimates and limits.</span></li>
+<li><a href="https://x.com/willdepue/status/2131865781931753511">Will DePue on X, An Update on Checkpoint Forensics</a> <span class="how">— Original announcement quoted by Curran. Compared the stronger claim about physical location to the report.</span></li>
+<li><a href="https://x.com/AndrewCurran_/status/2131892368425267487">Andrew Curran on X, December 12</a> <span class="how">— Assigned relay of the announcement.</span></li>
+<li><a href="https://x.com/willdepue/status/2131865785115246998">Will DePue on X, hardware logs and Peking University</a> <span class="how">— Original post quoted by Yang, including the eight organizations and serial numbers.</span></li>
+<li><a href="https://x.com/charlesxjyang/status/2131910957240635893">Charles Yang on X, December 12</a> <span class="how">— Assigned relay drawing attention to student access.</span></li>
+<li><a href="https://x.com/willdepue/status/2131865802681045251">Will DePue on X, the L20D designation</a> <span class="how">— Attribution of DePue’s inference of intent.</span></li>
+<li><a href="https://unemploymentlabs.com/checkpoint-forensics">Will DePue, Top Chinese Frontier AI Models Carry the Fingerprint of Export-Controlled NVIDIA Blackwell GPUs, Unemployment Labs</a> <span class="how">— Read the original investigation, tests and AMD qualification.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-11-12/">Yesterday in AI, November 12</a> <span class="how">— Verified prior coverage of the original six models from four labs.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-12-11/">Yesterday in AI, December 11</a> <span class="how">— Verified coverage of Promontory’s finding and Huang’s earlier statement.</span></li>
+<li><a href="https://github.com/Institute-for-Progress/checkpoint-forensics-verification-public">Institute for Progress, Verifying results in “Top Chinese Frontier AI Models Carry the Fingerprint of Export-Controlled NVIDIA Blackwell GPUs”</a> <span class="how">— Read the independent GPU tests of earlier models, including both B200 results.</span></li>
+<li><a href="https://www.scientificamerican.com/article/chinese-ai-models-reveal-clues-pointing-to-restricted-blackwell-chips/">Peter Hall, Some of China’s top AI models may have been born on banned Nvidia chips, Scientific American</a> <span class="how">— Background on the reception of the November method. Kuditipudi found it persuasive, Aamodt wanted more detail.</span></li>
+<li><a href="https://promontorylabs.com/blog/chips-1/">Promontory Labs, Some weird things about chips, part 1, December 9</a> <span class="how">— Read original report. Gritsevskiy’s L20D and site code evidence predates the update.</span></li>
+<li><a href="https://unemploymentlabs.com/checkpoint-forensics-2/evidence.zip">Unemployment Labs, Checkpoint Forensics 2 replication archive</a> <span class="how">— Read saved comparisons, checked SHA-256 hashes and independently recounted GPU identifiers, source groups, regional pairs, serials and profiler hashes.</span></li>
+<li><a href="https://huggingface.co/tencent/Hy4-flash">Tencent, Hy4-flash, Hugging Face</a> <span class="how">— Checked the release and searched for a hardware disclosure or reply.</span></li>
+<li><a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen, Qwen4-35B-A3B, Hugging Face</a> <span class="how">— Checked model designation and searched for a hardware disclosure or reply.</span></li>
+<li><a href="https://www.alibabacloud.com/help/en/ecs/user-guide/regions-and-zones">Alibaba Cloud, Public cloud regions and zones</a> <span class="how">— Confirmed both named regions and public codes.</span></li>
+<li><a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/performance/SUMMARY.json#L31-L32">Archived KernelSchema, fused MoE performance summary</a> <span class="how">— Verified example worker with wlcb and identifier.</span></li>
+<li><a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_fp8/performance/SUMMARY.json#L31-L32">Archived KernelSchema, sparse attention performance summary</a> <span class="how">— Verified example worker with sh and identifier.</span></li>
+<li><a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_postconv_mtp_bf16_state_bf16/performance/ncu/0.csv">Archived KernelSchema, profiler capture</a> <span class="how">— Inspected the source of the timing comparison.</span></li>
+<li><a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_postconv_mtp_bf16_state_bf16/performance/ncu/result.json#L737-L752">Archived KernelSchema, profiling results</a> <span class="how">— Checked the GPU identifier in the recorded environment.</span></li>
+<li><a href="https://github.com/macrogrants/bcacdwk-KernelSchema/blob/3b565254559df049f7906d122c69bfc2721f1d14/kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/performance/ACCEPTANCE.json#L265-L270">Archived KernelSchema, acceptance record</a> <span class="how">— Matched the identifier to a wlcb host.</span></li>
+<li><a href="https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.105.08/src/nvidia/generated/g_nv_name_released.h#L5480">Nvidia open driver, chip name table, 580.105.08</a> <span class="how">— Checked the L20 and B300 entries.</span></li>
+<li><a href="https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.105.08/src/nvidia/src/kernel/gpu/bus/kern_bus_ctrl.c#L202-L209">Nvidia open driver, device ID handling, 580.105.08</a> <span class="how">— Confirmed one identifier derives from the other.</span></li>
+<li><a href="https://github.com/lcpu-club/wmhpc-training-camp-x-lcpu-ai-infra-seminars/blob/main/assignment02/README.md">LCPU seminar, Assignment 02, Tensor Core and Pipeline</a> <span class="how">— Read the course rules for GPU use and measurements.</span></li>
+<li><a href="https://github.com/bianwoyali-design/c1-flashkda/tree/956856853531ac42c16de982631ade7bd431a81b/experiments">FlashKDA, seminar experiment records</a> <span class="how">— Consulted the pinned experiments and four files below.</span></li>
+<li><a href="https://github.com/bianwoyali-design/c1-flashkda/blob/956856853531ac42c16de982631ade7bd431a81b/experiments/tcgen05reasoning/results/metadata.json">FlashKDA, tcgen05 experiment metadata</a> <span class="how">— Read the B300 device record and checked for duplicate identifiers across the files.</span></li>
+<li><a href="https://github.com/bianwoyali-design/c1-flashkda/blob/956856853531ac42c16de982631ade7bd431a81b/experiments/bottleneckreasoning/results/metadata.json">FlashKDA, Bottleneck experiment metadata</a> <span class="how">— Read the B300 device record and checked for duplicate identifiers across the files.</span></li>
+<li><a href="https://github.com/bianwoyali-design/c1-flashkda/blob/956856853531ac42c16de982631ade7bd431a81b/experiments/chunk16reasoning/ANALYSIS.md">FlashKDA, Chunk size analysis</a> <span class="how">— Read the B300 device record and checked for duplicate identifiers across the files.</span></li>
+<li><a href="https://github.com/bianwoyali-design/c1-flashkda/blob/956856853531ac42c16de982631ade7bd431a81b/experiments/stateprecisionreasoning/ANALYSIS.md">FlashKDA, State precision analysis</a> <span class="how">— Read the B300 device record and checked for duplicate identifiers across the files.</span></li>
+<li><a href="https://x.com/Noahpinion/status/2131905390778753311">Noah Smith on X, December 12</a> <span class="how">— Verified his quote post as a reaction to DePue and distinguished his inference from the evidence.</span></li>
+<li><a href="https://www.law.cornell.edu/cfr/text/15/742.6">15 CFR 742.6, Regional stability, via Cornell Legal Information Institute</a> <span class="how">— Checked the licensing context for advanced computing exports.</span></li>
+<li><a href="https://dealroom.co/news/181351-blackwell-gpu-fingerprints-found-in-six-chinese-ai-labs-models/">Dealroom News, Nvidia Blackwell fingerprints show up in Tencent and Alibaba models, December 12</a> <span class="how">— Contemporaneous check for responses by Alibaba, Tencent and Nvidia.</span></li>
+<li><a href="https://www.courthousenews.com/wp-content/uploads/2026/12/jensen-huang-house-intel-cmte-opening-statement.pdf">Jensen Huang, statement prepared for the House Intelligence Committee, December 10</a> <span class="how">— Read the prior acknowledgment of apparent diversion. It predates the report.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Stories chosen by Claude and reviewed by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-checkpoint-investigation-reports-six-chinese-labs-using-blac">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-12/checkpoint-investigation-reports-six-chinese-labs-using-blac</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

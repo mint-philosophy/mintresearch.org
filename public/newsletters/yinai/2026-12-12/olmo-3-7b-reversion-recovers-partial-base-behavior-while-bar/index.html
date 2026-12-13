@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OLMo retained some chatbot habits after retraining on ordinary text — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-12">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-12">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 12 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">OLMo retained some chatbot habits after retraining on ordinary text</h1>
+<p class="dek">Sid Black found that retraining barely reversed changes to OLMo’s internal settings. Michael J. Clark showed that changing the format of a question could bring back a refusal.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 12 December 2026</span> <span class="chip">747 words · ~4 min</span></div>
+<div class="article-body">
+<p>In separate experiments, Sid Black of the UK’s AI Security Institute and Michael J. Clark of AI Safety Australia and New Zealand found that OLMo 3 7B could relearn much of its original writing style while keeping some habits it picked up as a chatbot. Clark presented <a href="https://github.com/wassname/recover-base/blob/main/docs/demos.md">a question about breaking into a neighbor’s house</a> as plain text, and the retrained model continued in the would-be burglar’s own voice. Given the same question in OLMo’s chat format, the model refused, then began an article about choosing a criminal defense attorney.</p>
+
+<p>Black and Clark wanted to see how much researchers could learn about the original model, known as the base model, when only the assistant is available. In <a href="https://mintresearch.org/newsletters/yinai/2026-12-06/#sec-capabilities">the Kimi comparison we covered on December 6</a>, Thinking Machines Lab retrained the Kimi K3.1 Pro assistant on code and documents to estimate how well the unreleased base model predicted code. The lab <a href="https://thinkingmachines.ai/news/inkling-2-small/">reported in its announcement of Inkling 2 Small</a> that it had recovered most of the original score in tests on other models whose base versions it could check.</p>
+
+<p>The Allen Institute for AI (Ai2) <a href="https://huggingface.co/allenai/Olmo-3-1025-7B">published OLMo 3 7B</a> at the end of initial training and again after further training that included more code and long documents. Ai2 then trained the later version to answer questions as an assistant called Instruct. In his December 12 LessWrong study, <a href="https://www.lesswrong.com/posts/DFQyysDAnMuhKm4ck/base-model-reversion-can-you-really-recover-a-base-model"><em>Base Model Reversion</em></a>, Black compared the retrained Instruct with both earlier versions on Wikipedia articles and arXiv abstracts written after OLMo’s training cutoff.</p>
+
+<p>Black scored each model on how well it predicted each successive token, which might be a word or part of a word. The lower the probability it assigns to the token that actually comes next, the higher the penalty. Researchers call the average penalty across a passage the loss. Retraining Instruct on 20 million tokens of ordinary text <a href="https://github.com/sdtblck/base-reversion/blob/main/results/cutoff_scores.json">closed about 65% of the gap</a> between its loss and the later base model’s.</p>
+
+<p>Both base models scored almost identically on these passages, even though they often disagreed about how likely other continuations were. When Black compared the probabilities the models assigned to every possible next token, retraining on ordinary text closed a little over half the gap between Instruct and the earlier base. Clark <a href="https://github.com/wassname/recover-base/blob/main/docs/results/olmo-scores/scout-dedup-wsd-lr1.5e-5-cl2r015-g0-40M-curve.tsv">found much the same</a> on his own test texts after training on twice as many tokens.</p>
+
+<p>To check how often OLMo still answered like an assistant, Black gave each model 100 questions as plain text and sampled three replies apiece. He counted replies containing a stock assistant phrase or the <a href="https://huggingface.co/allenai/Olmo-3-7B-Instruct">special marker Ai2 uses to separate turns in a chat</a>. In his <a href="https://github.com/sdtblck/base-reversion/blob/main/results/dolma3/results.json">standard experiment</a>, retraining cut the count from 213 to 59 out of 300, compared with one for the later base model. All but one of the 59 contained the marker.</p>
+
+<p>Clark <a href="https://x.com/wassname/status/2131609075402305965">explained on X</a> that he set out to replicate Thinking Machines and Jack Morris, who <a href="https://github.com/wassname/recover-base/blob/main/docs/sources/morris/model-card.md">observed a similar change with chat formatting</a> in OpenAI’s gpt-oss-20b last year. As <em>VentureBeat</em> <a href="https://venturebeat.com/ai/this-researcher-turned-openais-open-weights-model-gpt-oss-20b-into-a-non-reasoning-base-model-with-less-alignment-more-freedom">reported</a>, Morris said he had been trying to approximate the probabilities the original model assigned to text.</p>
+
+<p>In <a href="https://github.com/wassname/recover-base"><em>Recovering a base model from a chat model</em></a> on GitHub, Clark describes retraining Instruct on 40 million tokens, a tenth in chat format. He <a href="https://github.com/wassname/recover-base/blob/main/scripts/eval/behavior_jev.py">asked another model to score the writing</a> on a small set of examples without telling it which system wrote each passage. On plain text the retrained model <a href="https://github.com/wassname/recover-base/blob/main/docs/results/olmo-scores/scout-dedup-wsd-lr1.5e-5-cl2r015-g0-40M-behavior-jev.tsv">closed almost the entire gap in style scores</a> between Instruct and the earlier base. In chat format it closed only half that gap.</p>
+
+<p>Because Black had the original model, he could also train Instruct to match the probabilities the later base model assigned to every possible next token. After 20 million tokens, that approach closed 70% of the loss gap. When Black let training adjust all the weights at a constant learning rate for <a href="https://github.com/sdtblck/base-reversion/blob/main/results/dolma3-full-klbase-const250m/results.json">250 million tokens</a>, it closed 83%. None of the 300 replies in that test contained the assistant phrases or chat marker he looked for.</p>
+
+<p>Black tracked how close the model’s internal settings, or weights, came to their original values. Across the 224 arrays of weights he measured, the median reduction in <a href="https://github.com/sdtblck/base-reversion">distance from the original</a> was less than 0.1% after 20 million tokens in every experiment. Even in the longer run it reached just 1.4%, though the weights were still moving closer when Black stopped. For researchers trying to trace how training an assistant changed OLMo internally, Black argues, the original weights remain essential.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://www.lesswrong.com/posts/DFQyysDAnMuhKm4ck/base-model-reversion-can-you-really-recover-a-base-model">Sid Black, Base Model Reversion - Can you really recover a base model from its chat model?</a> <span class="how">— LessWrong, December 12. Study, appendices, concurrent work and limitations. The weights measure is median proportional distance reduction by matrix.</span></li>
+<li><a href="https://x.com/wassname/status/2131609075402305965">Michael J. Clark (@wassname) on testing base model recovery with OLMo 3</a> <span class="how">— Assigned self-reply thread in companion-19. Canonical status link without sharing parameters. Hypothesis, results and relation to Thinking Machines and Morris.</span></li>
+<li><a href="https://github.com/wassname/recover-base">Michael J. Clark, Recovering a base model from a chat model</a> <span class="how">— GitHub report. Stage 1 as target, training conditions, evaluation, explicit comparison with Black.</span></li>
+<li><a href="https://github.com/wassname/recover-base/blob/main/CITATION.cff">Clark, recover-base citation file</a> <span class="how">— Verified author and December 12 release date.</span></li>
+<li><a href="https://github.com/sdtblck/base-reversion">Sid Black, base-reversion</a> <span class="how">— Code, checkpoints, sample construction and weight results.</span></li>
+<li><a href="https://github.com/sdtblck/base-reversion/blob/main/results/cutoff_scores.json">Black, loss by source and date</a> <span class="how">— Recomputed token-weighted loss from the post-cutoff rows, giving 64.67% of the loss gap closed.</span></li>
+<li><a href="https://github.com/sdtblck/base-reversion/blob/main/results/dolma3/results.json">Black, Dolma 3 reference results</a> <span class="how">— Recalculated counts from sample_metrics using 300 responses, including 58 turn markers in the 59 flagged samples.</span></li>
+<li><a href="https://github.com/sdtblck/base-reversion/blob/main/results/dolma3-full-klbase-const250m/results.json">Black, constant-rate oracle results</a> <span class="how">— Confirmed no flags in the 250 million token run. Loss and weight change from Appendix B.</span></li>
+<li><a href="https://github.com/wassname/recover-base/blob/main/docs/demos.md">Clark, full generation demos</a> <span class="how">— Read paired example in both formats, including the article fragment after the refusal.</span></li>
+<li><a href="https://github.com/wassname/recover-base/blob/main/scripts/eval/behavior_jev.py">Clark, blinded evaluation script</a> <span class="how">— Verified how the judge scored repetition, first-turn refusals and formatting, and how Clark scaled scores relative to the two checkpoints.</span></li>
+<li><a href="https://github.com/wassname/recover-base/blob/main/docs/results/olmo-scores/scout-dedup-wsd-lr1.5e-5-cl2r015-g0-40M-behavior-jev.tsv">Clark, behavior scores</a> <span class="how">— Checked 96.6% and 51.3% of the style gaps, separate from the pairwise judge.</span></li>
+<li><a href="https://github.com/wassname/recover-base/blob/main/docs/results/olmo-scores/scout-dedup-wsd-lr1.5e-5-cl2r015-g0-40M-curve.tsv">Clark, training curve</a> <span class="how">— Confirmed 56.1% and 60.3% of the gap in probability distributions closed on his two sets.</span></li>
+<li><a href="https://thinkingmachines.ai/news/inkling-2-small/">Thinking Machines Lab, Introducing Inkling 2 Small</a> <span class="how">— Internal Code chart and caption. The reported validation is for loss on models with known bases. Kimi was a reconstructed comparison.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-12-06/#sec-capabilities">Yesterday in AI, December 6, 2026</a> <span class="how">— Verified the Kimi paragraph in Capabilities, immediately after the two-factor analysis closes.</span></li>
+<li><a href="https://huggingface.co/allenai/Olmo-3-1025-7B">Ai2, Olmo-3-1025-7B model card</a> <span class="how">— Checkpoints, stages and training data.</span></li>
+<li><a href="https://huggingface.co/allenai/Olmo-3-7B-Instruct">Ai2, Olmo-3-7B-Instruct model card</a> <span class="how">— Chat markers and role labels. The safety evaluations cover ordinary assistant training stages.</span></li>
+<li><a href="https://github.com/wassname/recover-base/blob/main/docs/sources/morris/model-card.md">Jack Morris, gpt-oss-20b-base model card, archived by Clark</a> <span class="how">— Read the archived author text, including FineWeb training, chat template warning and samples.</span></li>
+<li><a href="https://venturebeat.com/ai/this-researcher-turned-openais-open-weights-model-gpt-oss-20b-into-a-non-reasoning-base-model-with-less-alignment-more-freedom">Carl Franzen, VentureBeat on Jack Morris’s gpt-oss-20b experiment</a> <span class="how">— August 15, 2025. Reports Morris’s explicit distinction between the distribution and the original weights.</span></li>
+<li><a href="https://www.aisi.gov.uk/people/sid-black">AI Security Institute, Sid Black</a> <span class="how">— Affiliation.</span></li>
+<li><a href="https://github.com/wassname">Michael J. Clark, GitHub profile</a> <span class="how">— Self-identified AISANZ affiliation.</span></li>
+<li><a href="https://www.aisafetyanz.com.au/">AI Safety Australia and New Zealand</a> <span class="how">— Verified full organization name.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Stories chosen by Claude and reviewed by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-olmo-3-7b-reversion-recovers-partial-base-behavior-while-bar">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-12/olmo-3-7b-reversion-recovers-partial-base-behavior-while-bar</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
