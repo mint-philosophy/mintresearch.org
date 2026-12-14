@@ -401,7 +401,7 @@ let prevRX = -999, prevRY = -999;
 const repelEls = [];
 
 async function loadPretext() {
-  const urls = ['https://esm.sh/@chenglou/pretext', 'https://cdn.jsdelivr.net/npm/@chenglou/pretext/+esm'];
+  const urls = ['https://esm.sh/@chenglou/pretext@1', 'https://cdn.jsdelivr.net/npm/@chenglou/pretext@1/+esm'];
   for (const url of urls) {
     try {
       const mod = await import(url);
@@ -574,7 +574,7 @@ function reflowBlock(block, blockRect) {
 
     if (!vertOverlap) {
       let line;
-      try { line = lnl(prepared, cursor, cw); } catch (_) { break; }
+      try { line = lnl(prepared, cw, cursor); } catch (_) { break; }
       if (!line) break;
       lines.push('<span style="display:block">' + escHTML(line.text) + '</span>');
       cursor = line.end;
@@ -583,7 +583,7 @@ function reflowBlock(block, blockRect) {
 
       if (!excl || excl.right <= blockRect.left || excl.left >= blockRect.right) {
         let line;
-        try { line = lnl(prepared, cursor, cw); } catch (_) { break; }
+        try { line = lnl(prepared, cw, cursor); } catch (_) { break; }
         if (!line) break;
         lines.push('<span style="display:block">' + escHTML(line.text) + '</span>');
         cursor = line.end;
@@ -599,7 +599,7 @@ function reflowBlock(block, blockRect) {
 
         if (leftW >= 30) {
           let line;
-          try { line = lnl(prepared, cursor, leftW); } catch (_) { break; }
+          try { line = lnl(prepared, leftW, cursor); } catch (_) { break; }
           if (!line) break;
           leftHTML = escHTML(line.text);
           cursor = line.end;
@@ -607,7 +607,7 @@ function reflowBlock(block, blockRect) {
 
         if (rightW >= 30) {
           let line;
-          try { line = lnl(prepared, cursor, rightW); } catch (_) { break; }
+          try { line = lnl(prepared, rightW, cursor); } catch (_) { break; }
           if (line) {
             rightHTML = escHTML(line.text);
             cursor = line.end;
@@ -616,7 +616,7 @@ function reflowBlock(block, blockRect) {
 
         if (!leftHTML && !rightHTML) {
           let line;
-          try { line = lnl(prepared, cursor, cw); } catch (_) { break; }
+          try { line = lnl(prepared, cw, cursor); } catch (_) { break; }
           if (!line) break;
           lines.push('<span style="display:block">' + escHTML(line.text) + '</span>');
           cursor = line.end;
