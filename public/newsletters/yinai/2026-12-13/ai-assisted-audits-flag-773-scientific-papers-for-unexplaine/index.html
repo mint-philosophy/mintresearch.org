@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Blacklight matched particle sizes in a Nature paper to computer-generated numbers — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-13">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-13">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 13 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Blacklight matched particle sizes in a Nature paper to computer-generated numbers</h1>
+<p class="dek">A doctoral student reproduced much of the pattern with Claude Code. Coauthor David Baker says his group is investigating the reported particle sizes and a separate set of fluorescence readings.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 13 December 2026</span> <span class="chip">946 words · ~5 min</span></div>
+<div class="article-body">
+<p>A formula based on a random number generator reproduces hundreds of measurements in the order Shunzhi Wang, David Baker and colleagues reported them in <em>Nature</em>. Brendan Borrell <a href="https://www.corememory.com/p/the-ivory-tower-is-not-ready-for-audit-science-ai-blacklight">reports in <em>Core Memory</em></a> how Derik Kauffman’s company Blacklight found the pattern in a list of particle sizes the authors say they measured in microscope images. On LessWrong, a doctoral student writing as DirectedEvolution <a href="https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings">describes recovering it</a> with Claude Code. The program missed the pattern on its first attempt, then picked out the same three blocks of numbers when the student asked it to try again. Neither calculation establishes how the numbers got into the file.</p><p>Wang and colleagues at the University of Washington reported in <a href="https://www.nature.com/articles/s41586-026-10464-0"><em>De novo design of quasisymmetric two-component protein cages</em></a> that they could control how large the cages would be. DirectedEvolution points to Figure 2d as central evidence for that claim. It compares the sizes of 1,589 particles across five designs. Borrell found that one <a href="https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-026-10464-0/MediaObjects/41586_2026_10464_MOESM4_ESM.pdf">referee</a> had trouble reconciling the tidy distribution of sizes with a photograph in which it was hard to make out even one complete particle clear of its neighbors. After the authors supplied further evidence, the referee supported publication.</p><p>Three columns in the <a href="https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-026-10464-0/MediaObjects/41586_2026_10464_MOESM6_ESM.xlsx">spreadsheet published by <em>Nature</em></a> mix sizes recorded to three decimal places with long runs of whole numbers. Blacklight identified a block of 150 consecutive whole numbers in each column. A computer’s pseudorandom number generator produces the same sequence every time it starts from the same number, called a seed. Both analyses used a generator in the Python library NumPy with the seed set to 42.</p><p>DirectedEvolution fitted each block by adding together two stretches of the sequence in different proportions, then adjusting the average. <a href="https://blacklight.science/posts/papers-report-rng-data/recipes/PMC13412984/">Blacklight</a> used the first stretch alone for one block and the second to vary the scale of the first from row to row in the other two. We checked both calculations against the journal’s file. After rounding, DirectedEvolution’s formula reproduced 378 of the 450 entries exactly and Blacklight’s reproduced 441.</p><p>For one design, Blacklight used the average and spread of the preceding 22 entries to reproduce all 150 that followed. Leaving out those 150 entries raises the median diameter for that design from the published 138.2 nanometers to 148.5. To establish the actual sizes, investigators would need to match each measurement to a particle in the original images.</p><p>Borrell reports that Lior Pachter spotted a problem in another figure. Each of six columns of fluorescence readings in Figure 4g repeats the values in a comparison group multiplied by a constant. Only the multiplier changes from column to column. On December 12, Baker <a href="https://www.ipd.uw.edu/2026/12/statement-on-this-weeks-blacklight-findings/">apologized to readers and the journal</a> and said his group was investigating both sets of measurements. He promised a detailed account of how the errors arose.</p><p>DirectedEvolution, a PhD candidate at Oregon Health &amp; Science University, had asked Claude Code to check a random sample of 98 Blacklight findings. By the time the student stopped the run two hours later, Claude Code had attempted 38 cases, usually with a ten-minute limit per case and a description from Blacklight of where to look. DirectedEvolution reported full or partial success in 28 cases, including the second attempt on Wang’s paper. Seven of the matches required accounting for changes such as mixing the generated numbers with other values. In the remaining ten attempts, the program failed to find the pattern or lacked the time or tools to extract the data. With that much guidance, the results say little about how often the program could spot the patterns on its own.</p><p>DirectedEvolution also wanted to see the code behind the matches. Kauffman <a href="https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings/comment/TzGRTxLPbs3vSqqxo">replied on LessWrong</a> that he would publish it. He told Borrell he got the idea for the search from <a href="https://neuroskepticbsky.substack.com/p/the-sherlock-holmes-of-science-sleuths">Neuroskeptic’s October account</a> of a PubPeer comment on a different paper. The <em>Nature Biomedical Engineering</em> editors have since <a href="https://www.nature.com/articles/s41551-026-01666-y">questioned the reliability of that paper’s data</a>. Borrell credits AI with helping to apply a test someone had already devised to data from more than a million papers.</p><p><a href="https://blacklight.science/posts/papers-report-rng-data/">Blacklight says</a> most matches had ordinary explanations. Plotting software, for instance, can randomly shift overlapping points so readers can see them. The company says thousands of examples remained in which authors appeared to present generated numbers as observations. It published a list of 500 papers in which it found no disclosure of simulation. Journals that require accessible spreadsheets were easier to search, so they appear disproportionately often. Even an exact match cannot distinguish a placeholder left in a draft by mistake from a deliberate substitution.</p><p>Borrell reports that Dan Elton’s Metascience Observatory found another 273 papers. Elton <a href="https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings/comment/MyHc8CiQBmRdDBHAH">told DirectedEvolution</a> that Kauffman had suggested the method to him weeks earlier and that their searches overlapped. He also reproduced the pattern in Wang’s paper separately. When we compared paper identifiers in <a href="https://blacklight.science/posts/papers-report-rng-data/data/seeded_in_paper.csv">Blacklight’s list</a> and <a href="https://metascienceobservatory.org/scaling-forensic-metascience/findings/projects/europepmc-rng/csv">the Observatory’s download</a> on December 14, we found 147 papers in common. That left 221 additional papers, bringing the total on the public lists to 721.</p><p>The Observatory <a href="https://metascienceobservatory.org/scaling-forensic-metascience/findings">reports</a> that its initial AI screening flagged more papers than it published. Of the <a href="https://metascienceobservatory.org/scaling-forensic-metascience/findings/projects/europepmc-rng">368 papers it listed publicly</a>, 332 still awaited human review on December 14. Elton <a href="https://moreisdifferent.blog/p/detecting-random-number-generator">has already reclassified</a> some cases after deciding that the authors may have used generated points simply to illustrate a distribution.</p><p>Kauffman hopes to sell journals a way to catch such problems before publication. Borrell expects institutions to struggle to keep up with the reports. Research integrity investigator Sholto David told him he had already flagged thousands of papers he had yet to report. When he does get a correction or retraction, he said, it usually follows a blog post that attracts attention or an email he writes himself.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://www.corememory.com/p/the-ivory-tower-is-not-ready-for-audit-science-ai-blacklight">Brendan Borrell, The Ivory Tower Of Science Is Not Ready For Its AI Audit, Core Memory, December 13</a> <span class="how">— Read the complete delivered article and checked the public page. Borrell reports the conversations with Kauffman and David, the peer review, Pachter’s observation and the disputed 273 figure.</span></li>
+<li><a href="https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings">DirectedEvolution, Reproducing 28 Blacklight pseudorandom "data" findings, LessWrong, December 13</a> <span class="how">— Full post, sampling and stopping rules, categories, extra attempt and independent fit. Checked the calculation on Nature’s file.</span></li>
+<li><a href="https://blacklight.science/posts/papers-report-rng-data/">Blacklight, Hundreds of papers report randomly generated numbers as data, December 10</a> <span class="how">— Screening method, coverage bias, reasons for benign matches and limits on interpretation.</span></li>
+<li><a href="https://www.nature.com/articles/s41586-026-10464-0">Shunzhi Wang et al., De novo design of quasisymmetric two-component protein cages, Nature, May 20</a> <span class="how">— Publication, authorship, affiliation, research question, data availability and change history.</span></li>
+<li><a href="https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-026-10464-0/MediaObjects/41586_2026_10464_MOESM4_ESM.pdf">Nature, peer review file for Wang et al.</a> <span class="how">— The original referee's question about the size distribution and the image, the response and subsequent recommendation. Figure numbering changed during review.</span></li>
+<li><a href="https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-026-10464-0/MediaObjects/41586_2026_10464_MOESM6_ESM.xlsx">Nature, Wang et al., Source Data workbook</a> <span class="how">— Recomputed the exact matches under both formulas, the medians with and without the matching block, and the ratios to the comparison column throughout Figure 4g.</span></li>
+<li><a href="https://blacklight.science/posts/papers-report-rng-data/recipes/PMC13412984/">Blacklight, Random numbers reported as the sizes of protein cages</a> <span class="how">— Case-specific formulas, variant fits, printed figure captions, earlier rows used to set the scale and limits of the assessment.</span></li>
+<li><a href="https://www.ipd.uw.edu/2026/12/statement-on-this-weeks-blacklight-findings/">David Baker, Statement on this week’s Blacklight findings, UW Institute for Protein Design, December 12</a> <span class="how">— Acknowledgment and investigation of both sets of measurements.</span></li>
+<li><a href="https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings/comment/TzGRTxLPbs3vSqqxo">Derik Kauffman, reply to DirectedEvolution on LessWrong, December 13</a> <span class="how">— Identified himself as founder and promised code to check individual findings.</span></li>
+<li><a href="https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings/comment/MyHc8CiQBmRdDBHAH">Dan Elton, reply to DirectedEvolution on LessWrong, December 13 Eastern</a> <span class="how">— Prior contact, overlap, broader scan and his own separate confirmation of the Baker finding.</span></li>
+<li><a href="https://neuroskepticbsky.substack.com/p/the-sherlock-holmes-of-science-sleuths">Neuroskeptic, The Sherlock Holmes of Science Sleuths?, October 18</a> <span class="how">— The account of a PubPeer comment Kauffman credited for suggesting the search.</span></li>
+<li><a href="https://www.nature.com/articles/s41551-026-01666-y">Nature Biomedical Engineering, Editor’s Note on Towards a general-purpose foundation model for functional MRI analysis, November 20</a> <span class="how">— Confirmed the editors questioned reliability in the earlier, separate paper.</span></li>
+<li><a href="https://moreisdifferent.blog/p/detecting-random-number-generator">Dan Elton, Detecting unreported random number generator usage in scientific papers and datasets, December 10, updated December 13</a> <span class="how">— Shared origin, conflicting historical counts, demotions of illustrative scatterplots and limits of AI screening.</span></li>
+<li><a href="https://blacklight.science/posts/papers-report-rng-data/data/seeded_in_paper.csv">Blacklight, CSV of published cases</a> <span class="how">— 500 distinct identifiers in the downloaded list.</span></li>
+<li><a href="https://metascienceobservatory.org/scaling-forensic-metascience/findings/projects/europepmc-rng/csv">Metascience Observatory, Europe PMC RNG findings CSV</a> <span class="how">— 368 distinct DOI entries. Compared the lowercased, trimmed DOIs in both files, removing the DOI URL prefix from Blacklight’s list, and found 147 in common.</span></li>
+<li><a href="https://metascienceobservatory.org/scaling-forensic-metascience/findings">Metascience Observatory, Screening projects and findings</a> <span class="how">— Overlap statement and review status of the public list at checking.</span></li>
+<li><a href="https://metascienceobservatory.org/scaling-forensic-metascience/findings/projects/europepmc-rng">Metascience Observatory, Screening Europe PMC articles for RNG-generated data</a> <span class="how">— Count of 368 public papers and CSV download location.</span></li>
+<li><a href="https://www.lesswrong.com/api/post/T9eCXfFLJxgp7Q98a">LessWrong, original post in Markdown</a> <span class="how">— Confirmed canonical link, author, timestamp and sample accounting.</span></li>
+<li><a href="https://www.lesswrong.com/api/post/T9eCXfFLJxgp7Q98a/comments">LessWrong, complete comments on DirectedEvolution’s post</a> <span class="how">— All five comments including Kauffman’s and Elton’s replies and DirectedEvolution’s acknowledgment.</span></li>
+<li><a href="https://www.nature.com/articles/s41586-026-10763-6">Nature, Author Correction to Wang et al., June 9</a> <span class="how">— The earlier correction covers a surname only. It does not address the data.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Stories chosen by Claude and reviewed by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-ai-assisted-audits-flag-773-scientific-papers-for-unexplaine">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-13/ai-assisted-audits-flag-773-scientific-papers-for-unexplaine</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

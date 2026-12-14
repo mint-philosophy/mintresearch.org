@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OpenAI’s Lean proofs of the Riemann hypothesis and its extensions pass independent checks — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-13">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-13">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 13 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">OpenAI’s Lean proofs of the Riemann hypothesis and its extensions pass independent checks</h1>
+<p class="dek">Andrew Sutherland and Michael Rubinstein ran software that checked all five proofs. Rubinstein also read the formal statements by hand to see whether they expressed the conjectures mathematicians intended.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 13 December 2026</span> <span class="chip">996 words · ~5 min</span></div>
+<div class="article-body">
+<p>MIT’s Andrew Sutherland and the University of Waterloo’s Michael Rubinstein independently checked the formal version of <a href="https://mintresearch.org/newsletters/yinai/2026-12-12/">OpenAI’s proposed proof of the extended Riemann hypothesis</a>, which we covered Saturday. On December 12, Sutherland <a href="https://math.mit.edu/~drew/erh/">reported</a> that several programs had accepted all five proofs OpenAI wrote in Lean, a language for expressing mathematical arguments so computers can check them. Rubinstein <a href="https://mrubinst.github.io/openai-erh-lean-check/">got the same results</a>. He also read the theorem statements by hand and concluded that they expressed the intended conjectures.</p><p>For the classical Riemann hypothesis, OpenAI could use a statement already in Mathlib, Lean’s mathematics library. The Riemann zeta function takes the value zero at the negative even integers. The hypothesis says that all its other zeros lie on a single vertical line in the complex plane, where the real part of a number equals one half.</p><p>For the broader claim in its December 11 GitHub preprint <a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/paper.pdf"><em>The extended Riemann hypothesis for Dedekind zeta functions</em></a>, OpenAI had to specify which functions the theorem covers. Every number field, a finite extension of the rational numbers, has its own zeta function. The rational numbers themselves give the classical case. OpenAI says that for every such field, all zeros in the strip between real parts zero and one lie on that same line.</p><p>The <a href="https://math.mit.edu/~drew/erh/#ExtendedRiemannHypothesis">definitions Sutherland published</a> illustrate why Rubinstein read the statements. Mathlib defines the Dedekind zeta function by an infinite series that converges to the right of the strip. Inside the strip the library returns zero by default, which would make <em>every</em> point there a zero. Mathematicians have long known how to extend the function into the strip in a way that uniquely determines its values. OpenAI proved the theorem in Lean for any function that agrees with the series to the right of the strip and has a complex derivative everywhere except possibly at one.</p><p>OpenAI’s <a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/docs/384.md">other statements</a> include the generalized Riemann hypothesis for primitive Dirichlet characters. For another family, the finite-order Hecke L-functions, the proof confines the zeros in the strip to the same line and rules out poles anywhere in the strip. A function grows without bound near a pole. For Artin L-functions the proof rules out both zeros and poles elsewhere in the strip but leaves open whether poles can occur on the line.</p><p>A <a href="https://news.ycombinator.com/item?id=50871873">Hacker News reader</a> wondered why Sutherland’s checks turned up five warnings about missing proofs. Lean lets a writer type <em>sorry</em> to leave a proof unfinished. OpenAI used it once per theorem in the files that set the problems, leaving the proofs to separate files. Sutherland compiled those files against a clean copy of Mathlib, <a href="https://math.mit.edu/~drew/erh/logs/mathlib-identity.txt">compared the libraries byte for byte</a> and checked that the solutions proved exactly those statements. Lean and a separate checker called lean4lean replayed the proofs, including nearly 200,000 lines of OpenAI’s code. <a href="https://math.mit.edu/~drew/erh/logs/axioms.log">All five theorems</a> followed from Lean’s standard axioms alone.</p><p>The checkers cannot judge how much of the mathematics is new. OpenAI <a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/history.md#december-12-2026">credits Levent Alpöge and a colleague</a> with announcing related results on December 7 using Claude and claims no priority for those results. Its own argument draws on the geometry of tensors, arrays of numbers with several indices, which OpenAI <a href="https://mintresearch.org/newsletters/yinai/2026-12-01/#story-tensor-geometry-framework-draws-claims-of-ai-theory-building">used in November to study the cost of multiplying matrices</a>. In the classical case, OpenAI explains, a zero off the line would make a weighted count of primes come out too high over certain intervals. The excess could be tiny and shrink as the primes grow. Tensors let OpenAI count each prime’s contribution many times while keeping the upper bound tight enough to rule out even that small excess.</p><p>In his December 12 <a href="https://www.lesswrong.com/posts/rWy7PogxomwyYnqHn/have-ais-built-new-mathematical-theories-have-humans">essay on LessWrong</a>, Damon Binder suggests judging a mathematical theory by the uses people find for it outside its original field. OpenAI applied a method from computing to a problem about primes, though Binder is unsure how much of the theory AI developed.</p><p>David Bryant and Paul Tupper <a href="https://www.maths.otago.ac.nz/~dbryant/EuclideanTensorSlides.pdf">dispute the originality of an inequality</a> in OpenAI’s November GitHub preprint <a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Euclidean-geometry-in-the-asymptotic-spectrum-of-tensors-November-24-2026/paper.pdf"><em>Euclidean geometry in the asymptotic spectrum of tensors</em></a>. OpenAI puts the cost of sharing a bit among several points between the distance separating the farthest pair and the length of a tree connecting all the points. Bryant and Tupper say even the notation resembles what they used in <a href="https://www.maths.otago.ac.nz/~dbryant/Papers/14Hypergraph.pdf">their earlier work</a>. OpenAI’s paper cites neither author.</p><p>On December 12, Binder <a href="https://defensesindepth.substack.com/p/have-ais-built-new-mathematical-theories">updated his tally</a> of progress on the 100 open problems he <a href="https://defensesindepth.bio/quantifying-the-mathocalypse/">ranked highest at the start of 2026</a>. Since May, mathematicians and AI labs have announced solutions to 38 of them, up from <a href="https://mintresearch.org/newsletters/yinai/2026-12-06/">32 in his December 2 tally</a>. To rank the problems, Binder counted mentions in paper titles and abstracts, giving more weight to recent years. He includes claims awaiting verification and counts each problem separately, even when one proof settles several.</p><p><a href="https://www.tobyord.com/writing/mathematics-is-more-than-proof">Toby Ord</a> asks whether AI can found whole fields, as humans did with probability theory. Binder had Claude Opus compile about a thousand theories developed since 1900. Whether he ranked them by the model’s judgments or by how often papers in 2019 mentioned their central ideas, the leading theories were decades old. Given how rarely even humans have founded comparable fields in recent decades, Binder argues, we can infer little from the absence of an AI example so far.</p><p>Mathematicians have already found ideas they can use in earlier proofs from OpenAI and Anthropic. Of the ten contributors to <a href="https://serfatysylvia.github.io/AI-proofs-commentary/">Sylvia Serfaty’s collection of expert assessments</a>, two read OpenAI’s <a href="https://cdn.openai.com/pdf/32d9f210-8b73-45e0-91bc-82a30aef8a9a/navier-stokes.pdf"><em>Finite time blowup for Navier-Stokes</em></a>, the paper on fluid flow under an external force <a href="https://mintresearch.org/newsletters/yinai/2026-09-08/">we covered September 8</a>. To study the flow as its speed grows without bound, mathematicians usually zoom in at a rate that changes with time. NYU’s <a href="https://serfatysylvia.github.io/AI-proofs-commentary/vicol-navier-stokes.html">Vlad Vicol</a> says he had never seen anyone vary the magnification with height as well. That choice kept the whole region of interest in view as the fluid accelerated. Notre Dame’s <a href="https://serfatysylvia.github.io/AI-proofs-commentary/novack-navier-stokes.html">Matt Novack</a> needed AI’s help to follow the proof, but says it gave him ideas for his own research.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://math.mit.edu/~drew/erh/">Andrew Sutherland, The extended Riemann hypothesis, verification status</a> <span class="how">— December 12, 21:00 UTC. Both challenge files and all five statements, dependency counts, independent checkers, axiom audit, sandbox, formal scope and caveat.</span></li>
+<li><a href="https://www.lesswrong.com/posts/rWy7PogxomwyYnqHn/have-ais-built-new-mathematical-theories-have-humans">Damon Binder, Have AIs built new mathematical theories? Have humans, recently?</a> <span class="how">— Complete assigned LessWrong text. Earlier count updated to 38 reported solutions, ranking methods and tentative view of tensor geometry.</span></li>
+<li><a href="https://serfatysylvia.github.io/AI-proofs-commentary/">Sylvia Serfaty, AI-generated proofs commentary</a> <span class="how">— Her introduction, scope and assessments of earlier work, distinct from the ERH checks.</span></li>
+<li><a href="https://mrubinst.github.io/openai-erh-lean-check/">Michael Rubinstein, OpenAI ERH Lean Check</a> <span class="how">— Independent run at the same commit, reported December 12 at 22:19 UTC. Checklist specifies hand reading. Definitions, challenge file placeholders, version issues and assumptions.</span></li>
+<li><a href="https://www.math.uwaterloo.ca/~mrubinst/openai_erh/">Michael Rubinstein, OpenAI’s proof of the Extended Riemann Hypothesis</a> <span class="how">— Confirms authorship, Waterloo servers and timing of checks.</span></li>
+<li><a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/paper.pdf">OpenAI, The extended Riemann hypothesis for Dedekind zeta functions</a> <span class="how">— December 11 manuscript. Theorem 1.1, Corollary 1.2, priority disclaimer, classical-case sketch of weighted excess and tensor argument, and the link to matrix multiplication.</span></li>
+<li><a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/history.md#december-12-2026">OpenAI, December 12 release history</a> <span class="how">— Posting date, attribution of earlier announcement, earlier geometry of tensors and number theory.</span></li>
+<li><a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/docs/384.md">OpenAI, Scope of formalization for the extended Riemann hypothesis</a> <span class="how">— Exact scope of the five results, including Hecke versus Artin poles.</span></li>
+<li><a href="https://math.mit.edu/~drew/erh/logs/mathlib-identity.txt">Sutherland, Mathlib comparison</a> <span class="how">— Independent compilation used matching libraries.</span></li>
+<li><a href="https://math.mit.edu/~drew/erh/logs/axioms.log">Sutherland, Axioms for each target</a> <span class="how">— Only propext, Classical.choice, and Quot.sound appear for each theorem.</span></li>
+<li><a href="https://news.ycombinator.com/item?id=50871873">gus_massa on Hacker News</a> <span class="how">— Reader confusion about the five warnings, checked against Sutherland and Rubinstein.</span></li>
+<li><a href="https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Euclidean-geometry-in-the-asymptotic-spectrum-of-tensors-November-24-2026/paper.pdf">OpenAI, Euclidean geometry in the asymptotic spectrum of tensors</a> <span class="how">— November 24 paper, inequality (2.1) and citations.</span></li>
+<li><a href="https://www.maths.otago.ac.nz/~dbryant/EuclideanTensorSlides.pdf">David Bryant and Paul Tupper, Euclidean Tensor Geometries, Attribution Issues, and OpenAI regurgitation of Diversity Theory</a> <span class="how">— Their slides compare the tree inequality and notation to prior work. No inference of copying.</span></li>
+<li><a href="https://www.maths.otago.ac.nz/~dbryant/Papers/14Hypergraph.pdf">David Bryant and Paul F. Tupper, Diversities and the Geometry of Hypergraphs</a> <span class="how">— Earlier paper, including diameter and Steiner diversity, compared with the slide.</span></li>
+<li><a href="https://defensesindepth.substack.com/p/have-ais-built-new-mathematical-theories">Damon Binder, Defenses in Depth, December 12</a> <span class="how">— Byline, date, text and underlying links for his LessWrong essay.</span></li>
+<li><a href="https://defensesindepth.bio/quantifying-the-mathocalypse/">Damon Binder, Quantifying the mathocalypse</a> <span class="how">— December 2 methodology and earlier tally.</span></li>
+<li><a href="https://www.tobyord.com/writing/mathematics-is-more-than-proof">Toby Ord, Mathematics is Much More than Proof</a> <span class="how">— August 23 argument to which Binder responds.</span></li>
+<li><a href="https://cdn.openai.com/pdf/32d9f210-8b73-45e0-91bc-82a30aef8a9a/navier-stokes.pdf">OpenAI, Finite time blowup for Navier-Stokes</a> <span class="how">— Forced fluid equations and finite time blowup.</span></li>
+<li><a href="https://serfatysylvia.github.io/AI-proofs-commentary/vicol-navier-stokes.html">Vlad Vicol on forced Navier-Stokes blowup</a> <span class="how">— Variation in rescaling with time and height, and its benefit.</span></li>
+<li><a href="https://serfatysylvia.github.io/AI-proofs-commentary/novack-navier-stokes.html">Matt Novack on forced Navier-Stokes blowup</a> <span class="how">— AI-assisted reading and ideas for further research.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-12-12/">Yesterday in AI, December 12</a> <span class="how">— Sent. Proposed proof and twelve manuscripts.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-12-06/">Yesterday in AI, December 6</a> <span class="how">— Sent. Earlier Binder tally and Novack on convex integration.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-12-01/#story-tensor-geometry-framework-draws-claims-of-ai-theory-building">Yesterday in AI, December 1</a> <span class="how">— Sent. Lichtman on tensor geometry as a theory.</span></li>
+<li><a href="https://mintresearch.org/newsletters/yinai/2026-09-08/">Yesterday in AI, September 8</a> <span class="how">— Sent. Forced Navier-Stokes proof.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Stories chosen by Claude and reviewed by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-openai-riemann-challenge-solutions-pass-independent-kernel-c">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-13/openai-riemann-challenge-solutions-pass-independent-kernel-c</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
