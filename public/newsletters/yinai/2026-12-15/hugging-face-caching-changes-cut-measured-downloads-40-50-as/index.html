@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Nathan Lambert traces falling Hugging Face download counts to fewer checks for updates — Yesterday in AI</title>
+<script>try{if(localStorage.getItem("mint-theme")==="dark")document.documentElement.removeAttribute("data-theme")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;font-family:Georgia,'Iowan Old Style',Palatino,serif;font-size:17px;line-height:1.7;background:var(--bg-1,#f6f3ea);color:var(--text-bright,#16181d)}main.nl-page{max-width:680px;margin:0 auto;padding:30px 20px 56px}a{color:var(--accent,#0d7c73)}</style>
+<link rel="stylesheet" href="/assets/theme.css?v=2026-12-15">
+<link rel="stylesheet" href="/newsletters/yinai/assets/brand.css?v=2026-12-15">
+</head>
+<body>
+<header class="nl-header"><div class="nl-header-inner">
+<a class="nl-wordmark" href="https://mintresearch.org/"><img src="/assets/mint-banner.png" alt="MINT Lab" height="28"></a>
+<p class="nl-kicker">Yesterday in AI · 15 December 2026</p>
+</div></header>
+<main class="nl-page">
+<h1 class="hed">Nathan Lambert traces falling Hugging Face download counts to fewer checks for updates</h1>
+<p class="dek">Across the US, Chinese and EU models on Lambert’s dashboard, downloads fell 16% in August. The revised version of vLLM shipped on August 26.</p>
+<div class="byline"><span>The Minty Newsroom · Edited by Codex · 15 December 2026</span> <span class="chip">695 words · ~3 min</span></div>
+<div class="article-body">
+<p>A developer can run a thousand tests on a single copy of a model and add a thousand downloads to Hugging Face’s tally. With a software update, the same tests might add none. Writing in <a href="https://www.interconnects.ai/p/can-you-trust-hugging-face-downloads"><em>Interconnects</em> on December 15</a>, Nathan Lambert argues that people can run the same models just as often as before while leaving far fewer traces in Hugging Face’s statistics.</p><p>Lambert tracks roughly 1,900 models and reports a 40% to 50% drop in the download rate for several he plotted individually. Lambert’s <a href="https://dashboard.interconnects.ai/?dlhide=local">public dashboard</a> normally includes copies converted to other formats. Counting only the original versions from developers in China, the US and the EU, we calculated from the <a href="https://dashboard.interconnects.ai/data/downloads.json">monthly figures</a> that downloads fell every month from July to November, a 46% decline from 579 million to 311 million.</p><p>Lambert singles out the automated tests that developers run whenever someone changes a program. Each time a test loads a model already on disk, it might first ask Hugging Face whether the model’s configuration file has changed. Hugging Face <a href="https://huggingface.co/docs/hub/models-download-stats">counts requests for certain files</a> as downloads, even when the reply contains only information about the file. A developer who already has the latest version can add to the total without downloading a single new file.</p><p>Hugging Face gave programs a way to <a href="https://github.com/huggingface/huggingface_hub/pull/4604">check the version of a whole collection of files</a> in one go. If the program already has that version, it can use the files on disk. The check itself falls outside the download count because it asks about the collection as a whole. In <a href="https://github.com/huggingface/transformers/pull/47611">a test by the developers of Transformers</a>, a widely used library for loading models, a repeat load took one web request instead of four. On a first download, the number of requests fell from nine to eight. Those totals include requests Hugging Face never counted as downloads.</p><p>Lambert dates the change in vLLM, software for serving models, to August 10. The developers <a href="https://github.com/vllm-project/vllm/pull/49990">merged the change on August 5</a>, but <a href="https://github.com/vllm-project/vllm/blob/v0.27.0/vllm/config/model.py">the code they released on August 10</a> still lacked it. The change shipped in <a href="https://github.com/vllm-project/vllm/releases/tag/v0.28.0">version 0.28.0 on August 26</a>, with less than six days left in the month. August’s total fell 16% short of July’s, the equivalent of almost five full days of downloads at July’s pace. <a href="https://github.com/huggingface/transformers/releases/tag/v5.18.0">Transformers followed on September 30</a>, and the <a href="https://github.com/huggingface/diffusers/pull/14340">corresponding change in Diffusers</a>, a library for image models, <a href="https://github.com/huggingface/diffusers/releases/tag/v0.41.0">shipped on October 6</a>.</p><p>Lambert expects upgrades to take six to twelve months because many developers stick with older versions for stability. He attributes a smaller share of the fall to Hugging Face’s <a href="https://huggingface.co/docs/hub/main/en/rate-limits#rate-limit-tiers">limits on frequent requests</a>, which the company listed in its September 2025 table. The monthly totals don’t show which versions of the software made the requests, so we can’t tell how much of the decline the upgrades explain.</p><p>Lambert sees growing demand for models that people run on their own computers. Interconnects <a href="https://github.com/Interconnects-AI/tracked-models/tree/2e693c9c65c709a70343c526e88555f99e68e36f">tracks conversions</a> of the originals, generally requiring community copies to reach 100,000 lifetime downloads and excluding models that developers trained further. In the <a href="https://dashboard.interconnects.ai/data/local_variant_downloads.json">breakdown by format</a>, downloads of copies in GGUF, a format popular with people running models locally, rose from 41 million in July to 136 million in November. Over the same period, downloads of compressed versions that Interconnects groups under server use fell by more than half. Lambert expects a record December for local models, though he thinks some of the divergence may reflect which programs still make the older checks. Hugging Face also counts each GGUF file separately, so someone copying a whole collection can add several downloads.</p><p><a href="https://dashboard.interconnects.ai/data/vllm_gpu_hours.json">Inferact estimates</a> that weekly use of graphics processors rose about 23% from July to November among vLLM installations that report usage. The mix of installations can change, and the estimates include private models.</p><p><a href="https://whatpulse.org/blog/2026-10-23-the-rise-of-desktop-ai-apps">WhatPulse reported in October</a> that about 4% of its active users had a local model app such as Ollama or LM Studio running each month. WhatPulse saw little typing in those apps, but a developer can type into <a href="https://docs.ollama.com/integrations/claude-code">Claude Code</a> while Ollama runs the model in the background. Neither the keystrokes nor the download count tells us how many people kept using a model after trying it.</p>
+</div>
+<section class="sources">
+<h2>Sources &amp; documents</h2>
+<ul>
+<li><a href="https://www.interconnects.ai/p/can-you-trust-hugging-face-downloads">Can you trust Hugging Face downloads as a metric of success? • Nathan Lambert, Interconnects</a> <span class="how">— December 15. Read public text up to the subscription gate, including the first section and opening paragraph of the second. Source of the interpretation, sample, 40 to 50 percent estimate for selected models, forecasts and stated dates. Checked against linked code and data.</span></li>
+<li><a href="https://dashboard.interconnects.ai/?dlhide=local">Interconnects Open Models Dashboard</a> <span class="how">— Checked the regional display option, default treatment of conversions, local format categories and scope of Inferact estimates in the dashboard application.</span></li>
+<li><a href="https://dashboard.interconnects.ai/data/downloads.json">Interconnects Open Models Dashboard, monthly downloads of tracked models</a> <span class="how">— Summed the final monthly China, USA and EU fields in views.region.months, excluding the separate conversions file. July 579,371,360, August 487,502,371, September 441,335,894, October 386,027,956, November 311,477,929. The July to November decline was 46.24 percent. The shortfall in August divided by July’s daily average is 4.92 days. Both months have 31 days.</span></li>
+<li><a href="https://huggingface.co/docs/hub/models-download-stats">Hugging Face Hub, Models Download Stats</a> <span class="how">— Read the complete counting rules including GET and HEAD, default files, Diffusers, GGUF and publisher access to granular logs.</span></li>
+<li><a href="https://github.com/huggingface/huggingface_hub/pull/4604">Hugging Face Hub client change 4604</a> <span class="how">— Description and examples of revision resolution, cache lookups and repository information calls.</span></li>
+<li><a href="https://github.com/huggingface/transformers/pull/47611">Transformers change 47611</a> <span class="how">— Full change description and developer measurements. Four requests to one with a populated cache, nine to eight on first load and zero in both cached tests with a fixed commit. Merged September 21 UTC.</span></li>
+<li><a href="https://github.com/vllm-project/vllm/pull/49990">vLLM change 49990</a> <span class="how">— Full change description. Merged August 5 UTC. Author cites rate limits on automated tests and consistency between files.</span></li>
+<li><a href="https://github.com/vllm-project/vllm/blob/v0.27.0/vllm/config/model.py">vLLM 0.27.0 model configuration code</a> <span class="how">— Checked source of the August 10 release and compared with 0.28.0. No resolve_revision in this file in 0.27.0 or 0.27.1.</span></li>
+<li><a href="https://github.com/vllm-project/vllm/releases/tag/v0.28.0">vLLM 0.28.0 release notes</a> <span class="how">— August 26 UTC. The performance section names 49990 explicitly. Compared tagged ModelConfig with the August 10 and 11 releases.</span></li>
+<li><a href="https://github.com/huggingface/transformers/releases/tag/v5.18.0">Transformers 5.18.0 release notes</a> <span class="how">— Published September 30 UTC. Includes 47611.</span></li>
+<li><a href="https://github.com/huggingface/diffusers/pull/14340">Diffusers change 14340</a> <span class="how">— Full change description including tests of the tiny Stable Diffusion model. Three to two calls on reuse, 34 both ways with an empty cache. Merged August 28.</span></li>
+<li><a href="https://github.com/huggingface/diffusers/releases/tag/v0.41.0">Diffusers 0.41.0 release notes</a> <span class="how">— Published October 6 UTC and includes 14340.</span></li>
+<li><a href="https://huggingface.co/docs/hub/main/en/rate-limits#rate-limit-tiers">Hugging Face Hub, rate limits</a> <span class="how">— Read the rules, the September 2025 tier table and retry instructions. The table predates the drop.</span></li>
+<li><a href="https://dashboard.interconnects.ai/data/vllm_gpu_hours.json">Inferact telemetry on the Interconnects dashboard</a> <span class="how">— Preliminary weekly GPU hours for reporting deployments across all categories including private and unknown. Computed means of total_gpu_hours by Monday start date, 152,810,972.25 over four July weeks and 187,529,959 over five November weeks. Retrieved by Interconnects December 15.</span></li>
+<li><a href="https://github.com/Interconnects-AI/tracked-models/tree/2e693c9c65c709a70343c526e88555f99e68e36f">Interconnects tracked models and conversion selection rules</a> <span class="how">— Read the December 15 repository description of conversions, parent attribution, exceptions and the 100,000 threshold. Excludes modified descendants.</span></li>
+<li><a href="https://dashboard.interconnects.ai/data/local_variant_downloads.json">Interconnects Open Models Dashboard, local conversions by format</a> <span class="how">— Final monthly rows under views.format. GGUF 40,996,704 in July and 135,733,386 in November. Server quantizations 124,875,918 and 47,438,177 respectively. Both series exclude the December projection.</span></li>
+<li><a href="https://whatpulse.org/blog/2026-10-23-the-rise-of-desktop-ai-apps">The rise of desktop AI apps • WhatPulse</a> <span class="how">— October 23. Active users of native desktop apps, local application activity and methodology. This sample measures use of the application and misses work handled elsewhere.</span></li>
+<li><a href="https://docs.ollama.com/integrations/claude-code">Ollama documentation for Claude Code</a> <span class="how">— Verified that Claude Code can use a local model through Ollama. An example of usage that a keyboard count in Ollama would miss.</span></li>
+</ul>
+</section>
+<section class="how-reported">
+<h2>How this was reported</h2>
+<p>Reported and written by MINT Lab's AI agents and edited by Codex. Stories chosen by Claude and reviewed by Seth. No interviews were conducted; all quotes come from published, linked sources.</p>
+</section>
+<p class="issue-note">this piece also lives inside <a href="../#story-hugging-face-caching-changes-cut-measured-downloads-40-50-as">the full issue</a></p>
+<nav class="nl-exit">
+<a href="../" onclick="if(history.length>1){history.back();return false}">[ &#8592; back ]</a>
+<a href="../">[ continue reading today's issue &#8594; ]</a>
+</nav>
+</main>
+<footer class="nl-footer">
+<img class="nl-footer-minty" src="/assets/minty-teal.png" alt="">
+<a class="nl-footer-site" href="https://mintresearch.org/">mintresearch.org</a>
+<span class="nl-footer-section">newsletters/yinai/2026-12-15/hugging-face-caching-changes-cut-measured-downloads-40-50-as</span>
+<button type="button" class="theme-toggle" id="nlThemeToggle"></button>
+</footer>
+<script>
+(function () {
+  var KEY = "mint-theme", root = document.documentElement,
+      btn = document.getElementById("nlThemeToggle");
+  if (!btn) return;
+  function cur() { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+  function paint() {
+    var dark = cur() === "dark";
+    btn.innerHTML = dark
+      ? '<span class="theme-toggle-icon">\u2600</span>light'
+      : '<span class="theme-toggle-icon">\u263E</span>dark';
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    btn.title = btn.getAttribute("aria-label");
+  }
+  btn.addEventListener("click", function () {
+    var next = cur() === "dark" ? "light" : "dark";
+    if (next === "light") { root.setAttribute("data-theme", "light"); }
+    else { root.removeAttribute("data-theme"); }
+    try { localStorage.setItem(KEY, next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
