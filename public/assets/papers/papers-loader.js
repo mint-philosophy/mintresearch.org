@@ -254,9 +254,10 @@ function linkHtml(row) {
   const minisiteHtml = minisite
     ? `<a class="tp-source tp-source--minisite" href="${escapeHtml(minisite)}" target="_blank" rel="noopener noreferrer">Read online <span class="tp-minisite-cursor">&#9608;</span></a> `
     : "";
+  const isBook = row["Site: codename"] === "algorithmic-city-book";
   const links = [
-    ["View paper", row["Site: Link to Paper"] || row.Link],
-    ["Alt source", row["Site: Alt Source"]],
+    [isBook ? "Read the book" : "View paper", row["Site: Link to Paper"] || row.Link],
+    [isBook ? "Oxford Academic" : "Alt source", row["Site: Alt Source"]],
     ["GitHub", row["Site: Link to Github"]],
     ["Blog", row["Site: Link to Blog Post"]],
   ].filter(([, href]) => isValidLink(href || ""));
