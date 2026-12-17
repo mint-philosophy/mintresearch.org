@@ -29,6 +29,12 @@ export const siteNav: PageNav[] = [
     ],
   },
   {
+    path: "https://book.mintresearch.org/",
+    label: "The Algorithmic City",
+    icon: "◆",
+    sections: [],
+  },
+  {
     path: "/cv/",
     label: "Seth Lazar CV",
     icon: "◆",

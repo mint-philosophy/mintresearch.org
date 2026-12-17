@@ -1,7 +1,7 @@
 (function (root, document) {
   'use strict';
 
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var scriptUrl = document.currentScript && document.currentScript.src
     ? document.currentScript.src
     : 'https://mintresearch.org/assets/mint-site-nav.v1.js';
@@ -25,6 +25,7 @@
         { id: 'about-contact', href: '/#contact', label: 'Contact' }
       ]
     },
+    { id: 'algorithmic-city-book', type: 'page', href: 'https://book.mintresearch.org/', label: 'The Algorithmic City', sections: [] },
     {
       id: 'cv',
       type: 'page',

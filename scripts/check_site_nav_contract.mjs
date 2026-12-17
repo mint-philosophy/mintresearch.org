@@ -61,8 +61,11 @@ const fallbackPages = [
 for (const page of fallbackPages) {
   const html = fs.readFileSync(page, 'utf8');
   assert.equal((html.match(/\/assets\/mint-site-nav\.v1\.js\?v=\d{8}\.\d+/g) || []).length, 1, `${page} must cache-bust the shared navigation`);
+  const sidebar = html.match(/<div class="nav-pages" id="siteNav"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(sidebar, page + ' must contain the fallback navigation');
+  assert.equal(sidebar.split('href="https://book.mintresearch.org/"').length - 1, 1, page + ' must link the book once in fallback navigation');
   assert.ok(!html.includes('href="/navigating/"'), `${page} fallback must not list the retired Navigating deck`);
-  assert.equal((html.match(/href="\/agi-reckoning-sais\/"/g) || []).length, 1, `${page} fallback must list the SAIS talk once`);
+  assert.equal((sidebar.match(/href="\/agi-reckoning-sais\/"/g) || []).length, 1, `${page} fallback must list the SAIS talk once`);
   for (const label of ['Talks', 'Papers', 'Resources']) {
     assert.equal((html.match(new RegExp(`<summary class="nav-link nav-page nav-group"><span class="nav-mark">[▸▾]<\\/span> ${label}<\\/summary>`, 'g')) || []).length, 1, `${page} fallback must expose one ${label} disclosure`);
   }
@@ -285,6 +288,10 @@ api.render({
   target: regularMount,
   currentUrl: 'https://mintresearch.org/'
 });
+const bookLink = byAttribute(regularMount, 'data-nav-id', 'algorithmic-city-book');
+assert.equal(bookLink.length, 1, 'The Algorithmic City must appear once on the main menu');
+assert.equal(bookLink[0].href, 'https://book.mintresearch.org/');
+assert.ok(bookLink[0].className.includes('nav-page'), 'book link must be visible outside collapsed sections');
 for (const groupId of ['talks', 'papers', 'resources']) {
   const groupButton = byAttribute(regularMount, 'data-nav-id', groupId)[0];
   assert.ok(groupButton, `${groupId} must render an accessible disclosure button`);
