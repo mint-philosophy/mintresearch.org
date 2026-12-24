@@ -132,6 +132,9 @@ document.querySelectorAll('.subscribe-form').forEach(function(form) {
   animation: bob 2.4s ease-in-out infinite, glow-pulse 3s ease-in-out infinite;
   filter: drop-shadow(0 0 6px rgba(46,196,182,0.35));
 }
+/* the empty strip at the end of the page where Minty waits */
+#minty-dock { width: 100%; height: 132px; flex: none; align-self: stretch; clear: both; }
+@media (max-width: 768px) { #minty-dock { height: 156px; } }
 #minty-sprite.moving {
   animation: bob-fast 0.32s ease-in-out infinite !important;
   filter: drop-shadow(0 0 6px rgba(46,196,182,0.35)) !important;
@@ -278,17 +281,42 @@ const REPEL_RADIUS = 300;
 const REPEL_FORCE = 180;
 
 const minty = window.__minty = {
-  x: 0, y: 0, vx: 0, vy: 0, facingLeft: false, moving: false,
+  x: 0, y: 0, vx: 0, vy: 0, facingLeft: false, moving: false, docked: false,
 };
-minty.x = window.innerWidth - SPRITE_W - 30;
-minty.y = window.innerHeight - SPRITE_H - 80;
 
 const sprite = document.getElementById('minty-sprite');
 const posLabel = document.getElementById('minty-pos');
 const ptxBadge = document.getElementById('ptx-badge');
 
-sprite.style.left = minty.x + 'px';
-sprite.style.top = minty.y + 'px';
+// ── Home strip ──────────────────────────────────────────────────────────────
+// Minty waits in an empty strip after the page's last words and scrolls with
+// it, so he starts clear of the text. Dragging takes him out over the page;
+// letting go of him over the strip puts him back.
+const wrap = document.getElementById('minty-wrap');
+const dock = document.createElement('div');
+dock.id = 'minty-dock';
+(document.querySelector('main') || document.body).appendChild(dock);
+
+function sitInDock() {
+  const d = dock.getBoundingClientRect(), o = wrap.getBoundingClientRect();
+  minty.x = d.right - SPRITE_W - 30; minty.y = d.top + 12;
+  sprite.style.left = (minty.x - o.left) + 'px';
+  sprite.style.top = (minty.y - o.top) + 'px';
+}
+function enterDock() {
+  minty.docked = true; minty.moving = false; minty.vx = minty.vy = 0;
+  wrap.style.position = 'absolute';
+  sprite.className = ''; sprite.style.transform = '';
+  sitInDock();
+}
+function leaveDock() {
+  minty.docked = false;
+  wrap.style.position = 'fixed';
+}
+function releaseMinty() {
+  if (!minty.docked && minty.y + SPRITE_H / 2 > dock.getBoundingClientRect().top) { enterDock(); reflowAll(); }
+}
+enterDock();
 
 // ── Input ───────────────────────────────────────────────────────────────────
 // Letter keys belong to search, forms and browser shortcuts.
@@ -298,17 +326,26 @@ let dragging = false, dragOffX = 0, dragOffY = 0;
 const BOUNCE_DAMPING = 0.7;  // energy retained per bounce (pong-style)
 const FLICK_SCALE = 1.8;     // amplify flick velocity for satisfying feel
 let lastTouchX = 0, lastTouchY = 0, lastTouchT = 0;
+// a click or tap leaves him in his strip; only a real drag takes him out
+const DRAG_START = 5;
+function stillDocked(x, y) {
+  if (!minty.docked) return false;
+  if (Math.hypot(x - dragOffX - minty.x, y - dragOffY - minty.y) < DRAG_START) return true;
+  leaveDock();
+  return false;
+}
 
 sprite.addEventListener('mousedown', e => {
   dragging = true; dragOffX = e.clientX - minty.x; dragOffY = e.clientY - minty.y;
   sprite.style.cursor = 'grabbing'; e.preventDefault();
+  startPretext();
 });
 window.addEventListener('mousemove', e => {
-  if (!dragging) return;
+  if (!dragging || stillDocked(e.clientX, e.clientY)) return;
   minty.x = e.clientX - dragOffX; minty.y = e.clientY - dragOffY;
   minty.vx = 0; minty.vy = 0;
 });
-window.addEventListener('mouseup', () => { if (dragging) { dragging = false; sprite.style.cursor = 'grab'; } });
+window.addEventListener('mouseup', () => { if (dragging) { dragging = false; sprite.style.cursor = 'grab'; releaseMinty(); } });
 
 // Touch: track velocity for flick release
 sprite.addEventListener('touchstart', e => {
@@ -317,10 +354,12 @@ sprite.addEventListener('touchstart', e => {
   lastTouchX = t.clientX; lastTouchY = t.clientY; lastTouchT = performance.now();
   minty.vx = 0; minty.vy = 0;
   e.preventDefault();
+  startPretext();
 }, { passive: false });
 window.addEventListener('touchmove', e => {
   if (!dragging) return;
   const t = e.touches[0];
+  if (stillDocked(t.clientX, t.clientY)) return;
   const now = performance.now();
   const dt = now - lastTouchT;
   if (dt > 0) {
@@ -336,6 +375,7 @@ window.addEventListener('touchend', () => {
   // Apply flick: scale up velocity for satisfying momentum
   minty.vx *= FLICK_SCALE;
   minty.vy *= FLICK_SCALE;
+  releaseMinty();
 });
 
 // ── Utility ─────────────────────────────────────────────────────────────────
@@ -400,7 +440,7 @@ else sprite.addEventListener('load', buildShapeProfile);
 const blocks = [];
 let layoutNextLineFn = null;
 let ptxReady = false;
-let prevRX = -999, prevRY = -999;
+let prevRX = -999, prevRY = -999, prevScroll = 0;
 const repelEls = [];
 
 async function loadPretext() {
@@ -681,6 +721,16 @@ function repelElements() {
 // ── Main reflow ─────────────────────────────────────────────────────────────
 function reflowAll() {
   if (!ptxReady) return;
+  if (minty.docked) {
+    for (const block of blocks) {
+      if (block.active) { block.el.innerHTML = block.orig; block.active = false; block.lastHTML = ''; }
+    }
+    for (const el of repelEls) {
+      if (el._isSvgNode) el.setAttribute('transform', el._origTransform || '');
+      else el.style.transform = '';
+    }
+    return;
+  }
   const mT = minty.y, mB = minty.y + SPRITE_H;
   const rects = blocks.map(b => b.el.getBoundingClientRect());
 
@@ -702,6 +752,7 @@ window.__reflowAll = reflowAll;
 // ── Game loop ───────────────────────────────────────────────────────────────
 let lastTs = performance.now();
 function loop(ts) {
+  if (minty.docked) { sitInDock(); lastTs = ts; requestAnimationFrame(loop); return; }
   try {
     const dt = Math.min((ts - lastTs) / 16.667, 3.0); lastTs = ts;
 
@@ -740,17 +791,24 @@ function loop(ts) {
     if (!dragging) sprite.className = minty.moving ? 'moving' : '';
 
     const rx = Math.round(minty.x), ry = Math.round(minty.y);
-    if (rx !== prevRX || ry !== prevRY) { reflowAll(); prevRX = rx; prevRY = ry; }
+    // scrolling moves the page under him, so the words he was parting go back
+    if (rx !== prevRX || ry !== prevRY || window.scrollY !== prevScroll) { reflowAll(); prevRX = rx; prevRY = ry; prevScroll = window.scrollY; }
     posLabel.textContent = 'Minty: (' + rx + ', ' + ry + ')';
   } catch (err) { console.error('[minty] loop error:', err); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-initPretext().catch(err => {
-  console.error('[pretext] init error:', err);
-  ptxBadge.textContent = '\u2717 pretext error';
-});
+// The text machinery loads the first time someone picks Minty up.
+let pretextAsked = false;
+function startPretext() {
+  if (pretextAsked) return;
+  pretextAsked = true;
+  initPretext().then(() => { prevRX = -999; }, err => {
+    console.error('[pretext] init error:', err);
+    ptxBadge.textContent = '\u2717 pretext error';
+  });
+}
 
 </script>
 

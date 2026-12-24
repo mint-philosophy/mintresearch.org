@@ -28,3 +28,14 @@
   (ID `32aeddd642364e6da4627d612dea8ef7`) could not yet be deleted because
   Cloudflare rejected deletion as too recently created. It is not used by the
   Worker or any routing rule. Retry deletion after the provider cooldown.
+
+## Minty and the birds (Seth, 24 December 2026)
+
+- Neither may cover the page's words. Minty starts in an empty strip at the end
+  of `main` (`#minty-dock`), scrolls with it, and only floats over the page
+  while or after someone drags him; dropping him on the strip puts him back.
+  Edit `scripts/inject_minty.py` and the six pages that carry him together.
+- `public/assets/mint-wrens.js` only perches a bird where its widest pose clears
+  every line of text (`Flock.fits`). Speech bubbles and fights need free space
+  too. Birds stir every 20 to 45 seconds; the tricks that landed on, stole or
+  spelled out words were removed.

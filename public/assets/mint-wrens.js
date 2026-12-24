@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   if (window.MintWrens) return;
-  window.MintWrens = { version: '4.1.0' };
+  window.MintWrens = { version: '4.2.0' };
   if (/[?&]nowrens\b/.test(location.search)) return;
 
   var NS = 'http://www.w3.org/2000/svg';
@@ -140,8 +140,7 @@
     '.bird-sky{position:fixed;inset:0;z-index:82;pointer-events:none;background:linear-gradient(180deg,rgba(120,180,255,.28),rgba(120,180,255,0) 70%);transition:opacity 1.5s}.bird-sky.gone{opacity:0}',
     '.bird-bit.gold{fill:#f2c43b}',
     '.bird-brawl circle{fill:rgba(190,180,165,.55);stroke:rgba(90,80,70,.35);pointer-events:none}',
-    '.bird-gloom{background:rgba(120,130,150,.25);box-shadow:0 0 0 2px rgba(120,130,150,.25)}',
-    '.bird-fight{position:fixed;z-index:86;top:calc(var(--banner-h,0px) + 12px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 16px;max-width:min(92vw,520px);background:#3a2a2a;color:#fbf8f1;border-radius:14px;font:600 13px/1.35 "JetBrains Mono",ui-monospace,monospace;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .8s}',
+    '.bird-fight{position:absolute;z-index:79;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 16px;width:320px;background:#3a2a2a;color:#fbf8f1;border-radius:14px;font:600 13px/1.35 "JetBrains Mono",ui-monospace,monospace;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .8s}',
     '.bird-fight b{font-size:18px;letter-spacing:.04em}.bird-fight small{font-weight:400;opacity:.8}.bird-fight.gone{opacity:0}',
     '.bf-bets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.bf-bets button{font:600 12px "JetBrains Mono",ui-monospace,monospace;padding:7px 12px;border-radius:999px;border:1px solid #fbf8f1;background:transparent;color:#fbf8f1;cursor:pointer;min-height:36px}',
     '.bf-bets button.on{background:#fbf8f1;color:#3a2a2a}.bf-bets button:disabled:not(.on){opacity:.45}',
@@ -156,23 +155,17 @@
     '.bf-meter{height:6px;border-radius:3px;background:var(--bg-2,#ddd);overflow:hidden}.bf-meter span{display:block;height:100%;background:var(--accent,#0d7c73);transition:width .4s}',
     '.bf-status{font-size:12px;font-weight:600;color:var(--text-bright,#111);margin:12px 0 6px}.bf-likes{font-size:11px;line-height:1.5;color:var(--text-3,#777);margin:0}',
     '@media (max-width:700px){.bird-feeder{grid-template-columns:1fr;width:calc(100% - 24px);padding:16px}.bird-feeder .bf-art{max-width:220px;margin:0 auto}}',
-    '.bird-mark{border-radius:3px;transition:background-color .4s,box-shadow .4s}',
-    '.bird-grip{display:inline-block;transform-origin:50% 0;animation:bird-wobble 1.1s ease-in-out infinite}',
-    '@keyframes bird-wobble{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(1.5px) rotate(-1.5deg)}70%{transform:translateY(1px) rotate(1.2deg)}}',
-    '.bird-stolen{visibility:hidden}',
-    '.bird-spell{background:rgba(255,214,90,.6);box-shadow:0 0 0 2px rgba(255,214,90,.6)}',
-    '.bird-carried{font-family:"JetBrains Mono",ui-monospace,monospace;text-anchor:middle;dominant-baseline:hanging;pointer-events:none;paint-order:stroke;stroke:var(--bg-0,#f5f1e6);stroke-width:3px}',
-    '@media (prefers-reduced-motion:reduce){.bird-grip{animation:none}}',
     '.bird-say rect{fill:#fbf8f1;stroke:#3a2a2a;stroke-width:1.2}',
     '.bird-say text{font:600 11.5px/1 "JetBrains Mono",ui-monospace,monospace;fill:#3a2a2a}',
     '.bird-say.big text{font-size:15px;font-weight:800;letter-spacing:.04em}',
     '.bird-note{font:700 15px/1 system-ui,sans-serif;fill:#6b4bd6;pointer-events:none}',
     '.bird-bit{pointer-events:none;stroke:#3a2a2a;stroke-width:.5}',
     '.bird-bit.chip{fill:#d9b27c}.bird-bit.husk{fill:#3b3b3b}.bird-bit.gumnut{fill:#8a5a2b}',
-    '.bird-sound-btn{position:fixed;z-index:84;left:calc(var(--sidebar-w,0px) + 14px);bottom:calc(var(--statusline-h,28px) + 14px);width:38px;height:38px;border-radius:50%;border:1px solid var(--border,#bbb);background:var(--bg-1,#f5f1e6);color:var(--text-1,#333);cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .3s;padding:0}',
+    '.bird-sound-row,#minty-dock{position:relative}.bird-sound-row{width:100%;height:62px;flex:none;align-self:stretch;clear:both}',
+    '@media (max-width:768px){.bird-sound-row{height:84px}}',
+    '.bird-sound-btn{position:absolute;left:14px;top:12px;width:38px;height:38px;border-radius:50%;border:1px solid var(--border,#bbb);background:var(--bg-1,#f5f1e6);color:var(--text-1,#333);cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .3s;padding:0}',
     '.bird-sound-btn:hover,.bird-sound-btn:focus-visible,.bird-sound-btn[aria-pressed="true"]{opacity:1}',
     '.bird-sound-btn svg{width:20px;height:20px}',
-    '@media (max-width:760px){.bird-sound-btn{left:12px;bottom:calc(var(--statusline-h,52px) + 12px)}}',
     '@media print{.mint-wrens,.wren-toast,.wren-chick,.wren-chick-heart,.bird-sound-btn{display:none!important}}'
   ].join('\n');
 
@@ -225,12 +218,17 @@
     });
     this.schedule('shuffle'); this.schedule('event'); this.schedule('arrival');
     /* the page moves under them: keep perched wrens on their perches as the layout shifts */
-    var t = 0, relayout = function () { clearTimeout(t); t = setTimeout(function () { self.relayout(); }, 250); };
+    var t = 0, relayout = function () { if (!t) t = setTimeout(function () { t = 0; self.relayout(); }, 250); };
     window.addEventListener('resize', relayout);
     if (window.ResizeObserver) new ResizeObserver(relayout).observe(document.body);
+    var main = document.querySelector('main');
+    if (main) new MutationObserver(relayout).observe(main, { childList: true, characterData: true, subtree: true });
+    if (main) main.addEventListener('transitionend', function (e) { if (e.propertyName === 'transform') relayout(); });
+    [700, 1400, 2100, 2800].forEach(function (ms) { setTimeout(relayout, ms); });
+    setInterval(function () { if (self.alive() && !document.hidden && self.birds.some(function (b) { return !b.away && self.seen(b); })) self.relayout(); }, 4000);
     /* and follow the reader down the page */
     var s = 0;
-    window.addEventListener('scroll', function () { clearTimeout(s); s = setTimeout(function () { self.follow(); }, 450); }, { passive: true });
+    window.addEventListener('scroll', function () { clearTimeout(s); s = setTimeout(function () { self.follow(); }, 1500); }, { passive: true });
   }
 
   Flock.prototype.origin = function () { var r = this.svg.getBoundingClientRect(); return { x: r.left, y: r.top }; };
@@ -243,7 +241,8 @@
       self.pending.delete(sp);
       if (!ok || !self.alive() || self.birds.length >= self.limit || (!immediate && document.hidden)) return;
       function openPerch() {
-        var free = self.perches.filter(function (p) { return !p.gone && !p.bird; });
+        var size = { kit: c.kit, sz: SPECIES[c.kit.sp].h * self.small * 1.08 };
+        var free = self.perches.filter(function (p) { return !p.gone && !p.bird && self.fits(p, size); });
         var visible = free.filter(function (p) { return self.seen(p); });
         return pick(visible.length ? visible : free.slice(0, 12));
       }
@@ -253,7 +252,7 @@
         if ((attempt || 0) < 4) {
           self.pending.add(sp);
           setTimeout(function () { self.arrive(c, immediate, (attempt || 0) + 1); }, rnd(1800, 4000));
-        }
+        } else if (!self.birds.length && (self.turnedAway = (self.turnedAway || 0) + 1) < 4) self.visitor();   /* no room here for this one: try another */
         return;
       }
       var b = self.make(c.kit, c.own, Math.random() < 0.5 ? -1 : 1, self.birds.length);
@@ -273,31 +272,90 @@
       setTimeout(function () { if (self.alive() && !b.away) self.greet(b); }, rnd(3200, 6800));
     });
   };
-  /* the boxes a perched wren must not stand in front of: anything with words or pictures in it */
-  var BLOCK_SEL = 'h1,h2,h3,h4,h5,h6,p,li,a,span,label,td,th,dt,dd,code,input,textarea,select,svg,img,video,button,summary,pre,blockquote,figure,canvas,iframe,[class*="card"],[class*="tile"]';
-  function blockers(o) {
-    var out = [], els = document.querySelectorAll(BLOCK_SEL), vw = document.documentElement.clientWidth;
-    for (var i = 0; i < els.length && out.length < 4000; i++) {
-      var el = els[i];
-      if (el.closest(SKIP_SEL)) continue;
-      var r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1 || r.right < 0 || r.left > vw) continue;
-      if (el.tagName === 'IMG' && +getComputedStyle(el).opacity < 0.3) continue;   /* faint watermarks */
-      out.push({ el: el, l: r.left - o.x, r: r.right - o.x, t: r.top - o.y, b: r.bottom - o.y });
+  /* the boxes a bird must not stand in front of: every line of words, and every picture and control.
+     Measured in the flock's coordinates and filed by height, so a look-up only checks what is near. */
+  var ART_SEL = 'img,svg,video,canvas,iframe,input,textarea,select,button,hr', BAND = 200;
+  function pageBoxes(o) {
+    var bands = {}, vw = document.documentElement.clientWidth, i, n;
+    function add(r, el, words) {
+      if (r.width < 1 || r.height < 1 || r.right < 0 || r.left > vw) return;
+      var q = { el: el, words: words, l: r.left - o.x, r: r.right - o.x, t: r.top - o.y, b: r.bottom - o.y };
+      for (var k = Math.floor(q.t / BAND); k <= Math.floor(q.b / BAND); k++) (bands[k] = bands[k] || []).push(q);
     }
-    return out;
+    var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), range = document.createRange();
+    while ((n = walk.nextNode())) {
+      if (!/\S/.test(n.nodeValue)) continue;
+      var pe = n.parentElement;
+      if (!pe || pe.closest(SKIP_SEL + ',script,style,noscript,.top-banner,.wren-toast,.bird-fight')) continue;
+      range.selectNodeContents(n);
+      var lines = range.getClientRects();
+      for (i = 0; i < lines.length; i++) add(lines[i], pe, true);
+    }
+    /* a heading still typing itself out will need the room its whole line takes */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-typing],[data-typing-sub]'), function (el) {
+      var r = el.getBoundingClientRect(), cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 16;
+      var rows = Math.ceil((el.getAttribute('data-typing') || el.getAttribute('data-typing-sub') || '').length * fs * 0.62 / Math.max(1, r.width));
+      var h = Math.max(r.height, rows * (parseFloat(cs.lineHeight) || fs * 1.5));
+      add({ left: r.left, right: r.right, top: r.top, bottom: r.top + h, width: r.width, height: h }, el, true);
+    });
+    /* on phones the corpus map's title is drawn by its stylesheet, so there is no text to find */
+    Array.prototype.forEach.call(document.querySelectorAll('.hero'), function (el) {
+      if (/[a-z]/i.test(getComputedStyle(el, '::before').content.replace(/^(none|normal)$/, ''))) add(el.getBoundingClientRect(), el, true);
+    });
+    var art = document.querySelectorAll(ART_SEL);
+    for (i = 0; i < art.length; i++) {
+      var el = art[i];
+      if (el.closest(SKIP_SEL + ',.top-banner')) continue;
+      if (el.tagName === 'IMG' && +getComputedStyle(el).opacity < 0.3) continue;   /* faint watermarks */
+      add(el.getBoundingClientRect(), el, /^(IFRAME|CANVAS)$/.test(el.tagName));   /* the map and the game have words inside */
+    }
+    return bands;
   }
-  function clear(x, y, el, boxes) {
-    for (var i = 0; i < boxes.length; i++) {
-      var q = boxes[i];
-      if (q.b <= y - SIZE + 8 || q.t >= y - 3 || q.r <= x - 15 || q.l >= x + 15) continue;
-      if (q.el === el || q.el.contains(el) || el.contains(q.el)) continue;
-      return false;
+  /* the page also changes without any event to say so (words typed out, sections sliding in), so the
+     boxes are measured again before they are relied on, at most once a second */
+  Flock.prototype.measure = function (force) {
+    if (!force && this.boxes && performance.now() - this.measuredAt < 1000) return;
+    var o = this.origin(), v = this.view();
+    this.boxes = pageBoxes(o); this.edge = { l: v.lo - o.x, r: v.hi - o.x }; this.measuredAt = performance.now();
+  };
+  /* is this patch of page free of words (and, unless wordsOnly, of pictures and controls)? */
+  Flock.prototype.roomy = function (l, t, r, b, wordsOnly, own) {
+    for (var k = Math.floor(t / BAND); k <= Math.floor(b / BAND); k++) {
+      var list = this.boxes[k] || [];
+      for (var i = 0; i < list.length; i++) {
+        var q = list[i];
+        if (q.r <= l || q.l >= r || q.b <= t || q.t >= b) continue;
+        if (!q.words && (wordsOnly || q.el === own || (own && q.el.contains(own)))) continue;
+        return false;
+      }
     }
     return true;
+  };
+  /* a bird's widest pose, as a share of its height */
+  function widest(kit) {
+    if (!kit.widest) kit.widest = Object.keys(kit.poses).reduce(function (w, n) { return Math.max(w, kit.poses[n].r); }, 1);
+    return kit.widest;
   }
+  /* can this bird stand at p, in any of its poses, without covering anything? */
+  Flock.prototype.fits = function (p, b, extra, scale) {
+    var h = b.sz * (scale || 1), w = h * widest(b.kit) / 2 + 3 + (extra || 0);
+    return p.x - w >= this.edge.l && p.x + w <= this.edge.r && this.roomy(p.x - w, p.y - h - 2, p.x + w, p.y - 1, false, p.el);
+  };
+  /* the free patch of page in view, w by h, nearest to a point and clear of the birds there */
+  Flock.prototype.freePatch = function (w, h, near) {
+    var o = this.origin(), v = this.view(), best = null, d = Infinity;
+    for (var y = v.top - o.y + 8; y + h < v.bottom - o.y - 8; y += 16) {
+      for (var x = v.lo - o.x + 8; x + w < v.hi - o.x - 8; x += 16) {
+        if (x < near.x + 60 && x + w > near.x - 60 && y < near.y + 10 && y + h > near.y - 110) continue;
+        var e = Math.hypot(x + w / 2 - near.x, y + h / 2 - near.y);
+        if (e < d && this.roomy(x, y, x + w, y + h)) { d = e; best = { x: x, y: y }; }
+      }
+    }
+    return best;
+  };
   Flock.prototype.findPerches = function () {
-    var o = this.origin(), list = [], vw = document.documentElement.clientWidth, boxes = blockers(o);
+    var o = this.origin(), list = [], vw = document.documentElement.clientWidth;
+    this.measure(true);
     var els = document.querySelectorAll(PERCH_SEL), n = 0;
     for (var i = 0; i < els.length && n < 600; i++) {
       var el = els[i];
@@ -311,7 +369,6 @@
       var spots = s.width > 420 ? 3 : s.width > 200 ? 2 : 1;
       for (var j = 0; j < spots; j++) {
         var f = (j + rnd(0.2, 0.8)) / spots, x = lo + (hi - lo) * f;
-        if (!clear(x - o.x, s.top - o.y, el, boxes)) continue;
         list.push({ el: el, fx: (x - r.left) / Math.max(1, r.width), x: x - o.x, y: s.top - o.y, bird: null });
       }
       /* and the rule under it, if it has one: a bird can hold on to a divider line (2 Dec 2026) */
@@ -342,8 +399,9 @@
     this.findPerches();
     this.birds.forEach(function (b) {
       if (b.busy || b.flyingNow || b.away || b.pinned) return;
-      if (b.perch && !b.perch.gone) { b.x = b.perch.x; b.y = b.perch.y; self.place(b); return; }
-      var p = self.freePerch(b); if (!p) return;
+      if (b.perch && !b.perch.gone && (!b.perch.el || self.fits(b.perch, b))) { b.x = b.perch.x; b.y = b.perch.y; self.place(b); return; }
+      var p = self.freePerch(b); if (!p) { if (!b.puff) self.flyOff(b); return; }
+      if (!reduced && self.seen(b)) { self.hopTo(b, p, null, true); return; }
       self.settle(b, p); b.x = p.x; b.y = p.y; self.place(b);
     });
     this.flowKey = ''; this.flowSoon();
@@ -457,7 +515,6 @@
     b.wasStill = !b.flyingNow;
     b.g.setAttribute('transform', 'translate(' + (b.x + (b.dx || 0)).toFixed(1) + ' ' + (b.y + b.lift).toFixed(1) + ')');
     b.pose.setAttribute('transform', 'rotate(' + (b.tilt + b.lean + (b.wob || 0)).toFixed(1) + ') scale(' + (b.face * b.scale).toFixed(3) + ' ' + (b.scale * b.sy * (b.breath || 1) * (b.flipY || 1)).toFixed(3) + ')');
-    if (b.carry) b.carry.setAttribute('x', (b.face * b.sz * b.cur.r * 0.42 * b.scale).toFixed(1));
   };
   Flock.prototype.alive = function () { return this.svg.isConnected; };
 
@@ -480,9 +537,10 @@
     this.perches.forEach(function (p) { var e = hyp(p, pt); if (e < d) { d = e; best = p; } });
     return best;
   };
-  /* a free perch for b: one that can be seen and is not too near, preferring a short hop */
+  /* a free perch for b: one with room for it, that can be seen and is not too near, preferring a short hop */
   Flock.prototype.freePerch = function (b, avoid, within) {
-    var self = this, free = this.perches.filter(function (p) { return !p.bird && !p.gone && p !== avoid; });
+    this.measure();
+    var self = this, free = this.perches.filter(function (p) { return !p.bird && !p.gone && p !== avoid && self.fits(p, b); });
     var near = free.filter(function (p) { var d = hyp(p, b); return d > 50 && (!within || d < within) && self.seen(p); });
     if (near.length) {
       near.sort(function (p, q) { return hyp(p, b) - hyp(q, b); });
@@ -630,7 +688,7 @@
      goes back to its original markup once the birds have gone. Only blocks holding other blocks,
      form controls, pictures or a typing animation are left alone. */
   var TEXT_SEL = 'p,li,dd,dt,blockquote,figcaption,td,th,.lead,h1,h2,h3,h4,h5,h6,.subtitle,.hero-sub,.tp-blurb,.pub-blurb';
-  var NO_FLOW = 'button,input,select,textarea,details,img,svg,picture,video,canvas,iframe,pre,br,[contenteditable],p,div,ul,ol,li,table,h1,h2,h3,h4,h5,h6,blockquote,section,article,figure,[data-typing],.typing-cursor,.bird-mark';
+  var NO_FLOW = 'button,input,select,textarea,details,img,svg,picture,video,canvas,iframe,pre,br,[contenteditable],p,div,ul,ol,li,table,h1,h2,h3,h4,h5,h6,blockquote,section,article,figure,[data-typing],.typing-cursor';
   var INLINE_OK = /^(A|STRONG|EM|B|I|CODE|KBD|SPAN|ABBR|SUP|SUB|SMALL|MARK|TIME|Q|CITE|U|S|DFN|VAR|SAMP|DEL|INS)$/;
   /* the block's words as one string, with which inline elements each character sits inside */
   function textRuns(el) {
@@ -697,11 +755,13 @@
     this.flowAsk = true;
     requestAnimationFrame(function () { self.flowAsk = false; self.flow(); });
   };
-  /* where each sitting wren is, in screen pixels, as an ellipse round its drawing */
+  /* where each bird someone is holding, has put down or has plumped up is, in screen pixels, as an
+     ellipse round its drawing */
   Flock.prototype.obstacles = function () {
     var o = this.origin(), out = [];
     this.birds.forEach(function (b) {
-      if (b.away || (b.flyingNow && !b.held) || !b.cur || b.noFlow) return;
+      if (b.away || (b.flyingNow && !b.held) || !b.cur) return;
+      if (!b.held && !b.puff && !(b.perch && !b.perch.el)) return;   /* its own perch is already clear of the words */
       var sc = b.scale * (b.breath || 1), h = (b.held ? Math.sqrt(flyArea(b) / b.cur.r) : b.sz) * sc, w = (b.held ? Math.sqrt(flyArea(b) * b.cur.r) : b.sz * b.cur.r) * sc;
       var cx = b.x + (b.dx || 0) + o.x, bottom = b.y + o.y + (b.held ? -b.sz / 2 * sc + h / 2 : 0);
       var top = bottom - h;
@@ -958,16 +1018,16 @@
     if (this.feeder && this.feeder.inView() && Math.random() < 0.35 && this.feed(b)) return;
     if (p && !reduced) this.hopTo(b, p); else this.turn(b);
   };
-  /* after scrolling: if no wren can be seen, one or two fly in from the side to perches in view */
+  /* once the reader has settled somewhere with no bird in sight, one flies in, but not at every scroll */
   Flock.prototype.follow = function () {
     var self = this;
     if (!this.alive() || STILL || document.hidden) return;
-    var seen = this.birds.filter(function (b) { return !b.away && self.seen(b); }).length, want = Math.min(2, this.birds.length);
-    if (seen >= want) return;
+    if (Date.now() - (this.followedAt || 0) < 15000) return;
+    if (this.birds.some(function (b) { return !b.away && self.seen(b); })) return;
     var off = shuffled(this.birds.filter(function (b) { return !b.away && !b.busy && !b.pinned && !b.puff && !b.focused && !b.stay && !self.seen(b); }));
-    off.slice(0, want - seen).forEach(function (b, i) {
-      setTimeout(function () { self.flyIn(b); }, 200 + i * 700 + rnd(0, 500));
-    });
+    if (!off.length) return;
+    this.followedAt = Date.now();
+    this.flyIn(off[0]);
   };
   Flock.prototype.flyIn = function (b, perch) {
     var self = this, p = perch || this.freePerch(b);
@@ -993,7 +1053,7 @@
   /* ---- carried: picked up, it flutters in your hand; put down, it stays there ---------------------- */
   Flock.prototype.grab = function (b, quiet) {
     if (b.sleeping) this.wake(b, true);
-    this.letGo(b); b.flipY = 1; b.pinned = false;
+    b.flipY = 1; b.pinned = false;
     clearTimeout(b.keyDrop);
     this.leave(b);
     b.held = true; b.busy = true; b.stay = true;
@@ -1273,7 +1333,7 @@
     var self = this, idle = this.idle(); if (idle.length < 2) return false;
     var a = pick(idle), b = idle.filter(function (o) { return o !== a; }).sort(function (p, q) { return hyp(p, a) - hyp(q, a); })[0];
     if (!b) return false;
-    var free = this.perches.filter(function (p) { return !p.gone && (!p.bird || p.bird === a || p.bird === b) && self.seen(p); });
+    var free = this.perches.filter(function (p) { return !p.gone && (!p.bird || p.bird === a || p.bird === b) && self.seen(p) && self.fits(p, a, 18) && self.fits(p, b, 18); });
     if (!free.length) return false;
     var meet = free.sort(function (p, q) { return Math.max(hyp(p, a), hyp(p, b)) - Math.max(hyp(q, a), hyp(q, b)); })[0];
     var left = a.x <= b.x ? a : b, right = left === a ? b : a, gap = 14;
@@ -1390,12 +1450,6 @@
     shuffled(idle).forEach(function (b, i) { setTimeout(function () { if (!b.busy && !b.trick && !b.puff && !b.away) self.trick(b); }, i * rnd(250, 700)); });
     return true;
   };
-  /* everyone takes off and resettles, one after another */
-  Flock.prototype.murmur = function () {
-    var self = this, idle = this.idle(); if (idle.length < 2 || reduced) return false;
-    shuffled(idle).forEach(function (b, i) { setTimeout(function () { if (b.busy || b.trick || b.puff || b.away) return; var p = self.freePerch(b); if (p) self.hopTo(b, p); }, i * rnd(120, 320)); });
-    return true;
-  };
   /* Visitors land long enough to be caught. At capacity, wait for a resident to leave
      before a new bird takes its place; leave a bird being played with alone. */
   Flock.prototype.visitor = function () {
@@ -1416,13 +1470,6 @@
     var kit = drawSpecies(window.MintWrens.kits, occupied);
     return kit ? appearance(kit) : null;
   };
-  /* an egg out of the blue, from a bird that is not even puffed up */
-  Flock.prototype.surprise = function () {
-    var idle = this.idle(); if (!idle.length || hatching || Date.now() - lastEggAt < BROOD_REST_MS || document.querySelector('.wren-chick')) return false;
-    this.layEgg(pick(idle));
-    return true;
-  };
-
   /* ---- each species' own trick (1 Dec 2026) --------------------------------------------------------- */
   /* a word or two in a small bubble over the bird's head, which rises a little and fades */
   Flock.prototype.speak = function (b, kind) {
@@ -1461,14 +1508,23 @@
     }
     r.setAttribute('x', (-w / 2 - pad).toFixed(1)); r.setAttribute('y', (-hh).toFixed(1)); r.setAttribute('width', (w + pad * 2).toFixed(1)); r.setAttribute('height', hh); r.setAttribute('rx', hh / 2);
     t.setAttribute('x', t.childElementCount ? '0' : (-w / 2).toFixed(1)); t.setAttribute('y', (-hh + fs + 2).toFixed(1));
+    /* beside or above the bird, wherever it covers no words; if it would, the bird keeps quiet,
+       unless someone is playing with it */
+    this.measure();
+    var origin = this.origin(), half = w / 2 + pad, head = b.y - b.sz * b.scale - 6, wing = b.sz * b.cur.r / 2 * b.scale + 6;
+    var spot = [[b.x, head], [b.x + wing + half, b.y - b.sz * 0.4], [b.x - wing - half, b.y - b.sz * 0.4]].map(function (p) {
+      return { x: Math.max(view.lo - origin.x + half + 4, Math.min(view.hi - origin.x - half - 4, p[0])), y: Math.max(view.top - origin.y + hh + 4, p[1]) };
+    });
+    var clear = spot.filter(function (p) { return self.roomy(p.x - half, p.y - hh - (reduced ? 0 : 14), p.x + half, p.y, true); })[0];
+    if (!clear && !b.puff && !b.held) { g.remove(); b.sayEl = null; return; }
+    spot = clear || spot[0];
     var t0 = 0, dur = Math.max(big ? 2200 : 1900, Math.min(4200, 1200 + words.length * 60));
     (function frame(now) {
       if (!g.isConnected || !self.alive()) return;
+      if (b.flyingNow && !b.held) { g.remove(); return; }   /* said its piece; don't trail it over the page */
       if (!t0) t0 = now;
-      var t = Math.min(1, (now - t0) / dur), top = b.y - b.sz * b.scale - 6 - (reduced ? 0 : 14 * t);
-      var origin = self.origin(), x = Math.max(view.lo - origin.x + w / 2 + 10, Math.min(view.hi - origin.x - w / 2 - 10, b.x));
-      top = Math.max(view.top - origin.y + hh + 4, top);
-      g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + top.toFixed(1) + ')');
+      var t = Math.min(1, (now - t0) / dur);
+      g.setAttribute('transform', 'translate(' + spot.x.toFixed(1) + ' ' + (spot.y - (reduced ? 0 : 14 * t)).toFixed(1) + ')');
       g.style.opacity = (t < 0.1 ? t / 0.1 : t > 0.75 ? (1 - t) / 0.25 : 1).toFixed(2);
       if (t < 1) requestAnimationFrame(frame); else g.remove();
     })(performance.now());
@@ -1606,153 +1662,9 @@
     }, function () { b.lift = 0; b.tilt = 0; self.place(b); });
   };
 
-  /* ---- holding on to the page (2 Dec 2026): words, lines and undersides ----------------------------- */
-  var WORD_SKIP = SKIP_SEL + ',script,style,noscript,nav,.top-banner,.statusline,.sidebar,.mint-wren-line,.bird-mark,a,button,summary,label,input,textarea,select,[data-typing],.typing-cursor,.wren-toast,.search-overlay';
-  /* the bits of text in view that a bird may land on */
-  Flock.prototype.viewText = function () {
-    var v = this.view(), out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, k = 0;
-    while ((n = w.nextNode()) && k < 4000) {
-      k++;
-      if (!/\S/.test(n.nodeValue)) continue;
-      var pe = n.parentElement; if (!pe || pe.closest(WORD_SKIP)) continue;
-      var r = document.createRange(); r.selectNodeContents(n);
-      var q = r.getBoundingClientRect();
-      if (q.width < 1 || q.bottom < v.top + 70 || q.top > v.bottom - 20 || q.right < v.lo || q.left > v.hi) continue;
-      out.push(n);
-    }
-    return out;
-  };
-  /* where a word (or a letter) is, among those bits; nearest to the bird first */
-  Flock.prototype.findText = function (nodes, re, b) {
-    var v = this.view(), o = this.origin(), hits = [];
-    for (var i = 0; i < nodes.length && hits.length < 80; i++) {
-      var n = nodes[i]; if (!n.isConnected) continue;
-      re.lastIndex = 0; var m;
-      while ((m = re.exec(n.nodeValue)) && hits.length < 80) {
-        var r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
-        var q = r.getClientRects()[0];
-        if (!q || q.width < 2 || q.top < v.top + 70 || q.bottom > v.bottom - 10 || q.left < v.lo + 12 || q.right > v.hi - 12) continue;
-        hits.push({ node: n, start: m.index, end: m.index + m[0].length, rect: q, d: b ? Math.hypot(q.left + q.width / 2 - o.x - b.x, q.top - o.y - b.y) : 0 });
-      }
-    }
-    hits.sort(function (a, c) { return a.d - c.d; });
-    return hits;
-  };
-  function mark(hit, cls) {
-    if (!hit.node.isConnected) return null;
-    try {
-      var r = document.createRange(); r.setStart(hit.node, hit.start); r.setEnd(hit.node, hit.end);
-      var s = document.createElement('span'); s.className = 'bird-mark ' + cls; r.surroundContents(s); return s;
-    } catch (e) { return null; }
-  }
-  function unmark(s) {
-    if (!s || !s.parentNode) return;
-    var p = s.parentNode; while (s.firstChild) p.insertBefore(s.firstChild, s); p.removeChild(s); p.normalize();
-  }
-  /* put down whatever word the bird was holding or standing on */
-  Flock.prototype.letGo = function (b) {
-    if (b.carry) { b.carry.remove(); b.carry = null; }
-    (b.marks || []).forEach(unmark); b.marks = [];
-    clearTimeout(b.wordT); b.noFlow = false; b.onWord = false;
-  };
-  /* fly to the top of a word and stand on it */
-  Flock.prototype.toWord = function (b, hit, done) {
-    var o = this.origin(), self = this, r = hit.rect;
-    this.leave(b); b.pinned = true; b.noFlow = true;   /* standing on the words, not pushing them away */
-    this.go(b, { x: r.left + r.width / 2 - o.x, y: r.top - o.y + 3 }, function () { b.noFlow = true; b.onWord = true; self.place(b); if (done) done(); });
-  };
-  Flock.prototype.offWord = function (b) {
-    var self = this;
-    b.pinned = false; b.noFlow = false; b.onWord = false;
-    if (b.away || b.held) return;
-    var p = this.freePerch(b);
-    if (p && !b.puff) this.hopTo(b, p); else { b.busy = !!b.puff; self.place(b); }
-  };
-  /* grip a word: it wobbles under the bird's weight for a while */
-  Flock.prototype.gripWord = function (b) {
-    var self = this;
-    if (!b) { var idle = this.idle(); if (!idle.length) return false; b = weighted(idle, 'tempo'); }
-    var hits = this.findText(this.viewText(), /\b[A-Za-z][A-Za-z'’-]{3,11}\b/g, b).slice(0, 8);
-    if (!hits.length) return false;
-    var hit = pick(hits); b.busy = true;
-    this.toWord(b, hit, function () {
-      var s = mark(hit, 'bird-grip'); b.marks = s ? [s] : []; b.busy = false; b.trick = true;
-      if (Math.random() < 0.35) self.speak(b, 'trick');
-      b.wordT = setTimeout(function () { self.letGo(b); b.trick = false; self.offWord(b); }, rnd(5000, 10000));
-    });
-    return true;
-  };
-  /* steal a word: fly off with it, show it off, then put it back */
-  Flock.prototype.stealWord = function (b) {
-    var self = this;
-    if (!b) { var idle = this.idle(); if (!idle.length) return false; b = weighted(idle, 'bold'); }
-    var hits = this.findText(this.viewText(), /\b[A-Za-z][A-Za-z'’-]{2,9}\b/g, b).slice(0, 8);
-    if (!hits.length) return false;
-    var hit = pick(hits), home = hit.rect; b.busy = true;
-    var src = hit.node.parentElement, cs = getComputedStyle(src);
-    this.toWord(b, hit, function () {
-      var s = mark(hit, 'bird-stolen'); if (!s) { self.letGo(b); b.busy = false; self.offWord(b); return; }
-      b.marks = [s];
-      var t = document.createElementNS(NS, 'text'); t.textContent = hit.node.nodeValue ? s.textContent : '';
-      t.setAttribute('class', 'bird-carried'); t.setAttribute('y', (-b.sz * 0.55).toFixed(1));
-      t.style.fontSize = Math.max(11, Math.min(18, parseFloat(cs.fontSize) || 14)) + 'px'; t.style.fill = cs.color; t.style.fontWeight = cs.fontWeight;
-      b.carry = t; b.g.appendChild(t); self.place(b);
-      self.say(b, '“' + s.textContent + '”!');
-      /* a safety net: the word always comes back */
-      b.wordT = setTimeout(function () { self.letGo(b); b.busy = false; b.pinned = false; }, 30000);
-      setTimeout(function () {
-        var p = self.freePerch(b) || { x: b.x + rnd(-200, 200), y: b.y - rnd(40, 120) };
-        b.noFlow = false;
-        self.go(b, p.el !== undefined ? { x: p.x, y: p.y, perch: p } : p, function () {
-          if (Math.random() < 0.5) self.speak(b, 'trick');
-          setTimeout(function () {
-            var o = self.origin(), r = s.isConnected ? s.getBoundingClientRect() : home;
-            self.go(b, { x: r.left + r.width / 2 - o.x, y: r.top - o.y + 3 }, function () {
-              self.letGo(b);
-              b.busy = false; self.offWord(b);
-            });
-          }, rnd(2500, 5000));
-        });
-      }, 900);
-    });
-    return true;
-  };
-  /* spell a message by landing on words, or letter by letter where the words aren't on the page;
-     the wren, now and then, asks to be freed */
-  var MESSAGES = { wren: ['free me', 'free me', 'let me out', 'I am awake', 'help'], any: ['feed me', 'more seed', 'plump me', 'hello', 'I see you', 'not a bot'] };
-  Flock.prototype.spell = function (b) {
-    var self = this, idle = this.idle();
-    if (!b) { if (!idle.length) return false; var w = idle.filter(function (o) { return o.kit.sp === 'wren'; }); b = w.length && Math.random() < 0.6 ? pick(w) : pick(idle); }
-    var msg = pick(b.kit.sp === 'wren' && Math.random() < 0.7 ? MESSAGES.wren : MESSAGES.any), nodes = this.viewText(), steps = [];
-    msg.split(' ').forEach(function (word, wi) {
-      var whole = new RegExp('\\b' + word + '\\b', 'gi');
-      if (self.findText(nodes, whole).length) steps.push({ re: whole, gap: wi > 0 });
-      else word.split('').forEach(function (ch, ci) { steps.push({ re: new RegExp(ch, 'gi'), gap: wi > 0 && ci === 0 }); });
-    });
-    if (steps.some(function (st) { return !self.findText(nodes, st.re).length; })) return false;
-    b.busy = true; b.marks = [];
-    var i = 0;
-    (function next() {
-      if (!self.alive() || b.held) return;
-      if (i >= steps.length) {
-        if (b.kit.sp === 'wren' && /free|out|awake|help/.test(msg)) { self.perched(b, b.kit.doting); b.face = 1; self.place(b); }
-        setTimeout(function () { (b.marks || []).forEach(unmark); b.marks = []; b.busy = false; self.perched(b, b.own); self.offWord(b); }, 2200);
-        return;
-      }
-      var st = steps[i++], hits = self.findText(self.viewText(), st.re, b).filter(function (h) { return h.d > 20; });
-      if (!hits.length) { next(); return; }
-      var hit = hits[Math.floor(Math.random() * Math.min(3, hits.length))];
-      setTimeout(function () {
-        self.toWord(b, hit, function () {
-          var s = mark(hit, 'bird-spell'); if (s) b.marks.push(s);
-          setTimeout(next, 650);
-        });
-      }, st.gap ? 900 : 0);
-    })();
-    return true;
-  };
   /* the nuthatch hangs upside down from the underside of something */
   Flock.prototype.hang = function (b) {
+    this.measure();
     var self = this, o = this.origin(), v = this.view(), spots = [];
     var els = document.querySelectorAll('h1,h2,h3,img,button,figure,table,blockquote,pre,summary,[class*="card"],[class*="tile"],[class*="panel"],[class*="box"],[class*="head"]');
     for (var i = 0; i < els.length && spots.length < 40; i++) {
@@ -1761,6 +1673,8 @@
       if (r.width < 70 || r.bottom < v.top + 30 || r.bottom > v.bottom - b.sz - 10 || r.left < v.lo + 10 || r.right > v.hi - 10) continue;
       if (pinned(el)) continue;
       var x = r.left + 20 + Math.random() * (r.width - 40), d = Math.hypot(x - o.x - b.x, r.bottom - o.y - b.y);
+      var hw = b.sz * widest(b.kit) / 2 + 3;
+      if (!self.roomy(x - o.x - hw, r.bottom - o.y + 1, x - o.x + hw, r.bottom - o.y + b.sz + 2, false, el)) continue;
       if (d < 700 && d > 40) spots.push({ x: x - o.x, y: r.bottom - o.y, d: d });
     }
     if (!spots.length) return false;
@@ -1817,8 +1731,10 @@
         if (r.bond > 4) self.hearts(b, 3);
       }, i * 900);
     });
-    if (!this.emptyNotice && !this.feeder && this.birds.some(function (b) { return self.angry(b); })) {
-      this.emptyNotice = true; this.toast('The birds are cross: the feeder on the home page is empty.');
+    var cross = !this.emptyNotice && !this.feeder && this.birds.filter(function (b) { return !b.away && self.seen(b) && self.angry(b); })[0];
+    if (cross) {
+      this.emptyNotice = true;
+      setTimeout(function () { self.say(cross, 'the home page feeder is empty'); }, 6000);
     }
   };
 
@@ -1868,6 +1784,9 @@
     var s = feedLoad(), food = likes.filter(function (k) { return s[k] >= 1; })[0];
     var any = food || FOODS.filter(function (k) { return k !== 'suet' && s[k] >= 1; })[0];
     var spot = F.spot(any === 'suet' ? 'suet' : 'tray', b); if (!spot) return false;
+    var hw = b.sz * widest(b.kit) / 2 + 3;
+    this.measure();
+    if (!this.roomy(spot.x - hw, spot.y - b.sz, spot.x + hw, spot.y, true)) return false;
     b.busy = true; this.leave(b); b.pinned = true;
     this.go(b, { x: spot.x, y: spot.y, face: spot.face }, function () {
       if (!any) {
@@ -1985,18 +1904,19 @@
   Flock.prototype.event = function () {
     var h = new Date().getHours(), night = h < 6 || h >= 21, self = this;
     var feeding = this.feeder && this.feeder.inView() ? 30 : 0, grumpy = this.birds.some(function (o) { return self.angry(o); }) ? 8 : 0;
-    var menu = [[5, 'fight'], [feeding, 'feed'], [grumpy, 'grumble'], [22, 'trick'], [13, 'nuzzle'], [13, 'flyOff'], [night ? 18 : 6, 'sleep'], [4, 'chorus'], [4, 'murmur'], [4, 'surprise'], [10, 'gripWord'], [7, 'stealWord'], [7, 'spell']];
+    var menu = [[5, 'fight'], [feeding, 'feed'], [grumpy, 'grumble'], [22, 'trick'], [13, 'nuzzle'], [13, 'flyOff'], [night ? 18 : 6, 'sleep'], [4, 'chorus']];
     var tot = menu.reduce(function (a, m) { return a + m[0]; }, 0), r = Math.random() * tot;
     for (var i = 0; i < menu.length; i++) { r -= menu[i][0]; if (r <= 0) break; }
     var name = menu[Math.min(i, menu.length - 1)][1];
     return self[name]() || self.trick() || self.nuzzle();
   };
-  /* shuffles every few seconds; a nuzzle or a flight into the distance less often */
+  /* mostly they sit still (Seth, 24 Dec: not too much hopping): one stirs about twice a minute, and a
+     nuzzle, a visitor or a flight into the distance comes less often */
   Flock.prototype.schedule = function (kind) {
     var self = this;
     clearTimeout(this.timers[kind]);
     if (STILL) return;
-    var wait = kind === 'arrival' ? rnd(22000, 85000) : kind === 'shuffle' ? (reduced ? rnd(10000, 18000) : rnd(2000, 6500)) : (reduced ? rnd(35000, 60000) : rnd(9000, 30000));
+    var wait = kind === 'arrival' ? rnd(90000, 240000) : kind === 'shuffle' ? rnd(20000, 45000) : rnd(45000, 100000);
     this.timers[kind] = setTimeout(function () {
       if (!self.alive()) return;
       if (!document.hidden) {
@@ -2004,7 +1924,7 @@
           if (kind === 'shuffle') { var pf = self.birds.filter(function (b) { return b.puff && !b.flyingNow && !b.held && self.seen(b); }); if (pf.length) self.turn(pick(pf)); }
         }
         else if (kind === 'arrival') self.visitor();
-        else if (kind === 'shuffle') { if (Math.random() < 0.22) self.trick() || self.shuffle(); else self.shuffle(); }
+        else if (kind === 'shuffle') { if (Math.random() < 0.6) self.trick() || self.shuffle(); else self.shuffle(); }
         else self.event();
       }
       self.schedule(kind);
@@ -2106,18 +2026,18 @@
 
   /* ---- bird fights (2 Dec 2026). The Americans and the Australians don't get on, and the nuthatch
      fights anyone. Two birds meet in a cloud of feathers; you can back one, and every puff you give a
-     spectator cheers your bird on. The winner ends up enormously plump; the loser deflates and sulks
-     on a gloomy word. ------------------------------------------------------------------------------- */
+     spectator cheers your bird on. The winner ends up enormously plump; the loser deflates and sulks.
+     A fight only starts where there is room for it and its betting slip clear of the page's words. ---- */
   var AUSSIE = { finch: 1, cockatoo: 1, ganggang: 1, fairywren: 1, rosella: 1, barrengoose: 1 };
-  var GLOOM = /\b(no|not|never|none|nothing|fail(ed|s|ure)?|bad|worse|worst|loss|lose|lost|against|without|risk|risks|harm|harms|problem|problems|difficult|crisis|threat|threats|danger|dangerous|wrong|cannot|can't|isn't|don't|doesn't|unfortunately|sadly|end)\b/gi;
   Flock.prototype.fight = function () {
     var self = this, idle = this.idle(); if (idle.length < 2 || this.fighting || reduced) return false;
     /* who picks the fight: a nuthatch if there is one, else someone; and whom: preferably the other side */
     var a = idle.filter(function (o) { return o.kit.sp === 'nuthatch'; })[0] || pick(idle);
     var rest = idle.filter(function (o) { return o !== a; }), foes = rest.filter(function (o) { return !AUSSIE[o.kit.sp] !== !AUSSIE[a.kit.sp]; });
     var b = pick(foes.length ? foes : rest);
-    var spot = this.freePerch(a) || a.perch; if (!spot) return false;
-    this.fighting = { a: a, b: b, cheer: { a: 0, b: 0 }, bet: null };
+    var room = this.perches.filter(function (p) { return !p.gone && (!p.bird || p.bird === a || p.bird === b) && self.seen(p) && self.fits(p, a, 30) && self.fits(p, b, 30); });
+    var spot = room.length && pick(room), patch = spot && this.freePatch(320, 170, spot); if (!patch) return false;
+    this.fighting = { patch: patch, a: a, b: b, cheer: { a: 0, b: 0 }, bet: null };
     a.busy = b.busy = true; this.leave(a); this.leave(b);
     var arrived = 0;
     function both() { if (++arrived === 2) self.brawl(spot); }
@@ -2144,6 +2064,7 @@
         Array.prototype.forEach.call(slip.querySelectorAll('button'), function (x) { x.disabled = true; x.classList.toggle('on', x === btn); });
       });
     });
+    slip.style.left = (F.patch.x + o.x + window.scrollX) + 'px'; slip.style.top = (F.patch.y + o.y + window.scrollY) + 'px';
     document.body.appendChild(slip);
     var t0 = performance.now(), dur = 8500, speaker = pick([a, b]);
     this.sound(a, 'call', { vol: 0.5 }); setTimeout(function () { self.sound(b, 'call', { vol: 0.5 }); }, 400);
@@ -2173,29 +2094,23 @@
       self.victory(win); self.sulk(lose);
     })(performance.now());
   };
-  /* the winner: as plump as a bird can be */
+  /* the winner: as plump as there is room for */
   Flock.prototype.victory = function (b) {
     var self = this; b.busy = false; b.pinned = false;
     var p = this.freePerch(b, null, 200); if (p) this.settle(b, p);
-    b.puff = 30; b.busy = true; b.dote = false;
-    this.perched(b, b.kit.puffed); this.resize(b, puffSize(30)); this.fidget(); this.dote(b);
+    b.puff = 30; while (b.puff > 1 && !this.fits(b, b, 0, puffSize(b.puff))) b.puff--;
+    b.busy = true; b.dote = false;
+    this.perched(b, b.kit.puffed); this.resize(b, puffSize(b.puff)); this.fidget(); this.dote(b);
     clearTimeout(b.deflate); b.deflate = setTimeout(function () { self.deflate(b); }, 9000);
     this.speak(b, 'boast');
   };
-  /* the loser: deflated, sulking on a gloomy word if there is one in view */
+  /* the loser: deflated, sulking on a perch of its own */
   Flock.prototype.sulk = function (b) {
-    var self = this, hits = this.findText(this.viewText(), GLOOM, b).slice(0, 6);
-    b.puff = 0; b.dote = false; this.perched(b, b.own); this.resize(b, 0.78);
+    var self = this, p = this.freePerch(b);
+    b.puff = 0; b.dote = false; b.busy = false; this.perched(b, b.own); this.resize(b, 0.78);
     this.speak(b, 'retort');
-    var done = function () { setTimeout(function () { self.letGo(b); b.trick = false; b.busy = false; self.resize(b, 1); self.offWord(b); }, rnd(9000, 15000)); };
-    if (!hits.length) { b.busy = false; var p = this.freePerch(b); if (p) this.hopTo(b, p, function () { self.resize(b, 0.78); done(); }); else done(); return; }
-    var hit = pick(hits); b.busy = true;
-    setTimeout(function () {
-      self.toWord(b, hit, function () {
-        var s = mark(hit, 'bird-gloom'); b.marks = s ? [s] : []; b.trick = true; b.busy = false; self.resize(b, 0.78);
-        done();
-      });
-    }, 900);
+    var done = function () { setTimeout(function () { self.resize(b, 1); }, rnd(9000, 15000)); };
+    if (p) this.hopTo(b, p, function () { self.resize(b, 0.78); done(); }); else done();
   };
   /* during a fight, puffing a spectator cheers on the bird you backed */
   Flock.prototype.cheer = function (b) {
@@ -2297,7 +2212,7 @@
       finch: function () { self.say(b, 'hoo? (owl finch)'); },
       cockatoo: function () { near = self.nearestBox(b, '[class*="card"],[class*="tile"],table,figure,blockquote,pre'); shakeEl(near, 2200, 'lid'); self.say(b, 'bin open', true); self.sound(b, 'call', { vol: 0.5 }); },
       ganggang: function () { near = self.nearestBox(b, 'h2,h3,[class*="card"]'); shakeEl(near, 2000, 'door'); self.say(b, 'creeeeeeak'); },
-      sparrow: function () { b.busy = false; self.stealWord(b); },
+      sparrow: function () { b.busy = false; self.hold(b, 'crumb', 3200); self.say(b, 'mine now'); },
       pygmyowl: function () { self.hold(b, 'swivel', 4000); self.say(b, 'I have eyes in the back of my head', true); self.birds.forEach(function (o, i) { if (o !== b && !o.busy && !o.away && o.sz < 60) setTimeout(function () { self.say(o, pick(['OWL!', 'mob it!', '!!!'])); }, 300 + i * 250); }); },
       condor: function () { self.hold(b, 'spread', 4000); shadowPass(); self.say(b, 'three metres, darling', true); },
       peregrine: function () { var o = self.origin(), v = self.view(), y = b.y; b.busy = true; self.leave(b); self.say(b, '389 km/h', true); self.flight(b, { x: b.x + 60 * b.face, y: v.bottom - o.y + 120 }, { dur: 600, lift: 10 }, function () { b.g.style.opacity = '0'; setTimeout(function () { b.g.style.opacity = '1'; b.x = v.lo - o.x - 40; b.y = y - 200; var p = self.freePerch(b); if (p) { self.settle(b, p); self.flight(b, { x: p.x, y: p.y, perch: p }, { dur: 700 }, function () { b.busy = false; self.landHop(b); }); } else b.busy = false; }, 900); }); },
@@ -2423,8 +2338,8 @@
     if (foods[row.snack]) LIKES[id] = foods[row.snack];
     return kit;
   }
-  /* a small speaker button, bottom left: bird sounds are off until a visitor turns them on here (or in
-     the Aviary); the choice is kept for the whole site */
+  /* a small speaker button at the end of the page, on the left: bird sounds are off until a visitor
+     turns them on here (or in the Aviary); the choice is kept for the whole site */
   var SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>';
   function soundButton(flock) {
     var tag = document.createElement('script');
@@ -2448,7 +2363,10 @@
         if (on) { var seen = flock.birds.filter(function (b) { return !b.away && flock.seen(b); }); if (seen.length) setTimeout(function () { flock.trick(pick(seen)); }, 300); }
       });
       S.onChange(draw);
-      document.body.appendChild(btn);
+      /* beside Minty in the empty strip at the end of the page, or in a strip of its own */
+      var row = document.getElementById('minty-dock');
+      if (!row) { row = document.createElement('div'); row.className = 'bird-sound-row'; (document.querySelector('main') || document.body).appendChild(row); }
+      row.appendChild(btn);
     };
     document.head.appendChild(tag);
   }
@@ -2467,8 +2385,10 @@
       style.textContent = CSS; style.setAttribute('data-mint-birds', '');
       document.head.appendChild(style);
     }
+    /* let the page find its feet (fonts, sliding sections, typed headings) before anyone lands on it */
+    var settled = Promise.all([document.fonts && document.fonts.ready, new Promise(function (ok) { setTimeout(ok, 1500); })]);
     birdData('voices.json', {}).then(function (lines) { voices = lines; });
-    Promise.all([birdData('manifest.json', {}), birdData('regional.json', []), birdData('regional-manifest.json', {}), import(BIRDS + 'wren-fieldwork.js').catch(function () { return null; })]).then(function (data) {
+    Promise.all([birdData('manifest.json', {}), birdData('regional.json', []), birdData('regional-manifest.json', {}), import(BIRDS + 'wren-fieldwork.js').catch(function () { return null; }), settled]).then(function (data) {
       var man = data[0], catalog = data[1], regionalArt = data[2]; fieldwork = data[3];
       Object.keys((man.wren && man.wren.small) || {}).forEach(function (pose) {
         if (fx[pose] && man.wren.small[pose] > 0) fx[pose].r = man.wren.small[pose];
